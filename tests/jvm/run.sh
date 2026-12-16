@@ -1,0 +1,6 @@
+#!/bin/sh
+# usage: run.sh database-file   (needs libandroid-json-java and libxerial-sqlite-jdbc-java)
+cd "$(dirname "$0")"
+CP=/usr/share/java/com.android.json.jar:/usr/share/java/sqlite-jdbc.jar
+[ -f out/DbServer.class ] || javac -encoding utf-8 -cp $CP -d out android/database/Cursor.java android/database/sqlite/SQLiteDatabase.java by/finance/app/DbAccess.java ../../src/by/finance/app/FinanceDb.java DbServer.java 2>/dev/null
+exec java -Dfile.encoding=UTF-8 -cp out:$CP:/usr/share/java/slf4j-api.jar DbServer "$1"

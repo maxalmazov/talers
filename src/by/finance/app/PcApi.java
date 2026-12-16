@@ -1,0 +1,68 @@
+package by.finance.app;
+
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.File;
+
+/**
+ * What the computer may ask the phone for. Deliberately without resets, the PIN, Google Drive
+ * and changing the Claude key.
+ */
+final class PcApi implements WebServer.Api {
+    private final MainActivity app;
+    private final Bridge b;
+
+    PcApi(MainActivity app, Bridge bridge) {
+        this.app = app;
+        this.b = bridge;
+    }
+
+    public byte[] asset(String path) {
+        try { return Io.readAll(app.getAssets().open(path)); }
+        catch (Exception e) { return null; }
+    }
+
+    private static String q(String s) {
+        return JSONObject.quote(s);
+    }
+
+    public String call(String m, JSONArray a) throws Exception {
+        // network requests are slow and must not hold up the data
+        if (m.equals("fetchRates")) return new JSONArray(b.rates(a.getString(0))).toString();
+        if (m.equals("askClaude")) return new JSONArray(b.claude(a.getString(0))).toString();
+        synchronized (this) {
+            switch (m) {
+                case "lang": return q(b.lang());
+                case "dbLoad": return q(b.dbLoad());
+                case "dbWrite": return String.valueOf(b.dbWrite(a.getString(0)));
+                case "compact": b.compact(); return "true";
+                case "setSql": b.setSql(a.getString(0)); return "true";
+                case "pending": return q(app.pending);
+                case "hasBase": return String.valueOf(b.hasBase());
+                case "baseRows": return q(b.baseRows());
+                case "keepBase": b.keepBase(); return "true";
+                case "exportBackup": return q(Base64.encodeToString(b.buildBackup(a.getString(0)), Base64.NO_WRAP));
+                case "photo": return q(b.photo(a.getString(0)));
+                case "prunePhotos": b.prunePhotos(a.getString(0)); return "true";
+                case "apiKeyHint": return q(b.apiKeyHint());
+                default: return null;
+            }
+        }
+    }
+
+    public synchronized String upload(String kind, byte[] bytes) throws Exception {
+        if (kind.equals("photo")) {
+            File file = new File(app.getCacheDir(), "upload.jpg");
+            Io.write(file, bytes);
+            String name = Photos.add(app, file);
+            file.delete();
+            return q(name);
+        }
+        return String.valueOf(b.receive(bytes));
+    }
+
+    public void tooManyTries() {
+        app.runOnUiThread(new Runnable() { public void run() { app.stopPc(true); } });
+    }
+}
