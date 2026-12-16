@@ -121,6 +121,7 @@ function capitalSettings(v, changed = draw) {
   }
 }
 /* [month, net worth at its end] for the last n months, at today's rates */
+/** @returns {[string, number][]} month key and net worth at its end */
 function netByMonth(accounts, n) {
   const keys = [pkey(today)];
   while (keys.length < n) {

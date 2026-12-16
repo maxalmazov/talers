@@ -1,6 +1,7 @@
 "use strict";
 const APPVER = "45.0";
 /* what the app can do: [group, [lines]], each text as [ru, en, be] */
+/** @type {[string[], string[][]][]} group title in ru/en/be and its lines (each in ru/en/be) */
 const FEATURES = [
   [
     ["Записи", "Records", "Запісы"],
@@ -153,6 +154,7 @@ const FEATURES = [
     ],
   ],
 ];
+/** @type {[number, string[][]][]} */
 const EXTRA = [
   [
     0,

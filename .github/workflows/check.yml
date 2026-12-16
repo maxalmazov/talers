@@ -10,3 +10,4 @@ jobs:
       - run: npm ci
       - run: npx prettier --check "assets/**/*.{js,css,html}"
       - run: npx eslint assets
+      - run: npx tsc -p .

@@ -590,8 +590,8 @@ function pcBoard(v) {
           exp /
             Math.max(
               1,
-              (parseD(pbounds(pcMonth)[1] < today ? pbounds(pcMonth)[1] : today) -
-                parseD(pbounds(pcMonth)[0])) /
+              (parseD(pbounds(pcMonth)[1] < today ? pbounds(pcMonth)[1] : today).getTime() -
+                parseD(pbounds(pcMonth)[0]).getTime()) /
                 864e5 +
                 1
             )

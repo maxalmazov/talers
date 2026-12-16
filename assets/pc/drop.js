@@ -86,7 +86,7 @@ function pcSel(value, options, on) {
   return box;
 }
 /* the app's own lists (settings, filters, sheets) look the same here */
-select = (value, options, on) => pcSel(value, options, on);
+/** @type {any} */ (globalThis).select = (value, options, on) => pcSel(value, options, on);
 
 const pcCheck = (state, label, on, v) => {
   const c = el("input", {

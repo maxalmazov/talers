@@ -303,9 +303,10 @@ function pcAccounts(v) {
     )
   );
   const hist = netByMonth(live.filter(counted), 12),
+    /** @type {any[][]} */
     parts = live
       .filter(a => counted(a) && toByn(b[a.id] || 0, a.id) > 0)
-      .map(a => [a, toByn(b[a.id], a.id)])
+      .map(a => /** @type {any[]} */ ([a, toByn(b[a.id], a.id)]))
       .sort((x, y) => y[1] - x[1]);
   if (parts.length > 8)
     parts.splice(7, parts.length, [null, parts.slice(7).reduce((s, x) => s + x[1], 0)]);
@@ -395,7 +396,7 @@ function pcStats(v) {
     };
   const group_ = (t, ids) =>
     ids.length ? [el("small", { class: "dd-group" }, t), ...ids.map(item)] : [];
-  const at = pcStats.scroll || 0;
+  const at = /** @type {any} */ (pcStats).scroll || 0;
   const side = el(
     "div",
     { class: "card pc-side" },
@@ -412,7 +413,9 @@ function pcStats(v) {
       )
     )
   );
-  side.onscroll = () => (pcStats.scroll = side.scrollTop);
+  side.onscroll = () => {
+    /** @type {any} */ (pcStats).scroll = side.scrollTop;
+  };
   const main = el("div", { class: "pc-chart-main" });
   v.append(el("div", { class: "pc-stats" }, side, main));
   side.scrollTop = at;

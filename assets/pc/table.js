@@ -1,11 +1,13 @@
 "use strict";
 /* Records as a table: many at once, filtered and sorted. */
 const pcR = pcBlank();
+/** @type {[string, number]} */
+let pcSort = ["date", -1];
 let pcPeriod = "month",
   pcFrom = "",
   pcTo = "",
-  pcSort = ["date", -1],
   pcShown = 200;
+/** @type {[string, string, (x: Tx) => any][]} */
 const PC_COLS = [
   ["date", "Дата", x => x.date],
   [

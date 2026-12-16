@@ -59,7 +59,7 @@ function extraChart(id, c) {
       match: (x, k) => (k === null ? !top.includes(keyFn(x)) : keyFn(x) === k),
     };
   };
-  const days = Math.round((parseD(r[1]) - parseD(r[0])) / 864e5) + 1;
+  const days = Math.round((parseD(r[1]).getTime() - parseD(r[0]).getTime()) / 864e5) + 1;
   if (id === "tree") {
     head(word + T(": карта категорий"));
     const box = el("div", { class: "tree" });

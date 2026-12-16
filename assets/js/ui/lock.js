@@ -10,10 +10,15 @@ function closeLock() {
 /* after unlocking, a computer connection that is still on takes the screen again */
 const unlocked = () => {
   closeLock();
-  window.pcResume && pcResume();
+  window.pcResume?.();
 };
 /* full-screen keypad; done gets four digits and returns a message to stay, or nothing */
-function pinPad(mode, title, done, { cancel, bio, forgot } = {}) {
+function pinPad(
+  mode,
+  title,
+  done,
+  { cancel, bio, forgot } = /** @type {{cancel?: boolean, bio?: any, forgot?: any}} */ ({})
+) {
   let pin = "";
   const box = $("lock"),
     head = el("h2", {}, title),

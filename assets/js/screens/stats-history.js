@@ -1,5 +1,5 @@
 "use strict";
-function history(v) {
+function historyView(v) {
   const box = el("div");
   const fill = () => {
     const q = S.q.toLowerCase();
@@ -86,7 +86,7 @@ let chart = null;
 // eslint-disable-next-line prefer-const
 let drill = "";
 function buckets(r) {
-  const days = Math.round((parseD(r[1]) - parseD(r[0])) / 864e5) + 1,
+  const days = Math.round((parseD(r[1]).getTime() - parseD(r[0]).getTime()) / 864e5) + 1,
     unit = days <= 62 ? "d" : days <= 1100 ? "m" : "y";
   const key = d => (unit === "d" ? d : unit === "m" ? pkey(d) : pkey(d).slice(0, 4)),
     keys = [];

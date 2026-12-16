@@ -31,7 +31,7 @@ window.pcResume = () => {
     l = lockState();
   if (s && !(l && l.locked)) {
     const p = JSON.parse(s);
-    onPc(p.url, p.code);
+    window.onPc?.(p.url, p.code);
   }
 };
 const pcStart = () =>

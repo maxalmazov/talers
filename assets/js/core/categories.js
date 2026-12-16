@@ -140,7 +140,7 @@ const emoji = id => {
   if (C[id] && C[id].icon) return C[id].icon;
   for (const k of [id, root(id)]) {
     const n = (C[k] ? C[k].name : "").toLowerCase(),
-      m = EMOJI.find(e => e[0].test(n));
+      m = EMOJI.find(e => /** @type {RegExp} */ (e[0]).test(n));
     if (m) return m[1];
   }
   return "🏷️";
@@ -148,7 +148,8 @@ const emoji = id => {
 /* ===== Category tree, account tiles, favourite charts, swipes ===== */
 const byName = (a, b) => a.name.localeCompare(b.name);
 /* the user's order wins once they have arranged a group; otherwise the screen's usual one */
-const manualOrdered = (list, fallback = () => 0) =>
+/** @param {any[]} list @param {(a: any, b: any) => number} [fallback] */
+const manualOrdered = (list, fallback = (a, b) => 0) =>
   list
     .slice()
     .sort(
@@ -174,7 +175,8 @@ const ranks = mode => {
   }
   return rank;
 };
-const ordered = (list, fallback = () => 0) => {
+/** @param {any[]} list @param {(a: any, b: any) => number} [fallback] */
+const ordered = (list, fallback = (a, b) => 0) => {
   const m = db.catSort || "manual";
   if (m === "name") return list.slice().sort(byName);
   if (m === "usage" || m === "amount") {

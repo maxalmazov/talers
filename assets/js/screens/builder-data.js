@@ -187,6 +187,7 @@ function renderCustom(body, g) {
         { donut: "doughnut", polar: "polarArea", radar: "radar", line: "line", area: "line" }[
           g.type
         ] || "bar";
+    /** @type {any[]} */
     const sets =
       g.type === "donut" || g.type === "polar"
         ? [

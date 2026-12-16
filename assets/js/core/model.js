@@ -1,40 +1,5 @@
 "use strict";
-/**
- * Data model. Everything the app knows lives in the global `db` object (persisted by data/storage.js):
- *
- * @typedef {object} Tx a record
- * @property {string} id
- * @property {string} date  ISO day, YYYY-MM-DD
- * @property {number} t     order within the day
- * @property {number} type  INC, EXP, TRF (transfer) or ADJ (balance correction)
- * @property {string} acc   account id
- * @property {string} [to]  receiving account id, transfers only
- * @property {string} cat   category id
- * @property {number} amt   amount in the account currency, minor units
- * @property {number} byn   the same amount in Belarusian rubles, minor units
- * @property {string} [note]
- *
- * @typedef {object} Account
- * @property {string} id
- * @property {string} name
- * @property {string} group  account type, see TYPE_INFO
- * @property {string} cur    ISO currency code
- * @property {boolean} [gone]      deleted
- * @property {boolean} [excluded]  not counted in totals
- *
- * @typedef {object} Category
- * @property {string} id
- * @property {string} name
- * @property {number} type    INC or EXP
- * @property {string} [parent] id of the parent category (one level only)
- * @property {boolean} [gone]
- *
- * @typedef {object} Db
- * @property {Tx[]} tx
- * @property {Account[]} accounts
- * @property {Category[]} cats
- * (any other key is a setting)
- */
+/** Data model: everything the app knows lives in the global `db` (see types/model.d.ts), persisted by data/storage.js. */
 /** @type {Db} */
 let db;
 /* Lookups */

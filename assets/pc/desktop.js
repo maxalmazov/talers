@@ -14,7 +14,7 @@ const SIDE = [
   ["settings"],
 ];
 
-navBar = function () {
+/** @type {any} */ (globalThis).navBar = function () {
   const current =
     S.tab === "board"
       ? "board"
@@ -65,7 +65,7 @@ function pcGo(k) {
 
 /* the look on this computer: applied over the phone's choice, which stays untouched */
 const phoneTheme = applyTheme;
-applyTheme = function () {
+/** @type {any} */ (globalThis).applyTheme = function () {
   const s = pcs(),
     keep = { dark: db.dark, black: db.black, ui: db.ui };
   if (s.theme !== "phone") {
@@ -83,7 +83,7 @@ applyTheme = function () {
   for (const [k, v] of Object.entries(keep))
     if (v === undefined) delete db[k];
     else db[k] = v;
-  document.documentElement.style.zoom = s.scale / 100;
+  document.documentElement.style.zoom = String(s.scale / 100);
   document.body.dataset.side = s.side;
   document.body.dataset.width = s.width;
 };
@@ -203,7 +203,7 @@ function pcSplit(v, left) {
   else v.append(...kids);
 }
 const phoneDraw = draw;
-draw = function () {
+/** @type {any} */ (globalThis).draw = function () {
   pcDestroy();
   pcOpenDrop = null;
   /* the charts page always shows a chart beside its list */
@@ -230,7 +230,7 @@ draw = function () {
     pcSplit(v, n => n.matches(".tot-row,.cal,.seg,.pc-views"));
 };
 const phoneSheet = sheet;
-sheet = function (...a) {
+/** @type {any} */ (globalThis).sheet = function (...a) {
   $("sheet").classList.remove("wide");
   phoneSheet(...a);
 };

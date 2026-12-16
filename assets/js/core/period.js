@@ -20,7 +20,8 @@ const keyShift = (key, n) => {
     d = new Date(y, m - 1 + n, 1);
   return d.getFullYear() + "-" + pad(d.getMonth() + 1);
 };
-const between = (x, [a, b]) => x.date >= a && x.date <= b;
+/** @param {Tx|{date: string}} x @param {string[]} r inclusive ISO day bounds */
+const between = (x, r) => x.date >= r[0] && x.date <= r[1];
 function range(anchor = S.anchor) {
   const d = parseD(anchor),
     y = d.getFullYear(),

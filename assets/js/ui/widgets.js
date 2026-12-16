@@ -56,7 +56,7 @@ const totals = list => totalsCard(list),
     );
   };
 /* one expandable tree for every category choice */
-function catTree(cats, { isOn, pick, canPick = () => true, open = new Set() }) {
+function catTree(cats, { isOn, pick, canPick = id => true, open = new Set() }) {
   const box = el("div", { class: "tree-list" }),
     ids = new Set(cats.map(c => c.id));
   const tops = [...new Set(cats.map(c => root(c.id)))].map(id => C[id]).filter(Boolean);
@@ -216,13 +216,15 @@ function accSelect(value, on, { all = false, multi = false } = {}) {
             .sort(byUse)
             .slice(0, 3)
         : [];
+    /** @type {any[][]} */
     const groups = [...new Set(list.map(a => a.group))]
       .map(g => [g, list.filter(a => a.group === g && !often.includes(a)).sort(byUse)])
       .filter(g => g[1].length);
     /* full rows first, so the types with one or two accounts stand next to each other */
     groups.sort(
       (x, y) =>
-        (y[1].length > 2) - (x[1].length > 2) || (uses[y[1][0].id] || 0) - (uses[x[1][0].id] || 0)
+        Number(y[1].length > 2) - Number(x[1].length > 2) ||
+        (uses[y[1][0].id] || 0) - (uses[x[1][0].id] || 0)
     );
     popup(
       all

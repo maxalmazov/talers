@@ -26,8 +26,8 @@ function draw() {
   if (!(S.tab === "records" && S.sub === "cal")) S.balTip = false;
   const view = [S.tab, S.sub, S.open, S.edited].join(),
     y = window.scrollY,
-    same = draw.view === view;
-  draw.view = view;
+    same = /** @type {any} */ (draw).view === view;
+  /** @type {any} */ (draw).view = view;
   if (S.tab === "records" && S.sub === "cal") S.mode = "month";
   if (S.tab === "records" && S.sub === "months") S.mode = "year";
   if (S.open === "budget_screen") S.mode = "month";
@@ -161,7 +161,7 @@ function draw() {
     v.classList.add("enter");
   }
   window.scrollTo(0, same ? y : 0);
-  draw.snap = snap();
+  /** @type {any} */ (draw).snap = snap();
 }
 /* Android back button; false means "leave the app" */
 $("back").onclick = goBack;
@@ -237,7 +237,7 @@ const navKey = s =>
     s.tab === "settings" ? s.edited : "",
   ].join("|");
 function track() {
-  const prev = draw.snap,
+  const prev = /** @type {any} */ (draw).snap,
     now = snap();
   if (!prev || goingBack || navKey(prev) === navKey(now)) return;
   const i = HIST.findIndex(h => navKey(h) === navKey(now));
@@ -300,7 +300,7 @@ draw();
   const s = lockState();
   if (s && s.locked) showLock(true);
 }
-window.pcResume && pcResume();
+window.pcResume?.();
 /* a value axis would give the hidden amounts away */
 Chart.register({
   id: "hideAmounts",

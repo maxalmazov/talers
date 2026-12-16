@@ -42,26 +42,31 @@ The browser uses `tests/stub.js` instead of the Java bridge; `FinanceDb.java` is
 the JVM (`tests/jvm/`). Nothing here replaces a run on a phone.
 
 ## Tags, description, photos (v22)
+
 Records have a note, a description (Money Manager `ZDATA`), tags (`TAG`/`TX_TAG`) and photos.
 Photos are private JPEG files (`files/photos`, `Photos.java`); `PhotoProvider` only lets the camera write the capture file.
 
 ## Google Drive backup (v25)
+
 `DriveSync.java` signs in with the phone's Google account (`AccountManager`, scope `drive.file`: only files the app created)
 and uploads to a `Talers` folder, manually or by a `JobScheduler` job (daily/weekly). The last 30 copies are kept.
-No client id is in the code; the Google Cloud project needs the Drive API and an *Android* OAuth client with the
+No client id is in the code; the Google Cloud project needs the Drive API and an _Android_ OAuth client with the
 package name `by.finance.app` and the SHA-1 of your signing key.
 
 ## Entry PIN and biometrics (v30)
+
 `Lock.java` keeps a salted PBKDF2 hash of the PIN; `ui/lock.js` draws the lock screen; biometrics use the system
 `BiometricPrompt` (Android 9+; `stubs/` only lets the old android.jar compile it). A forgotten PIN is reset after confirming the phone's screen lock. The database itself is not encrypted.
 
 ## Working from a computer (v34)
+
 Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address while that screen is open. The browser gets
 the same `assets/` plus `assets/pc/` (bridge over HTTP, side menu, overview charts). Access needs the 6-digit code shown on the
 phone (five wrong tries stop the server); `PcApi.java` lists what the computer may call. Plain HTTP: home networks only.
 Test: `python3 tests/pc_test.py`.
 
 ### Computer interface (v38)
+
 `assets/pc/`: `filters.js` (settings in `db.pc`, shared filters), `board.js` (overview and own charts), `table.js` (records table),
 `desktop.js` (menu, layout, computer settings). None of it is loaded on the phone.
 
@@ -69,6 +74,7 @@ Test: `python3 tests/pc_test.py`.
 
     npm ci
     npm run format      # Prettier (2 spaces, 100 columns)
+    npm run typecheck   # tsc over the plain JS (checkJs); types in types/*.d.ts and JSDoc
     npm run lint        # ESLint, flat config; script-scope globals are derived from the sources
     python3 tests/test_app.py
 

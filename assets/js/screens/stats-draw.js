@@ -198,7 +198,7 @@ function draw_chart(body) {
       [T("В среднем за отрезок"), money(total / B.keys.length)],
       [
         T("В среднем за день"),
-        money(total / (Math.round((parseD(r[1]) - parseD(r[0])) / 864e5) + 1)),
+        money(total / (Math.round((parseD(r[1]).getTime() - parseD(r[0]).getTime()) / 864e5) + 1)),
       ],
       [T("Операций"), String(list.length)],
     ]);

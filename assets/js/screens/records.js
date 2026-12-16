@@ -142,7 +142,7 @@ function records(v) {
         )
       )
     );
-  if (S.sub === "find") return history(v);
+  if (S.sub === "find") return historyView(v);
   const list = inPeriod();
   if (S.sub === "days")
     return blocks(v, "days", {

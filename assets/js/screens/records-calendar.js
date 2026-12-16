@@ -143,7 +143,7 @@ function calendar(v) {
     sheet("", wrap);
     $("sheet").firstChild.remove();
     $("sheet").dataset.day = "1";
-    $("sheet")._shift = shift;
+    /** @type {any} */ ($("sheet"))._shift = shift;
     if (S.slide) {
       slideIn(pane, S.slide);
       S.slide = 0;
