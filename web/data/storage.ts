@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { EXP, INC, native, uid } from "../core/util";
 import { db, setDb } from "../core/model";
 import { confirmBox, notify } from "../ui/dom";
@@ -173,34 +173,6 @@ export function useAsBase(d) {
     keep
   );
 }
-Object.assign(DICT, {
-  Наличные: ["Cash", "Гатоўка"],
-  "Данные не читаются. Ничего не изменено: напишите разработчику.": [
-    "The data cannot be read. Nothing was changed: contact the developer.",
-    "Даныя не чытаюцца. Нічога не зменена: напішыце распрацоўшчыку.",
-  ],
-  "Сначала укажите файл Money Manager, из которого взяты данные: «Загрузить копию» → этот файл. Без него бэкап получится неполным.":
-    [
-      "First choose the Money Manager file the data came from: “Load a copy” → that file. Without it the backup would be incomplete.",
-      "Спачатку пакажыце файл Money Manager, з якога ўзяты даныя: «Загрузіць копію» → гэты файл. Без яго бэкап будзе няпоўны.",
-    ],
-  "Это исходный файл: только для синхронизации": [
-    "This is the original file: use for sync only",
-    "Гэта зыходны файл: толькі для сінхранізацыі",
-  ],
-  "Файл запомнен. Данные не изменены.": [
-    "File remembered. Data unchanged.",
-    "Файл запомнены. Даныя не зменены.",
-  ],
-  "Операций в файле, которых нет в приложении: ": [
-    "Records in the file that the app does not have: ",
-    "Аперацый у файле, якіх няма ў праграме: ",
-  ],
-  ". Если это не вы их удалили, выберите другой файл или «Объединить». Всё равно запомнить?": [
-    ". If you did not delete them, pick another file or “Merge”. Remember it anyway?",
-    ". Калі гэта не вы іх выдалілі, выберыце іншы файл або «Аб'яднаць». Усё роўна запомніць?",
-  ],
-});
 
 export function setCloudDirty(value: typeof cloudDirty) {
   cloudDirty = value;

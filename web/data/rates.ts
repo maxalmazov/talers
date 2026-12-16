@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { T } from "../i18n";
+import { N, T } from "../i18n";
 import { $, clockText, iso, native, ru } from "../core/util";
 import { S, db } from "../core/model";
 import { card, closePop, dialog, el, popup, toast } from "../ui/dom";
@@ -35,6 +35,7 @@ export function pairFromText(html, cur) {
     .replace(/(\d),(\d)/g, "$1.$2")
     .replace(/\s+/g, " ");
   const n = "(\\d{1,3}\\.\\d{2,5})";
+  /* not UI text: words as they appear on the banks' pages */
   for (const re of [
     cur + "\\s*/\\s*BYN\\s+" + n + "\\s+" + n,
     cur + "\\D{0,40}?[Пп]окупка\\s*" + n + "\\s*[Пп]родажа\\s*" + n,
@@ -170,8 +171,8 @@ export function bankRates() {
       list = [];
     if (c.nbrb?.[k]) list.push([T("Нацбанк"), c.nbrb[k] / per]);
     for (const [b, n] of [
-      ["bsb", "БСБ"],
-      ["mtbank", "МТБ"],
+      ["bsb", N("БСБ")],
+      ["mtbank", N("МТБ")],
     ]) {
       const p = c[b]?.[k];
       if (p)
@@ -280,9 +281,9 @@ export function ratesBlock() {
   if (k === "nbrb")
     body = [
       ...[
-        ["usd", "Доллар США, за 1"],
-        ["eur", "Евро, за 1"],
-        ["rub", "Российский рубль, за 100"],
+        ["usd", N("Доллар США, за 1")],
+        ["eur", N("Евро, за 1")],
+        ["rub", N("Российский рубль, за 100")],
       ]
         .filter(x => late.wc("rates").curs.includes(x[0]))
         .map(([x, n]) => line(T(n), f(d[x]))),

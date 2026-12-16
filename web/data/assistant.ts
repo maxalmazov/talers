@@ -1,5 +1,5 @@
 import { late } from "../late";
-import { LANG, T } from "../i18n";
+import { LANG_IN_ENGLISH, T } from "../i18n";
 import { EXP, INC, TRF, native } from "../core/util";
 import { A, C, S, aname, balances, cname, db, full, root, today } from "../core/model";
 import { pbounds, pkey } from "../core/period";
@@ -121,7 +121,7 @@ export function overview() {
   const lim = late.budgetFor(month);
   return [
     "You are the assistant inside Talers, a personal finance app. Answer in " +
-      { ru: "Russian", en: "English", be: "Belarusian" }[LANG] +
+      LANG_IN_ENGLISH +
       ", briefly (the screen is a phone), in plain text without markdown.",
     "Use query_records for figures; never estimate or add up amounts from memory. You can only read the data, not change it. Amounts are in BYN unless a currency is given.",
     "Today: " + today + ". Current budget month: " + r[0] + " to " + r[1] + ".",

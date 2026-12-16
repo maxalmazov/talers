@@ -30,7 +30,7 @@ provide({
 });
 
 /* Screen layouts: which blocks are shown and in what order */
-export const LAYOUTS = {
+export const LAYOUTS: Record<string, [string, any[]]> = {
   home: [
     T("Главный экран"),
     [

@@ -7,7 +7,6 @@ export interface Late {
   CHART_INFO: typeof import("./screens/stats-info").CHART_INFO;
   DATAS: typeof import("./screens/builder-data").DATAS;
   DIMS: typeof import("./screens/builder-data").DIMS;
-  L: typeof import("./screens/budget").L;
   LAYOUTS: typeof import("./screens/settings").LAYOUTS;
   MEASURES: typeof import("./screens/builder-data").MEASURES;
   aboutChart: typeof import("./screens/stats-info").aboutChart;

@@ -1,5 +1,5 @@
 import { late } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { EXP, INC } from "../core/util";
 import { A, C, S, balances, cname, db, index, money, num, root } from "../core/model";
 import { accIds, sum } from "../core/period";
@@ -381,10 +381,3 @@ export const accLabel = (id, empty) =>
     : id && A[id]
       ? el("span", { class: "acc-name" }, A[id].name, el("em", {}, late.sym(A[id].cur)))
       : empty;
-Object.assign(DICT, {
-  "Можно выбрать несколько счетов": [
-    "You can pick several accounts",
-    "Можна выбраць некалькі рахункаў",
-  ],
-  "Счетов: ": ["Accounts: ", "Рахункаў: "],
-});

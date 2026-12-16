@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { native } from "../core/util";
 import { S, db } from "../core/model";
 import { card, confirmBox, el, select, toast } from "../ui/dom";
@@ -216,71 +216,3 @@ export function assistantSettings(v) {
     )
   );
 }
-Object.assign(DICT, {
-  Помощник: ["Assistant", "Памочнік"],
-  "Помощник Claude": ["Claude assistant", "Памочнік Claude"],
-  "Чтобы спрашивать о своих финансах, добавьте ключ API.": [
-    "Add an API key to ask about your finances.",
-    "Каб пытацца пра свае фінансы, дадайце ключ API.",
-  ],
-  "Добавить ключ": ["Add a key", "Дадаць ключ"],
-  "Вопрос, сведения о счетах, бюджете и нужные для ответа записи отправляются в Anthropic. Без вопроса ничего не отправляется.":
-    [
-      "Your question, account and budget details and the records needed for the answer are sent to Anthropic. Nothing is sent until you ask.",
-      "Пытанне, звесткі пра рахункі, бюджэт і патрэбныя для адказу запісы адпраўляюцца ў Anthropic. Без пытання нічога не адпраўляецца.",
-    ],
-  "Сколько я потратил в этом месяце?": [
-    "How much did I spend this month?",
-    "Колькі я выдаткаваў у гэтым месяцы?",
-  ],
-  "На чём можно сэкономить?": ["Where can I save?", "На чым можна зэканоміць?"],
-  "Как идёт бюджет?": ["How is the budget going?", "Як ідзе бюджэт?"],
-  "Думаю…": ["Thinking…", "Думаю…"],
-  "Спросите о своих финансах": ["Ask about your finances", "Спытайце пра свае фінансы"],
-  Отправить: ["Send", "Адправіць"],
-  "Новый разговор": ["New conversation", "Новая размова"],
-  "Спросить Claude": ["Ask Claude", "Спытаць Claude"],
-  "Вопросы о ваших расходах и бюджете": [
-    "Questions about your spending and budget",
-    "Пытанні пра вашы выдаткі і бюджэт",
-  ],
-  "Ключ API Claude": ["Claude API key", "Ключ API Claude"],
-  "Ключ сохранён": ["Key saved", "Ключ захаваны"],
-  "Удалить ключ?": ["Delete the key?", "Выдаліць ключ?"],
-  "Это не похоже на ключ: он начинается с sk-ant-": [
-    "That does not look like a key: it starts with sk-ant-",
-    "Гэта не падобна на ключ: ён пачынаецца з sk-ant-",
-  ],
-  "Сохранить ключ": ["Save key", "Захаваць ключ"],
-  "Ключ создаётся на platform.claude.com. На телефоне он хранится зашифрованным. Запросы оплачиваются с вашего счёта API.":
-    [
-      "Create a key at platform.claude.com. It is stored encrypted on the phone. Requests are billed to your API account.",
-      "Ключ ствараецца на platform.claude.com. На тэлефоне ён захоўваецца зашыфраваным. Запыты аплачваюцца з вашага рахунку API.",
-    ],
-  Модель: ["Model", "Мадэль"],
-  "Haiku дешевле всего, Opus самый сильный и дорогой.": [
-    "Haiku is the cheapest, Opus the strongest and most expensive.",
-    "Haiku самы танны, Opus самы моцны і дарагі.",
-  ],
-  "Ключ не принят. Проверьте его в настройках.": [
-    "The key was rejected. Check it in Settings.",
-    "Ключ не прыняты. Праверце яго ў наладах.",
-  ],
-  "Слишком много запросов, подождите немного.": [
-    "Too many requests, wait a little.",
-    "Занадта шмат запытаў, пачакайце крыху.",
-  ],
-  "Сервис перегружен, попробуйте позже.": [
-    "The service is overloaded, try later.",
-    "Сэрвіс перагружаны, паспрабуйце пазней.",
-  ],
-  "Нет связи с сервером": ["Cannot reach the server", "Няма сувязі з серверам"],
-  "Claude не стал отвечать на этот вопрос.": [
-    "Claude declined to answer this.",
-    "Claude не стаў адказваць на гэтае пытанне.",
-  ],
-  "Не получилось получить ответ, спросите короче.": [
-    "No answer came back, try a shorter question.",
-    "Не атрымалася атрымаць адказ, спытайце карацей.",
-  ],
-});

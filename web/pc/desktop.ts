@@ -1,4 +1,4 @@
-import { DICT, T } from "../i18n";
+import { N, T } from "../i18n";
 import { $ } from "../core/util";
 import { S, db } from "../core/model";
 import { confirmBox, el, icon, setSheet, sheet } from "../ui/dom";
@@ -16,7 +16,7 @@ import { setPcPeriod } from "./table";
 /* A wide screen: the menu at the side, wide pages and the computer's own settings. */
 document.body.classList.add("pc");
 export const SIDE = [
-  ["board", "Обзор", "chart"],
+  ["board", N("Обзор"), "chart"],
   ["home"],
   ["records"],
   ["cal"],
@@ -129,7 +129,7 @@ export function pcSettingsCard() {
       ]),
       pick(T("Стиль"), "style", [
         ["phone", T("Как на телефоне")],
-        ...Object.entries(STYLES).map(([k, x]) => [k, T(x[0])]),
+        ...Object.entries(STYLES).map(([k, x]) => [k, T(x[0] as string)]),
       ]),
       pick(T("Плотность"), "dense", [
         ["yes", T("Компактно")],
@@ -195,7 +195,7 @@ export function pcSettingsCard() {
 }
 /* phone-only rows make no sense here */
 export function pcTrimSettings(v) {
-  const phoneOnly = ["Оформление", "Нижнее меню", "Свайпы по записям"].map(n => T(n));
+  const phoneOnly = [N("Оформление"), N("Нижнее меню"), N("Свайпы по записям")].map(n => T(n));
   for (const row of [...v.querySelectorAll(".row")])
     if (phoneOnly.some(n => row.textContent.includes(n))) {
       const card = row.closest(".card");
@@ -288,33 +288,6 @@ window.addEventListener("resize", () => {
   pcResize = setTimeout(() => {
     if (S.tab === "board" && $("shade").hidden) draw();
   }, 250);
-});
-Object.assign(DICT, {
-  "Этот компьютер": ["This computer", "Гэты камп'ютар"],
-  "Эти настройки действуют только в браузере, телефон они не меняют.": [
-    "These apply in the browser only and do not change the phone.",
-    "Гэтыя налады дзейнічаюць толькі ў браўзеры, тэлефон яны не мяняюць.",
-  ],
-  "Как на телефоне": ["As on the phone", "Як на тэлефоне"],
-  Масштаб: ["Zoom", "Маштаб"],
-  "Ширина страницы": ["Page width", "Шырыня старонкі"],
-  "На весь экран": ["Full screen", "На ўвесь экран"],
-  "Боковое меню": ["Side menu", "Бакавое меню"],
-  "С названиями": ["With names", "З назвамі"],
-  "Только значки": ["Icons only", "Толькі значкі"],
-  "Открывать сначала": ["Open first", "Адкрываць спачатку"],
-  "Записи показывать": ["Show records", "Паказваць запісы"],
-  Таблицей: ["As a table", "Табліцай"],
-  "Графиков в ряд на обзоре": ["Charts in a row", "Графікаў у радок"],
-  "По ширине экрана": ["By screen width", "Па шырыні экрана"],
-  "Высота графиков на обзоре": ["Chart height", "Вышыня графікаў"],
-  Низкие: ["Low", "Нізкія"],
-  Высокие: ["Tall", "Высокія"],
-  "Вернуть настройки компьютера? Свои графики и фильтры будут удалены.": [
-    "Reset this computer's settings? Own charts and filters will be deleted.",
-    "Вярнуць налады камп'ютара? Свае графікі і фільтры будуць выдалены.",
-  ],
-  "Сбросить настройки компьютера": ["Reset computer settings", "Скінуць налады камп'ютара"],
 });
 applyTheme();
 S.tab = pcs().start;

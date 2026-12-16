@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { $, ADJ, EXP, INC, MS, TRF, WD, parseD } from "../core/util";
 import { A, C, S, aname, cname, db, group, money, num, today } from "../core/model";
 import { inPeriod, range, shiftAnchor, sum } from "../core/period";
@@ -356,4 +356,3 @@ export function marksScreen(v) {
     s = null;
   });
 })();
-Object.assign(DICT, { Вчера: ["Yesterday", "Учора"], Завтра: ["Tomorrow", "Заўтра"] });

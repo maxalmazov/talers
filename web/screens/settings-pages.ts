@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, LANG, T } from "../i18n";
+import { LANG, LANG_NAMES, T } from "../i18n";
 import { native } from "../core/util";
 import { S, db, today } from "../core/model";
 import { startDay } from "../core/period";
@@ -28,20 +28,11 @@ export function generalSettings(v) {
   const opt2 = (label, value, options, on) => [el("small", {}, label), select(value, options, on)];
   v.append(
     card(
-      ...opt2(
-        T("Язык"),
-        LANG,
-        [
-          ["ru", "Русский"],
-          ["en", "English"],
-          ["be", "Беларуская"],
-        ],
-        l => {
-          db.lang = l;
-          save();
-          location.reload();
-        }
-      ),
+      ...opt2(T("Язык"), LANG, Object.entries(LANG_NAMES), l => {
+        db.lang = l;
+        save();
+        location.reload();
+      }),
       ...opt2(
         T("Формат времени"),
         db.clock || "24",
@@ -259,75 +250,3 @@ export function settingsHome(v) {
     card(row("ℹ️", T("О приложении"), T("Версия, лицензия, копирайт"), open_("about")))
   );
 }
-Object.assign(DICT, {
-  "Формат времени": ["Time format", "Фармат часу"],
-  "24 часа": ["24-hour", "24 гадзіны"],
-  "12 часов (AM/PM)": ["12-hour (AM/PM)", "12 гадзін (AM/PM)"],
-  Календарь: ["Calendar", "Каляндар"],
-  "Записи за день": ["Day's records", "Запісы за дзень"],
-  "Под календарём": ["Under the calendar", "Пад каляндаром"],
-  "Во всплывающем окне": ["In a pop-up window", "У ўсплывальным акне"],
-  Основные: ["General", "Асноўныя"],
-  "Язык, время, месяц, календарь": [
-    "Language, time, month, calendar",
-    "Мова, час, месяц, каляндар",
-  ],
-  "Стиль, тема, цвета, форма элементов": [
-    "Style, theme, colours, shapes",
-    "Стыль, тэма, колеры, форма элементаў",
-  ],
-  "Защита и данные": ["Security and data", "Абарона і даныя"],
-  "Защита входа": ["Sign-in protection", "Абарона ўваходу"],
-  "PIN-код включён": ["PIN is on", "PIN-код уключаны"],
-  "PIN-код или биометрия": ["PIN or biometrics", "PIN-код або біяметрыя"],
-  "Резервные копии": ["Backups", "Рэзервовыя копіі"],
-  "Бэкап для Money Manager, файл копии": [
-    "Money Manager backup, copy file",
-    "Бэкап для Money Manager, файл копіі",
-  ],
-  "Копии по расписанию": ["Scheduled copies", "Копіі па раскладзе"],
-  "Открыть записи в браузере по Wi-Fi": [
-    "Open your records in a browser over Wi-Fi",
-    "Адкрыць запісы ў браўзеры па Wi-Fi",
-  ],
-});
-Object.assign(DICT, {
-  "Размер окна": ["Window size", "Памер акна"],
-  "Гибкий, по числу записей": ["Flexible, by number of records", "Гнуткі, па ліку запісаў"],
-  "Фиксированный, записей: ": ["Fixed, records: ", "Фіксаваны, запісаў: "],
-  "Фиксированное окно всегда одной высоты, лишние записи прокручиваются.": [
-    "A fixed window is always the same height; extra records scroll.",
-    "Фіксаванае акно заўсёды адной вышыні, лішнія запісы пракручваюцца.",
-  ],
-});
-Object.assign(DICT, {
-  Гибкий: ["Flexible", "Гнуткае"],
-  Фиксированный: ["Fixed", "Фіксаванае"],
-  "зап.": ["rec.", "зап."],
-  "Гибкий: высота по числу записей. Фиксированный: высота на выбранное число записей, остальные прокручиваются.":
-    [
-      "Flexible: height follows the number of records. Fixed: height for the chosen number of records, the rest scroll.",
-      "Гнуткае: вышыня па ліку запісаў. Фіксаванае: вышыня на выбраны лік запісаў, астатнія пракручваюцца.",
-    ],
-});
-Object.assign(DICT, {
-  Календарь: ["Calendar", "Каляндар"],
-  "Записи за день, окно, итоги, счета": [
-    "Day records, window, totals, accounts",
-    "Запісы за дзень, акно, вынікі, рахункі",
-  ],
-  "Язык, время, первый день месяца": [
-    "Language, time, first day of month",
-    "Мова, час, першы дзень месяца",
-  ],
-  "Доход, расход, итого": ["Income, expense, total", "Даход, выдатак, вынік"],
-  "Если выключить, кнопка счетов окажется рядом с выбором счетов": [
-    "When off, the balances button sits next to the account picker",
-    "Калі выключыць, кнопка рахункаў будзе побач з выбарам рахункаў",
-  ],
-  "Гибкий: высота по числу записей. Фиксированный: окно всегда одной высоты, записи прокручиваются.":
-    [
-      "Flexible: height follows the number of records. Fixed: the window is always the same height, records scroll.",
-      "Гнуткае: вышыня па ліку запісаў. Фіксаванае: акно заўсёды адной вышыні, запісы пракручваюцца.",
-    ],
-});

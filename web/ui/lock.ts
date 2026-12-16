@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { $, native } from "../core/util";
 import { card, closePop, closeSheet, el, section, switchRow, toast } from "./dom";
 
@@ -210,52 +210,3 @@ export function lockSection(v) {
         )
   );
 }
-Object.assign(DICT, {
-  Защита: ["Security", "Абарона"],
-  Биометрия: ["Biometrics", "Біяметрыя"],
-  "Слишком много попыток. Подождите, секунд: ": [
-    "Too many attempts. Wait, seconds: ",
-    "Занадта шмат спроб. Пачакайце, секунд: ",
-  ],
-  "Неверный PIN-код": ["Wrong PIN", "Няправільны PIN-код"],
-  "Вход в Talers": ["Unlock Talers", "Уваход у Talers"],
-  "Ввести PIN-код": ["Use PIN", "Увесці PIN-код"],
-  "Введите PIN-код": ["Enter PIN", "Увядзіце PIN-код"],
-  "Биометрия включена": ["Biometrics on", "Біяметрыя ўключана"],
-  "Придумайте PIN-код": ["Choose a PIN", "Прыдумайце PIN-код"],
-  "Повторите PIN-код": ["Repeat the PIN", "Паўтарыце PIN-код"],
-  "Не совпали, ещё раз": ["They differ, try again", "Не супалі, яшчэ раз"],
-  "Вход по PIN-коду включён": ["PIN entry is on", "Уваход па PIN-кодзе ўключаны"],
-  "Отпечаток или лицо": ["Fingerprint or face", "Адбітак або твар"],
-  "PIN-код остаётся запасным способом": [
-    "The PIN stays as a fallback",
-    "PIN-код застаецца запасным спосабам",
-  ],
-  "Подтвердите биометрию": ["Confirm biometrics", "Пацвердзіце біяметрыю"],
-  "Биометрия на этом телефоне недоступна.": [
-    "Biometrics are not available on this phone.",
-    "Біяметрыя на гэтым тэлефоне недаступная.",
-  ],
-  "Сменить PIN-код": ["Change PIN", "Змяніць PIN-код"],
-  "Отключить защиту": ["Turn protection off", "Адключыць абарону"],
-  "Приложение будет спрашивать PIN-код при каждом входе. Забытый PIN можно сбросить, подтвердив блокировку телефона; без неё восстановить нельзя.":
-    [
-      "The app will ask for the PIN each time. A forgotten PIN can be reset by confirming the phone's screen lock; without one it cannot be recovered.",
-      "Праграма будзе пытацца PIN-код пры кожным уваходзе. Забыты PIN можна скінуць, пацвердзіўшы блакіроўку тэлефона; без яе аднавіць нельга.",
-    ],
-  "Включить вход по PIN-коду": ["Turn on PIN entry", "Уключыць уваход па PIN-кодзе"],
-  Подкатегория: ["Subcategory", "Падкатэгорыя"],
-  Новая: ["New", "Новая"],
-});
-Object.assign(DICT, {
-  "Показать суммы": ["Show amounts", "Паказаць сумы"],
-  "Скрыть суммы": ["Hide amounts", "Схаваць сумы"],
-});
-Object.assign(DICT, {
-  "Забыли PIN?": ["Forgot PIN?", "Забылі PIN?"],
-  "Сброс PIN-кода": ["Reset PIN", "Скід PIN-кода"],
-  "Подтвердите блокировку телефона": [
-    "Confirm your screen lock",
-    "Пацвердзіце блакіроўку тэлефона",
-  ],
-});

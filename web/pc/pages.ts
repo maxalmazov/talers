@@ -1,4 +1,4 @@
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { ADJ, COLORS, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
 import { A, C, S, aname, balances, db, full, money, num, root, toByn, today } from "../core/model";
 import { pkey } from "../core/period";
@@ -399,7 +399,7 @@ export function pcAccounts(v) {
 }
 /* charts: the whole list at the side, the chosen one beside it */
 export function pcStats(v) {
-  const titles = Object.fromEntries(LAYOUTS.stats[1]),
+  const titles = Object.fromEntries(LAYOUTS.stats[1] as string[][]),
     item = id => {
       const c = chartInfo(id);
       return el(
@@ -474,13 +474,3 @@ SCREENS.marks = pcMarks;
 SCREENS.stats = v =>
   S.open === "budget_screen" ? pcBudget(v) : S.open === "builder" ? builder(v) : pcStats(v);
 SCREENS.budget = pcBudget;
-Object.assign(DICT, {
-  Остаток: ["Balance", "Астатак"],
-  "Вне бюджета категорий": ["Outside category budgets", "Па-за бюджэтам катэгорый"],
-  Потрачено: ["Spent", "Патрачана"],
-  скрытый: ["hidden", "схаваны"],
-  "вне итогов": ["not in totals", "па-за вынікамі"],
-  "В рублях": ["In BYN", "У рублях"],
-  "Где лежат деньги": ["Where the money is", "Дзе ляжаць грошы"],
-  Записей: ["Records", "Запісаў"],
-});

@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { $ } from "../core/util";
 import { S, db } from "../core/model";
 import { card, el, icon, switchRow, toast } from "./dom";
@@ -211,23 +211,6 @@ export function navSettings(v) {
     )
   );
 }
-Object.assign(DICT, {
-  "Нижнее меню": ["Bottom menu", "Ніжняе меню"],
-  "Что показывать и в каком порядке": [
-    "What to show and in what order",
-    "Што паказваць і ў якім парадку",
-  ],
-  "До четырёх пунктов, кнопка ＋ всегда посередине. «Главная» остаётся: с неё открываются настройки.":
-    [
-      "Up to four items, the ＋ button stays in the middle. “Home” stays: settings open from there.",
-      "Да чатырох пунктаў, кнопка ＋ заўсёды пасярэдзіне. «Галоўная» застаецца: з яе адкрываюцца налады.",
-    ],
-  "Не больше четырёх пунктов": ["No more than four items", "Не больш за чатыры пункты"],
-  Выше: ["Up", "Вышэй"],
-  Ниже: ["Down", "Ніжэй"],
-  Календарь: ["Calendar", "Каляндар"],
-  Бюджет: ["Budget", "Бюджэт"],
-});
 
 export function setNavBar(value: typeof navBar) {
   // @ts-expect-error -- the computer page replaces this function

@@ -169,14 +169,7 @@ export function dateField(value, on?) {
         cells = [];
       for (let i = 0; i < 7; i++)
         cells.push(
-          el(
-            "small",
-            {},
-            new Date(2024, 0, 1 + i).toLocaleDateString(
-              LANG === "en" ? "en" : LANG === "be" ? "be" : "ru",
-              { weekday: "short" }
-            )
-          )
+          el("small", {}, new Date(2024, 0, 1 + i).toLocaleDateString(LANG, { weekday: "short" }))
         );
       for (let i = 0; i < first; i++) cells.push(el("span", {}));
       for (let d = 1; d <= days; d++) {

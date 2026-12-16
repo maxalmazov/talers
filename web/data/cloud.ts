@@ -1,5 +1,5 @@
 import { late } from "../late";
-import { DICT, LANG, T } from "../i18n";
+import { LOCALE, T } from "../i18n";
 import { native } from "../core/util";
 import { S, db } from "../core/model";
 import { card, closePop, confirmBox, el, notify, popup, section, select, toast } from "../ui/dom";
@@ -81,7 +81,7 @@ export function driveSection(v) {
   const d = drive();
   if (!d) return;
   const when = d.last
-    ? new Date(d.last).toLocaleString(LANG === "en" ? "en-GB" : LANG === "be" ? "be" : "ru", {
+    ? new Date(d.last).toLocaleString(LOCALE, {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
@@ -177,39 +177,3 @@ export function driveSection(v) {
         )
   );
 }
-Object.assign(DICT, {
-  "Google Диск": ["Google Drive", "Google Дыск"],
-  "Google Диск подключён": ["Google Drive connected", "Google Дыск падключаны"],
-  "Google Диск: не получилось. ": ["Google Drive failed. ", "Google Дыск: не атрымалася. "],
-  "Проверьте настройку проекта в Google Cloud. ": [
-    "Check the Google Cloud project setup. ",
-    "Праверце наладу праекта ў Google Cloud. ",
-  ],
-  "Войдите ещё раз. ": ["Sign in again. ", "Увайдзіце яшчэ раз. "],
-  "В папке Talers пока нет копий.": [
-    "There are no copies in the Talers folder yet.",
-    "У папцы Talers пакуль няма копій.",
-  ],
-  "Копии на Диске": ["Copies on Drive", "Копіі на Дыску"],
-  "Скачиваю…": ["Downloading…", "Спампоўваю…"],
-  "Копий ещё не было": ["No copies yet", "Копій яшчэ не было"],
-  "Автоматический бэкап": ["Automatic backup", "Аўтаматычны бэкап"],
-  Выключен: ["Off", "Выключаны"],
-  "Каждый день": ["Daily", "Штодня"],
-  "Раз в неделю": ["Weekly", "Раз на тыдзень"],
-  "Сохранить на Диск сейчас": ["Save to Drive now", "Захаваць на Дыск зараз"],
-  "Отправляю…": ["Uploading…", "Адпраўляю…"],
-  "Загружаю список…": ["Loading the list…", "Загружаю спіс…"],
-  "Восстановить с Диска": ["Restore from Drive", "Аднавіць з Дыска"],
-  Отключить: ["Disconnect", "Адключыць"],
-  "Отключить Google Диск? Файлы на Диске останутся.": [
-    "Disconnect Google Drive? Files on Drive stay.",
-    "Адключыць Google Дыск? Файлы на Дыску застануцца.",
-  ],
-  "Копии складываются в папку Talers. Приложению доступны только файлы, которые оно создало само. Фото не копируются.":
-    [
-      "Copies go to a Talers folder. The app can access only files it created itself. Photos are not copied.",
-      "Копіі складаюцца ў папку Talers. Праграме даступныя толькі файлы, якія яна стварыла сама. Фота не капіруюцца.",
-    ],
-  "Войти через Google": ["Sign in with Google", "Увайсці праз Google"],
-});

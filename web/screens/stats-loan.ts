@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { T } from "../i18n";
+import { N, T } from "../i18n";
 import { EXP, MONTHS, MS, TRF, pad } from "../core/util";
 import { A, C, S, aname, balances, db, money, num, root, toByn } from "../core/model";
 import { keyShift, pkey } from "../core/period";
@@ -129,8 +129,6 @@ export function loanChart(body, { show, table, head, bar }) {
       .reverse()
   );
 }
-CHART_INFO.loan = [
-  "Сколько уходит на кредит по месяцам: фиолетовое — погашение самого долга (переводы на счёт долга), оранжевое — проценты банку. Чем больше доля фиолетового, тем быстрее тает долг. Срок до погашения — приблизительная оценка по трём последним платежам.",
-  "What the loan takes each month: purple is repayment of the debt itself (transfers to the debt account), orange is interest to the bank. The more purple, the faster the debt shrinks. Months left is a rough estimate from the last three payments.",
-  "Колькі ідзе на крэдыт па месяцах: фіялетавае — пагашэнне самога доўгу, аранжавае — працэнты банку. Чым больш фіялетавага, тым хутчэй тае доўг. Тэрмін — прыблізная ацэнка па трох апошніх плацяжах.",
-];
+CHART_INFO.loan = N(
+  "Сколько уходит на кредит по месяцам: фиолетовое — погашение самого долга (переводы на счёт долга), оранжевое — проценты банку. Чем больше доля фиолетового, тем быстрее тает долг. Срок до погашения — приблизительная оценка по трём последним платежам."
+);

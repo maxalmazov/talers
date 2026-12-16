@@ -1,5 +1,5 @@
 import { late } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { EXP, INC, MONTHS, pad } from "../core/util";
 import { S, amountsHidden, cname, db, group, num, root, today } from "../core/model";
 import { between, pbounds, pkey, sum, touches, ybounds } from "../core/period";
@@ -114,9 +114,4 @@ export function months(v) {
     )
   );
 }
-Object.assign(DICT, {
-  "Открыть по дням": ["Open by days", "Адкрыць па днях"],
-  "Крупнейшие расходы": ["Largest expenses", "Найбуйнейшыя выдаткі"],
-  "Записей: ": ["Records: ", "Запісаў: "],
-});
 /* Records */

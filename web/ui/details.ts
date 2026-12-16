@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { native, uid } from "../core/util";
 import { S, db } from "../core/model";
 import { clearable, closePop, confirmBox, el, popup, toast } from "./dom";
@@ -232,21 +232,3 @@ export function descField(f) {
       : null
   );
 }
-Object.assign(DICT, {
-  Тег: ["Tag", "Тэг"],
-  Теги: ["Tags", "Тэгі"],
-  "Новый тег": ["New tag", "Новы тэг"],
-  "Удалить тег из всех записей?": [
-    "Delete the tag from all records?",
-    "Выдаліць тэг з усіх запісаў?",
-  ],
-  Описание: ["Description", "Апісанне"],
-  "Описание, теги и фото": ["Description, tags and photos", "Апісанне, тэгі і фота"],
-  Продолжить: ["Continue", "Працягнуць"],
-  Фото: ["Photo", "Фота"],
-  "Сделать фото": ["Take a photo", "Зрабіць фота"],
-  "Выбрать из галереи": ["Choose from the gallery", "Выбраць з галерэі"],
-  "Убрать фото": ["Remove photo", "Прыбраць фота"],
-  Закрыть: ["Close", "Закрыць"],
-  "Не получилось добавить фото": ["Could not add the photo", "Не атрымалася дадаць фота"],
-});

@@ -1,5 +1,5 @@
 import { provide } from "../late";
-import { DICT, T } from "../i18n";
+import { N, T } from "../i18n";
 import { ADJ, EXP, INC, MONTHS, TRF, ru } from "../core/util";
 import { A, S, aname, db, full, num } from "../core/model";
 import { pbounds, pkey, sum, ybounds } from "../core/period";
@@ -33,10 +33,10 @@ export let pcPeriod = "month",
   pcTo = "",
   pcShown = 200;
 export const PC_COLS: [string, string, (x: Tx) => any][] = [
-  ["date", "Дата", x => x.date],
+  ["date", N("Дата"), x => x.date],
   [
     "cat",
-    "Категория",
+    N("Категория"),
     x =>
       x.type === TRF
         ? aname(x.acc) + " → " + aname(x.to)
@@ -46,17 +46,17 @@ export const PC_COLS: [string, string, (x: Tx) => any][] = [
             ? full(x.cat)
             : "",
   ],
-  ["acc", "Счёт", x => aname(x.acc)],
-  ["note", "Комментарий", x => x.note || ""],
+  ["acc", N("Счёт"), x => aname(x.acc)],
+  ["note", N("Комментарий"), x => x.note || ""],
   [
     "tags",
-    "Теги",
+    N("Теги"),
     x =>
       tagNames(x)
         .map(n => "#" + n)
         .join(" "),
   ],
-  ["sum", "Сумма", x => x.byn * (x.type === EXP ? -1 : 1)],
+  ["sum", N("Сумма"), x => x.byn * (x.type === EXP ? -1 : 1)],
 ];
 export function pcTable(v) {
   const bounds =
@@ -265,12 +265,6 @@ SCREENS.records = v => {
   v.append(accPick());
   (S.sub === "cal" ? calendar : months)(v);
 };
-Object.assign(DICT, {
-  Дата: ["Date", "Дата"],
-  "Записей: ": ["Records: ", "Запісаў: "],
-  Таблица: ["Table", "Табліца"],
-  Месяцы: ["Months", "Месяцы"],
-});
 
 export function setPcPeriod(value: typeof pcPeriod) {
   pcPeriod = value;

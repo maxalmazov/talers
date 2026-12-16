@@ -1,5 +1,5 @@
 import { late } from "../late";
-import { DICT, T } from "../i18n";
+import { N, T } from "../i18n";
 import { COLORS, native } from "../core/util";
 import { db } from "../core/model";
 import { card, el } from "./dom";
@@ -120,8 +120,8 @@ export const U = (o = {}) => ({
   dense: "no",
   ...o,
 });
-export const STYLES = {
-  classic: ["Стандартный", false, null],
+export const STYLES: Record<string, any[]> = {
+  classic: [N("Стандартный"), false, null],
   win95: [
     "Windows 95",
     false,
@@ -139,20 +139,28 @@ export const STYLES = {
     false,
     U({ radius: "s", cards: "border", icons: "square", nav: "dock", palette: "vivid" }),
   ],
-  anime: ["Аниме", false, U({ radius: "l", cards: "shadow", icons: "circle", palette: "pastel" })],
+  anime: [
+    N("Аниме"),
+    false,
+    U({ radius: "l", cards: "shadow", icons: "circle", palette: "pastel" }),
+  ],
   pirate: [
-    "Пираты Карибского моря",
+    N("Пираты Карибского моря"),
     false,
     U({ radius: "s", cards: "border", icons: "square", nav: "dock", palette: "vivid" }),
   ],
   szlachta: [
-    "Белорусская шляхта",
+    N("Белорусская шляхта"),
     false,
     U({ radius: "s", cards: "border", icons: "square", nav: "dock", palette: "vivid" }),
   ],
-  japan: ["Японский", false, U({ radius: "s", cards: "border", icons: "circle", palette: "calm" })],
+  japan: [
+    N("Японский"),
+    false,
+    U({ radius: "s", cards: "border", icons: "circle", palette: "calm" }),
+  ],
   terminal: [
-    "Терминал",
+    N("Терминал"),
     true,
     U({
       radius: "s",
@@ -164,23 +172,23 @@ export const STYLES = {
     }),
   ],
   cyber: [
-    "Киберпанк",
+    N("Киберпанк"),
     true,
     U({ radius: "m", cards: "border", icons: "square", palette: "vivid" }),
   ],
   vexel: [
-    "Вексель",
+    N("Вексель"),
     false,
     U({ radius: "s", cards: "border", icons: "square", nav: "dock", palette: "calm" }),
   ],
-  alps: ["Альпы", false, U({ radius: "m", cards: "shadow", icons: "soft", palette: "vivid" })],
+  alps: [N("Альпы"), false, U({ radius: "m", cards: "shadow", icons: "soft", palette: "vivid" })],
   london: [
-    "Лондон",
+    N("Лондон"),
     false,
     U({ radius: "s", cards: "border", icons: "square", nav: "dock", palette: "vivid" }),
   ],
   newyork: [
-    "Нью-Йорк",
+    N("Нью-Йорк"),
     false,
     U({ radius: "s", cards: "border", icons: "square", nav: "dock", palette: "vivid" }),
   ],
@@ -453,26 +461,6 @@ export function designSettings(v) {
     )
   );
 }
-Object.assign(DICT, {
-  Стиль: ["Style", "Стыль"],
-  Стандартный: ["Default", "Стандартны"],
-  Аниме: ["Anime", "Аніме"],
-  "Пираты Карибского моря": ["Pirates of the Caribbean", "Піраты Карыбскага мора"],
-  "Белорусская шляхта": ["Belarusian szlachta", "Беларуская шляхта"],
-  Японский: ["Japanese", "Японскі"],
-  Терминал: ["Terminal", "Тэрмінал"],
-  Киберпанк: ["Cyberpunk", "Кіберпанк"],
-  "У каждого стиля свои тема и настройки, они сохраняются при переключении.": [
-    "Each style keeps its own theme and settings when you switch.",
-    "Кожны стыль мае свае тэму і налады, яны захоўваюцца пры пераключэнні.",
-  ],
-});
-Object.assign(DICT, {
-  Вексель: ["Promissory note", "Вэксаль"],
-  Альпы: ["Alps", "Альпы"],
-  Лондон: ["London", "Лондан"],
-  "Нью-Йорк": ["New York", "Нью-Ёрк"],
-});
 
 export function setApplyTheme(value: typeof applyTheme) {
   // @ts-expect-error -- the computer page replaces this function

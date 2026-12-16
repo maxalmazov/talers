@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { T } from "../i18n";
+import { N, T } from "../i18n";
 import { COLORS, EXP, INC, MONTHS, WD, iso, parseD, ru } from "../core/util";
 import {
   C,
@@ -386,7 +386,7 @@ export function weekBlock() {
     head = el(
       "div",
       { class: "row" },
-      el("h2", {}, T("Расходы за " + w.days + " дней")),
+      el("h2", {}, T("Расходы за {n} дней", { n: w.days })),
       el("b", {}, num(total))
     );
   if (!list.length) return card(head, el("small", {}, T("Нет расходов за эти дни")));
@@ -492,16 +492,16 @@ export function widgetSheet(id) {
           again();
         }
       ),
-      sw("Выбор месяца", "picker", "Нажмите на месяц в карточке или смахните её в сторону"),
+      sw(N("Выбор месяца"), "picker", N("Нажмите на месяц в карточке или смахните её в сторону")),
       sw(
-        "Другие виджеты следуют за месяцем",
+        N("Другие виджеты следуют за месяцем"),
         "follow",
-        "Бюджет и главные категории покажут выбранный месяц"
+        N("Бюджет и главные категории покажут выбранный месяц")
       ),
-      sw("Доход", "inc"),
-      sw("Расход", "exp"),
-      sw("Баланс месяца", "mbal"),
-      sw("Общий баланс", "tot"),
+      sw(N("Доход"), "inc"),
+      sw(N("Расход"), "exp"),
+      sw(N("Баланс месяца"), "mbal"),
+      sw(N("Общий баланс"), "tot"),
     ];
   if (id === "rates")
     body = [
@@ -538,9 +538,9 @@ export function widgetSheet(id) {
           )
         )
       ),
-      sw("Кнопка «Использовать курс НБРБ»", "use"),
+      sw(N("Кнопка «Использовать курс НБРБ»"), "use"),
     ];
-  if (id === "chat") body = [sw("Показывать описание", "desc")];
+  if (id === "chat") body = [sw(N("Показывать описание"), "desc")];
   if (id === "quick")
     body = [
       ...seg(
@@ -585,12 +585,12 @@ export function widgetSheet(id) {
   if (id === "week")
     body = [
       ...seg(T("Период, дней"), w.days, nums([7, 14, 30]), x => set("days", x)),
-      sw("Цвета по категориям", "color"),
-      sw("Легенда", "legend"),
+      sw(N("Цвета по категориям"), "color"),
+      sw(N("Легенда"), "legend"),
     ];
   if (id === "favs")
     body = [
-      sw("Показывать описание", "desc"),
+      sw(N("Показывать описание"), "desc"),
       button(T("Выбрать графики и порядок"), () => {
         closeSheet();
         S.tab = "settings";
@@ -601,7 +601,7 @@ export function widgetSheet(id) {
   if (id === "topcats")
     body = [
       ...seg(T("Сколько категорий"), w.count, nums([3, 4, 6, 8]), x => set("count", x)),
-      sw("Только подкатегории отдельно", "sub"),
+      sw(N("Только подкатегории отдельно"), "sub"),
     ];
   if (id === "recent")
     body = seg(T("Сколько записей"), w.count, nums([3, 5, 10, 20]), x => set("count", x));
@@ -618,7 +618,7 @@ export function widgetSheet(id) {
           }
         )
       ),
-      sw("Скрывать нулевые", "zero"),
+      sw(N("Скрывать нулевые"), "zero"),
     ];
   const title =
     id === "balance"

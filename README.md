@@ -6,7 +6,7 @@ esbuild bundles the modules into one plain script, so the page still works from 
     web/app.ts             entry of the phone app: imports every module in start-up order
     web/pc.ts              entry of the computer page: the same plus web/pc/*
     web/late.ts            late binding for the few calls into later modules (see below)
-    web/i18n.ts            translations (Russian strings are the keys)
+    web/i18n/              all texts: strings.ts (interface), categories.ts (imported category names), index.ts (T, N)
     web/core/              model, periods, categories, currencies
     web/data/              storage (SQLite bridge), moneymanager (.mmbak), rates, assistant, cloud
     web/ui/                DOM helpers, shared widgets, comment suggestions, theme, lock, navigation
@@ -79,6 +79,14 @@ Test: `python3 tests/pc_test.py`.
 
 `web/pc/`: `filters` (settings in `db.pc`, shared filters), `board` (overview and own charts), `table` (records table),
 `desktop` (menu, layout, computer settings). None of it is in the phone bundle.
+
+## Texts and languages
+
+Every text the user sees is written once, in Russian, inside `T()`; texts kept in data (lists of
+options, chart descriptions, account types) are marked `N()` and shown through `T()` later. Their
+English and Belarusian versions live only in `web/i18n/strings.ts`. Changing parts use
+placeholders: `T("Расходы за {n} дней", { n })`. `npm run i18n` fails on a Russian text outside
+`T()`/`N()`, on a text without a translation and on a translation nothing uses.
 
 ## Development
 

@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { N, T, allForms } from "../i18n";
 import { db } from "./model";
 import { card, closeSheet, confirmBox, el, select, sheet, toast } from "../ui/dom";
 
@@ -15,10 +15,10 @@ provide({
 /* ===== Currencies, monthly budget edits, weekly chart, design, Money Manager backup ===== */
 /* currencies */
 export const CUR_DEF = {
-  BYN: ["Br", "Белорусский рубль", 2],
-  USD: ["$", "Доллар США", 0],
-  RUB: ["₽", "Российский рубль", 0],
-  EUR: ["€", "Евро", 2],
+  BYN: ["Br", N("Белорусский рубль"), 2],
+  USD: ["$", N("Доллар США"), 0],
+  RUB: ["₽", N("Российский рубль"), 0],
+  EUR: ["€", N("Евро"), 2],
 };
 export function ensureCurrencies(info?) {
   db.cur ??= {};
@@ -42,7 +42,7 @@ export function ensureCurrencies(info?) {
 export const curName = c => {
   const x = db.cur[c],
     d = CUR_DEF[c];
-  return d && [d[1], ...(DICT[d[1]] || [])].includes(x.name) ? T(d[1]) : x.name;
+  return d && allForms(d[1]).includes(x.name) ? T(d[1]) : x.name;
 };
 export const purName = p => p.name;
 export const sym = c => (db && db.cur && db.cur[c] ? db.cur[c].sym : c);

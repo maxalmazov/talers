@@ -164,7 +164,7 @@ export function statsScreen(v) {
   const body = el("div", { class: "card" });
   v.append(body);
   draw_chart(body);
-  if (late.CHART_INFO[S.chart]) v.append(late.aboutChart(late.L(late.CHART_INFO[S.chart])));
+  if (late.CHART_INFO[S.chart]) v.append(late.aboutChart(T(late.CHART_INFO[S.chart])));
 }
 export function canPeriod() {
   return (

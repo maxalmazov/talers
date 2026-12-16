@@ -1,4 +1,4 @@
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { closeSheet, el, sheet, toast } from "./dom";
 
 /* The amount keypad: a calculator whose result goes into the field. Own parser, no eval. */
@@ -130,10 +130,3 @@ export function calcSheet(title, start, decimals, done) {
   );
   paint();
 }
-Object.assign(DICT, {
-  Зачислено: ["Received", "Залічана"],
-  "Сумма должна быть положительным числом": [
-    "The amount must be a positive number",
-    "Сума павінна быць дадатным лікам",
-  ],
-});

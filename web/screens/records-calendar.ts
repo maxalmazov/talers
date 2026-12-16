@@ -1,5 +1,5 @@
 import { late } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { $, EXP, INC, WD, iso, parseD, ru } from "../core/util";
 import { S, amountsHidden, balances, db, money, num, today } from "../core/model";
 import { between, pbounds, pkey, shiftAnchor, sum, touches } from "../core/period";
@@ -291,11 +291,6 @@ export function balanceTip() {
       : null
   );
 }
-Object.assign(DICT, {
-  "Балансы счетов": ["Account balances", "Балансы рахункаў"],
-  "Какие счета показывать": ["Which accounts to show", "Якія рахункі паказваць"],
-  "Счета не выбраны": ["No accounts selected", "Рахункі не выбраны"],
-});
 /* a tap anywhere else closes the balances; the tap still does what it was meant to do */
 export function closeBalanceTip() {
   S.balTip = false;

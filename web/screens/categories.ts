@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, LANG, T } from "../i18n";
+import { LANG, T } from "../i18n";
 import { EXP, INC, uid } from "../core/util";
 import { C, S, db, hasKids, index, usage } from "../core/model";
 import {
@@ -375,14 +375,3 @@ export function removeSheet(c) {
     el("button", { class: "sec", onclick: closeSheet }, T("Отмена"))
   );
 }
-Object.assign(DICT, {
-  "Порядок категорий": ["Category order", "Парадак катэгорый"],
-  "Свой (стрелками)": ["My own (with arrows)", "Свой (стрэлкамі)"],
-  "По алфавиту": ["Alphabetical", "Па алфавіце"],
-  "Чаще используемые выше": ["Most used first", "Часцей ужываныя вышэй"],
-  "По сумме операций": ["By total amount", "Па суме аперацый"],
-  "Действует во всех списках категорий.": [
-    "Applies to every category list.",
-    "Дзейнічае ва ўсіх спісах катэгорый.",
-  ],
-});

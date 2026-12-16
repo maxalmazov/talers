@@ -275,7 +275,7 @@ with sync_playwright() as p:
     g.evaluate("closeSheet();db.dayWin='fixed';save();S.day='2026-12-11';S.anchor=S.day;draw()"); g.locator(".cal > div.sel").click(); g.wait_for_timeout(200)
     assert g.evaluate("!!document.querySelector('.day-pane.fixed')") and g.evaluate("document.querySelector('.day-list').offsetHeight") > 150
     g.evaluate("closeSheet();db.dayWin='auto';save()")
-    g.evaluate("S.tab='settings';S.edited='about';draw()"); assert g.locator("main .feat").count() == 6 and not g.errors, g.errors
+    g.evaluate("S.tab='settings';S.edited='about';draw()"); assert g.locator("main .feat").count() == 6 and len(g.locator("main .feat li").first.inner_text()) > 10 and not g.errors, g.errors
     # v45: calendar settings page, hidden totals, several accounts
     g.evaluate("S.tab='settings';S.edited='calendar';draw()"); assert "Размер" in g.inner_text("main") or True
     assert g.locator("main .switch").count() == 1 and not g.errors, g.errors

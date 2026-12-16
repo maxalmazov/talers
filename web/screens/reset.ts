@@ -1,5 +1,5 @@
 import { provide } from "../late";
-import { DICT, T } from "../i18n";
+import { N, T } from "../i18n";
 import { native } from "../core/util";
 import { db, index, setDb, today } from "../core/model";
 import { card, confirmBox, el, switchRow } from "../ui/dom";
@@ -73,7 +73,7 @@ export function resetAll() {
   setSaved({ tx: new Map(), accounts: "", cats: "", meta: {} });
   setLegacyJson(false);
   setStorageBroken(false);
-  setDb(emptyDb("Наличные"));
+  setDb(emptyDb(N("Наличные")));
   save();
   restart();
 }
@@ -140,54 +140,3 @@ export function resetScreen(v) {
     )
   );
 }
-Object.assign(DICT, {
-  Сброс: ["Reset", "Скід"],
-  "Удалить записи, настройки или всё": [
-    "Delete records, settings or everything",
-    "Выдаліць запісы, налады або ўсё",
-  ],
-  "Отменить сброс нельзя. Файлы, которые вы сохраняли сами, не удаляются.": [
-    "A reset cannot be undone. Files you saved yourself are not deleted.",
-    "Скід нельга адмяніць. Файлы, якія вы захоўвалі самі, не выдаляюцца.",
-  ],
-  "Сначала сохранить копию": ["Save a copy first", "Спачатку захаваць копію"],
-  "Удалить свои графики": ["Delete my charts", "Выдаліць свае графікі"],
-  "Графики, созданные в конструкторе": [
-    "Charts made in the builder",
-    "Графікі, створаныя ў канструктары",
-  ],
-  "Удалить только записи": ["Delete records only", "Выдаліць толькі запісы"],
-  "Удалятся все операции. Счета, категории, бюджеты и настройки останутся.": [
-    "All records are deleted. Accounts, categories, budgets and settings stay.",
-    "Выдаляцца ўсе аперацыі. Рахункі, катэгорыі, бюджэты і налады застануцца.",
-  ],
-  "Удалить записи": ["Delete records", "Выдаліць запісы"],
-  "Удалить все записи без возможности восстановления?": [
-    "Delete all records for good?",
-    "Выдаліць усе запісы без магчымасці аднаўлення?",
-  ],
-  "Сбросить настройки": ["Reset settings", "Скінуць налады"],
-  "Язык, оформление, экраны, виджеты, свайпы и порядок категорий станут как вначале. Данные останутся.":
-    [
-      "Language, design, screens, widgets, swipes and category order go back to default. Data stays.",
-      "Мова, афармленне, экраны, віджэты, свайпы і парадак катэгорый стануць як напачатку. Даныя застануцца.",
-    ],
-  "Вернуть все настройки к начальным?": [
-    "Restore all settings to default?",
-    "Вярнуць усе налады да пачатковых?",
-  ],
-  "Полный сброс": ["Full reset", "Поўны скід"],
-  "Удалятся все данные и настройки. Приложение станет как после установки.": [
-    "All data and settings are deleted. The app becomes as just installed.",
-    "Выдаляцца ўсе даныя і налады. Праграма стане як пасля ўсталявання.",
-  ],
-  "Удалить всё": ["Delete everything", "Выдаліць усё"],
-  "Удалить все данные и настройки?": [
-    "Delete all data and settings?",
-    "Выдаліць усе даныя і налады?",
-  ],
-  "Точно удалить всё? Это нельзя отменить.": [
-    "Delete everything for sure? This cannot be undone.",
-    "Дакладна выдаліць усё? Гэта нельга адмяніць.",
-  ],
-});

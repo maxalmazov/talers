@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { N, T } from "../i18n";
 import { uid } from "../core/util";
 import { S, balances, db, index, money } from "../core/model";
 import {
@@ -85,98 +85,51 @@ export function deletedAccounts(v) {
   );
 }
 /* ===== Accounts settings, history, rates ===== */
-export const TYPE_INFO = {
-  Cash: [
-    "Наличные",
-    "Cash",
-    "Наяўныя",
-    "Деньги на руках. Остаток прибавляется к капиталу.",
-    "Money in hand. The balance adds to net worth.",
-    "Грошы на руках. Астатак дадаецца да капіталу.",
-  ],
+/** Account types: name and description, in Russian. */
+export const TYPE_INFO: Record<string, [string, string]> = {
+  Cash: [N("Наличные"), N("Деньги на руках. Остаток прибавляется к капиталу.")],
   Accounts: [
-    "Счета и карты",
-    "Accounts and cards",
-    "Рахункі і карткі",
-    "Текущие счета и карты для повседневных платежей. Остаток прибавляется к капиталу, минус уменьшает его.",
-    "Everyday accounts and cards. A positive balance adds to net worth, a negative one reduces it.",
-    "Бягучыя рахункі і карткі. Астатак дадаецца да капіталу, мінус памяншае яго.",
+    N("Счета и карты"),
+    N(
+      "Текущие счета и карты для повседневных платежей. Остаток прибавляется к капиталу, минус уменьшает его."
+    ),
   ],
-  Card: [
-    "Карты",
-    "Cards",
-    "Карткі",
-    "Платёжные карты. Остаток входит в капитал со своим знаком.",
-    "Payment cards. The balance enters net worth with its sign.",
-    "Плацежныя карткі. Астатак уваходзіць у капітал са сваім знакам.",
-  ],
+  Card: [N("Карты"), N("Платёжные карты. Остаток входит в капитал со своим знаком.")],
   "Debit Card": [
-    "Дебетовые карты",
-    "Debit cards",
-    "Дэбетавыя карткі",
-    "Карты с вашими деньгами. Остаток входит в капитал со своим знаком.",
-    "Cards holding your own money. The balance enters net worth with its sign.",
-    "Карткі з вашымі грашыма. Астатак уваходзіць у капітал.",
+    N("Дебетовые карты"),
+    N("Карты с вашими деньгами. Остаток входит в капитал со своим знаком."),
   ],
   Savings: [
-    "Сбережения",
-    "Savings",
-    "Зберажэнні",
-    "Накопления и валюта. Прибавляются к капиталу, валюта пересчитывается в Br по курсу из настроек.",
-    "Savings and foreign currency. They add to net worth; currency is converted to Br at the rate in settings.",
-    "Зберажэнні і валюта. Дадаюцца да капіталу, валюта пералічваецца ў Br па курсе з налад.",
+    N("Сбережения"),
+    N(
+      "Накопления и валюта. Прибавляются к капиталу, валюта пересчитывается в Br по курсу из настроек."
+    ),
   ],
   Loan: [
-    "Кредиты и долги",
-    "Loans and debts",
-    "Крэдыты і даўгі",
-    "Минус — сколько должны вы, плюс — сколько должны вам. Долг уменьшает капитал. Платёж по кредиту — это перевод, не расход.",
-    "Negative is what you owe, positive is what you are owed. Debt reduces net worth. A loan payment is a transfer, not an expense.",
-    "Мінус — колькі павінны вы, плюс — колькі павінны вам. Плацёж па крэдыце — гэта перавод, не расход.",
+    N("Кредиты и долги"),
+    N(
+      "Минус — сколько должны вы, плюс — сколько должны вам. Долг уменьшает капитал. Платёж по кредиту — это перевод, не расход."
+    ),
   ],
   Overdrafts: [
-    "Овердрафт и рассрочка",
-    "Overdraft and instalments",
-    "Авердрафт і растэрміноўка",
-    "Кредитные лимиты и рассрочка. Отрицательный остаток — долг, он уменьшает капитал.",
-    "Credit limits and instalments. A negative balance is debt and reduces net worth.",
-    "Крэдытныя ліміты і растэрміноўка. Адмоўны астатак — доўг, ён памяншае капітал.",
+    N("Овердрафт и рассрочка"),
+    N("Кредитные лимиты и рассрочка. Отрицательный остаток — долг, он уменьшает капитал."),
   ],
   "Top-Up/Prepaid": [
-    "Предоплаченные",
-    "Prepaid",
-    "Перадаплатныя",
-    "Пополняемые карты и кошельки. Остаток входит в капитал.",
-    "Top-up cards and wallets. The balance enters net worth.",
-    "Папаўняльныя карткі і кашалькі. Астатак уваходзіць у капітал.",
+    N("Предоплаченные"),
+    N("Пополняемые карты и кошельки. Остаток входит в капитал."),
   ],
   Investments: [
-    "Инвестиции",
-    "Investments",
-    "Інвестыцыі",
-    "Вложения, в том числе криптовалюта. Прибавляются к капиталу по курсу из настроек; рыночные колебания сами не учитываются.",
-    "Investments, including crypto. They add to net worth at the rate in settings; market moves are not tracked.",
-    "Укладанні. Дадаюцца да капіталу па курсе з налад; рынкавыя змены самі не ўлічваюцца.",
+    N("Инвестиции"),
+    N(
+      "Вложения, в том числе криптовалюта. Прибавляются к капиталу по курсу из настроек; рыночные колебания сами не учитываются."
+    ),
   ],
-  Insurance: [
-    "Страхование",
-    "Insurance",
-    "Страхаванне",
-    "Страховые накопления. Остаток входит в капитал.",
-    "Insurance savings. The balance enters net worth.",
-    "Страхавыя зберажэнні. Астатак уваходзіць у капітал.",
-  ],
-  Others: [
-    "Прочее",
-    "Other",
-    "Іншае",
-    "Всё остальное. Остаток входит в капитал со своим знаком.",
-    "Everything else. The balance enters net worth with its sign.",
-    "Усё астатняе. Астатак уваходзіць у капітал.",
-  ],
+  Insurance: [N("Страхование"), N("Страховые накопления. Остаток входит в капитал.")],
+  Others: [N("Прочее"), N("Всё остальное. Остаток входит в капитал со своим знаком.")],
 };
-export const typeName = g => (TYPE_INFO[g] ? late.L(TYPE_INFO[g].slice(0, 3)) : g),
-  typeInfo = g => (TYPE_INFO[g] ? late.L(TYPE_INFO[g].slice(3)) : "");
+export const typeName = g => (TYPE_INFO[g] ? T(TYPE_INFO[g][0]) : g),
+  typeInfo = g => (TYPE_INFO[g] ? T(TYPE_INFO[g][1]) : "");
 export const typeHead = g =>
   el("div", { class: "type-head" }, el("b", {}, typeName(g)), el("small", {}, typeInfo(g)));
 export const counted = a => !a.gone && !a.excluded;
@@ -333,25 +286,3 @@ export function newAccountCard() {
     )
   );
 }
-Object.assign(DICT, {
-  "Все счета, на сегодня": ["All accounts, today", "Усе рахункі, на сёння"],
-  "Выбранные счета": ["Chosen accounts", "Выбраныя рахункі"],
-  "выбранные счета": ["chosen accounts", "выбраныя рахункі"],
-  "На конец месяца": ["At the end of a month", "На канец месяца"],
-  "Что считать в карточке": ["What the card counts", "Што лічыць у картцы"],
-  Месяц: ["Month", "Месяц"],
-  "Прошлый месяц": ["Last month", "Мінулы месяц"],
-  "Прошлые остатки пересчитываются по сегодняшнему курсу.": [
-    "Past balances are converted at today's rates.",
-    "Мінулыя астаткі пералічваюцца па сённяшнім курсе.",
-  ],
-  "Капитал на экране «Счета»": ["Net worth on Accounts", "Капітал на экране «Рахункі»"],
-  "Все счета, выбранные или на конец месяца": [
-    "All accounts, chosen ones or at a month's end",
-    "Усе рахункі, выбраныя або на канец месяца",
-  ],
-});
-Object.assign(DICT, {
-  Настроить: ["Set up", "Наладзіць"],
-  "Что считать в капитале": ["What net worth counts", "Што лічыць у капітале"],
-});

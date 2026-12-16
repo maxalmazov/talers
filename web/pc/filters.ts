@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { DICT, T } from "../i18n";
+import { T } from "../i18n";
 import { EXP, INC, TRF, WD, structuredCopy } from "../core/util";
 import { A, aname, db, full, root } from "../core/model";
 import { el, toast } from "../ui/dom";
@@ -221,19 +221,6 @@ export function pcFilterBar(f, key, changed, options?) {
       : null
   );
 }
-Object.assign(DICT, {
-  все: ["all", "усе"],
-  Сбросить: ["Clear", "Скінуць"],
-  "Все операции": ["All operations", "Усе аперацыі"],
-  "Поиск по тексту": ["Search text", "Пошук па тэксце"],
-  Теги: ["Tags", "Тэгі"],
-  "Дни недели": ["Weekdays", "Дні тыдня"],
-  "Все записи": ["All records", "Усе запісы"],
-  "Только закладки": ["Bookmarks only", "Толькі закладкі"],
-  "Название фильтра": ["Filter name", "Назва фільтра"],
-  "Сбросить всё": ["Clear all", "Скінуць усё"],
-  "Сохранить фильтр": ["Save filter", "Захаваць фільтр"],
-});
 
 export function setPcOpen(value: typeof pcOpen) {
   pcOpen = value;

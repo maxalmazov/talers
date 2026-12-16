@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { LANG, T } from "../i18n";
+import { T } from "../i18n";
 import { EXP, MONTHS, uid } from "../core/util";
 import { C, S, cname, db, full, money, root, today } from "../core/model";
 import { pkey, sum } from "../core/period";
@@ -11,9 +11,6 @@ import { save } from "../data/storage";
 import { dec } from "../data/rates";
 
 provide({
-  get L() {
-    return L;
-  },
   get budgetBlock() {
     return budgetBlock;
   },
@@ -97,7 +94,6 @@ export function budgetBlock() {
   );
 }
 /* ===== Flexible budget: a lean monthly base plus planned purchases by month ===== */
-export const L = a => a[LANG === "ru" ? 0 : LANG === "en" ? 1 : 2];
 export const purchases = key => (db.buy && db.buy[key.slice(5)]) || [];
 /* limits for one month */
 export function budgetFor(key) {
