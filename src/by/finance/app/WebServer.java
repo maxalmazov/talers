@@ -177,7 +177,8 @@ final class WebServer {
             // the computer's bridge must exist before the first script, its layout after the last
             data = new String(data, "UTF-8")
                     .replace("<script src=\"chart.js\">", "<script src=\"pc/bridge.js\"></script><script src=\"chart.js\">")
-                    .replace("</body>", "<link rel=\"stylesheet\" href=\"pc/pc.css\"><script src=\"pc/filters.js\"></script><script src=\"pc/drop.js\"></script><script src=\"pc/board.js\"></script><script src=\"pc/table.js\"></script><script src=\"pc/pages.js\"></script><script src=\"pc/desktop.js\"></script></body>")
+                    .replace("<script src=\"js/app.js\">", "<script src=\"js/pc.js\">")
+                    .replace("</body>", "<link rel=\"stylesheet\" href=\"pc/pc.css\"></body>")
                     .getBytes("UTF-8");
         }
         String type = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : "text/html";

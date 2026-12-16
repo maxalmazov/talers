@@ -2,6 +2,7 @@
 import json, subprocess, tempfile, http.client, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
 
 APP = Path(__file__).resolve().parent.parent
 JVM = APP / "tests/jvm"
@@ -23,7 +24,7 @@ def req(method, path, body=None, headers={}):
 
 try:
     assert "Введите код" in req("GET", "/")[1].decode()
-    assert req("GET", "/js/main.js")[0] == 401
+    assert req("GET", "/js/app.js")[0] == 401
     assert req("POST", "/api", '{"m":"dbLoad","a":[]}', {"X-Talers": "1"})[0] == 401
     assert req("GET", "/", headers={"Host": "evil.example"})[0] == 403
     assert req("POST", "/login", "code=" + code, {"Origin": "http://evil.example"})[0] == 403

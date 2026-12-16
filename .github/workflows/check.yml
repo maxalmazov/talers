@@ -8,6 +8,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
-      - run: npx prettier --check "assets/**/*.{js,css,html}"
-      - run: npx eslint assets
-      - run: npx tsc -p .
+      - run: npm run check

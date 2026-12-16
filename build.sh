@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 J=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 : "${KEYSTORE_PASS:?set KEYSTORE_PASS}"
 V=$(grep -o 'versionName="[0-9]*' AndroidManifest.xml | grep -o '[0-9]*$')
+# the web part: TypeScript in web/ bundled into assets/js/app.js and pc.js
+npm ci --silent && node build-web.mjs
 rm -rf build && mkdir -p build/classes build/stubs out
 # newer Android classes the old android.jar lacks: needed to compile, not packaged
 javac -source 8 -target 8 -encoding utf-8 -bootclasspath "$J" -d build/stubs $(find stubs -name "*.java")

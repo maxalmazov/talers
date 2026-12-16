@@ -1,0 +1,111 @@
+/** The phone app. The order of the imports is the order the modules start in. */
+import * as m0 from "./i18n";
+import * as m1 from "./core/util";
+import * as m2 from "./core/model";
+import * as m3 from "./core/period";
+import * as m4 from "./core/categories";
+import * as m5 from "./ui/dom";
+import * as m6 from "./ui/widgets";
+import * as m7 from "./ui/notes";
+import * as m8 from "./ui/calc";
+import * as m9 from "./ui/details";
+import * as m10 from "./ui/theme";
+import * as m11 from "./core/currency";
+import * as m12 from "./data/storage";
+import * as m13 from "./data/moneymanager";
+import * as m14 from "./data/rates";
+import * as m15 from "./data/assistant";
+import * as m16 from "./data/cloud";
+import * as m17 from "./screens/home";
+import * as m18 from "./screens/records-calendar";
+import * as m19 from "./screens/records-months";
+import * as m20 from "./screens/records";
+import * as m21 from "./screens/entry";
+import * as m22 from "./screens/accounts";
+import * as m23 from "./screens/capital";
+import * as m24 from "./screens/accounts-edit";
+import * as m25 from "./screens/stats-extra";
+import * as m26 from "./screens/stats-history";
+import * as m27 from "./screens/stats-draw";
+import * as m28 from "./screens/stats-catalog";
+import * as m29 from "./screens/stats";
+import * as m30 from "./screens/stats-info";
+import * as m31 from "./screens/stats-loan";
+import * as m32 from "./screens/builder-data";
+import * as m33 from "./screens/builder";
+import * as m34 from "./screens/budget";
+import * as m35 from "./screens/categories";
+import * as m36 from "./screens/settings";
+import * as m37 from "./screens/about";
+import * as m38 from "./screens/settings-pages";
+import * as m39 from "./screens/chat";
+import * as m40 from "./screens/reset";
+import * as m41 from "./ui/lock";
+import * as m42 from "./ui/pclink";
+import * as m43 from "./ui/nav";
+import * as m44 from "./main";
+
+/* For tests and debugging in the browser console: every export by name, setters for writable state. */
+const modules: Record<string, any>[] = [
+  m0,
+  m1,
+  m2,
+  m3,
+  m4,
+  m5,
+  m6,
+  m7,
+  m8,
+  m9,
+  m10,
+  m11,
+  m12,
+  m13,
+  m14,
+  m15,
+  m16,
+  m17,
+  m18,
+  m19,
+  m20,
+  m21,
+  m22,
+  m23,
+  m24,
+  m25,
+  m26,
+  m27,
+  m28,
+  m29,
+  m30,
+  m31,
+  m32,
+  m33,
+  m34,
+  m35,
+  m36,
+  m37,
+  m38,
+  m39,
+  m40,
+  m41,
+  m42,
+  m43,
+  m44,
+];
+const owner = (name: PropertyKey) =>
+  typeof name === "string" ? modules.find(m => name in m) : undefined;
+(window as any).__talers = new Proxy(
+  {},
+  {
+    has: (_, name) => !!owner(name),
+    get: (_, name) => owner(name)?.[name as string],
+    set: (_, name, value) => {
+      const setter = "set" + String(name)[0].toUpperCase() + String(name).slice(1),
+        m = owner(setter);
+      if (!m) return false;
+      m[setter](value);
+      return true;
+    },
+  }
+);

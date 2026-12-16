@@ -53,10 +53,22 @@ interface Category {
 }
 
 /** The global database object: three tables plus settings (any other key). */
+interface Currency {
+  name: string;
+  /** symbol shown with amounts */
+  sym: string;
+  /** digits after the decimal point */
+  dec: number;
+  edited?: boolean;
+  [key: string]: any;
+}
+
 interface Db {
   tx: Tx[];
   accounts: Account[];
   cats: Category[];
+  /** currencies by ISO code */
+  cur?: Record<string, Currency>;
   [setting: string]: any;
 }
 
@@ -65,5 +77,38 @@ interface Window {
   PC?: any;
   pcResume?: () => void;
   onPc?: (url: string, code: string) => void;
+  goBack?: () => void;
+  [key: string]: any;
+}
+
+/** Screen state: what is open and how it is filtered. Screens keep their own odd keys here too. */
+interface AppState {
+  tab: string;
+  open: string;
+  edited: string;
+  more: string;
+  from_tab: string;
+  /** records tab: days, cal, months, totals or find */
+  sub: string;
+  /** the selected day, ISO */
+  day: string;
+  nq: string;
+  /** period kind: week, month, year, all or custom */
+  mode: string;
+  /** a day inside the current period */
+  anchor: string;
+  from: string;
+  to: string;
+  /** account filter: one id, several ids or "" for all */
+  acc: string | string[];
+  kind: number;
+  cat: string;
+  q: string;
+  chart: string;
+  shown: number;
+  /** the record being typed; amounts are text while typed */
+  form: Record<string, any>;
+  /** id of the record being edited */
+  edit: string | null;
   [key: string]: any;
 }

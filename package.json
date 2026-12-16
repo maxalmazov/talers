@@ -4,16 +4,20 @@
   "type": "module",
   "description": "Talers: personal finance app for Android (WebView UI)",
   "scripts": {
-    "format": "prettier --write \"assets/**/*.{js,css,html}\" \"tests/**/*.js\"",
-    "lint": "eslint assets",
-    "typecheck": "tsc -p ."
+    "build": "node build-web.mjs",
+    "typecheck": "tsc -p .",
+    "lint": "eslint .",
+    "format": "prettier --write \"web/**/*.ts\" \"types/**/*.ts\" \"assets/**/*.{css,html}\" assets/pc/bridge.js",
+    "check": "prettier --check \"web/**/*.ts\" \"types/**/*.ts\" \"assets/**/*.{css,html}\" assets/pc/bridge.js && tsc -p . && eslint . && node build-web.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9.0.0",
     "espree": "^11.2.0",
     "globals": "^15.0.0",
     "prettier": "^3.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.76.0"
   }
 }

@@ -1,18 +1,28 @@
 # Talers
 
-Personal finance app for Android: a Java shell around a WebView with a plain JavaScript UI. No server, no framework, no bundler.
+Personal finance app for Android: a Java shell around a WebView with a TypeScript UI. No framework;
+esbuild bundles the modules into one plain script, so the page still works from file://.
 
-    assets/index.html      loads the scripts below in this order
-    assets/js/i18n.js      translations (Russian strings are the keys)
-    assets/js/core/        model, periods, categories, currencies
-    assets/js/data/        storage.js (SQLite bridge), moneymanager.js (.mmbak), rates.js
-    assets/js/ui/          DOM helpers, shared widgets, comment suggestions, theme
-    assets/js/screens/     one file per screen; big screens are split in order (stats-*.js, records-*.js, settings*.js, about.js ...)
-    assets/js/main.js      navigation and start-up
+    web/app.ts             entry of the phone app: imports every module in start-up order
+    web/pc.ts              entry of the computer page: the same plus web/pc/*
+    web/late.ts            late binding for the few calls into later modules (see below)
+    web/i18n.ts            translations (Russian strings are the keys)
+    web/core/              model, periods, categories, currencies
+    web/data/              storage (SQLite bridge), moneymanager (.mmbak), rates, assistant, cloud
+    web/ui/                DOM helpers, shared widgets, comment suggestions, theme, lock, navigation
+    web/screens/           one module per screen; big screens are split (stats-*, records-*, ...)
+    web/main.ts            navigation and start-up
+    web/pc/                the desktop layer served to a computer over Wi-Fi
+    types/                 the data model (Tx, Account, Category, Db, AppState) and DOM additions
+    assets/index.html      loads chart.js and the bundle js/app.js (js/pc.js on a computer)
     assets/template.mmbak  empty Money Manager schema, for backups before the first import
     src/by/finance/app/    MainActivity, Bridge (window.Store), FinanceDb, MmBackup, Rates, Claude, Secret, Io
 
-The scripts share one global scope (file:// pages cannot use ES modules), so load order matters.
+Modules import only from modules that start earlier, so start-up order is exactly the order in
+`app.ts`. Where an earlier module must call a later one (a widget redrawing the screen through
+`draw()` from `main.ts`), it goes through `late.draw()`: the later module registers itself in
+`late.ts`, with types taken from it. A module variable that another module changes has a setter
+(`setDb`, `setDraw`); the computer page replaces some phone functions that way.
 
 ## Storage
 
@@ -22,7 +32,7 @@ are JSON rows, `meta` holds settings. `save()` sends only what changed, applied 
 
 ## Assistant
 
-`data/assistant.js`: chat with the Claude Messages API with one read-only tool, `query_records`,
+`web/data/assistant.ts`: chat with the Claude Messages API with one read-only tool, `query_records`,
 answered locally. The API key is encrypted with an Android keystore key (`Secret.java`) and only
 Java reads it (`Claude.java`).
 
@@ -55,29 +65,26 @@ package name `by.finance.app` and the SHA-1 of your signing key.
 
 ## Entry PIN and biometrics (v30)
 
-`Lock.java` keeps a salted PBKDF2 hash of the PIN; `ui/lock.js` draws the lock screen; biometrics use the system
+`Lock.java` keeps a salted PBKDF2 hash of the PIN; `web/ui/lock.ts` draws the lock screen; biometrics use the system
 `BiometricPrompt` (Android 9+; `stubs/` only lets the old android.jar compile it). A forgotten PIN is reset after confirming the phone's screen lock. The database itself is not encrypted.
 
 ## Working from a computer (v34)
 
 Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address while that screen is open. The browser gets
-the same `assets/` plus `assets/pc/` (bridge over HTTP, side menu, overview charts). Access needs the 6-digit code shown on the
+the same `assets/` with `js/pc.js` and `assets/pc/` (bridge over HTTP, styles). Access needs the 6-digit code shown on the
 phone (five wrong tries stop the server); `PcApi.java` lists what the computer may call. Plain HTTP: home networks only.
 Test: `python3 tests/pc_test.py`.
 
 ### Computer interface (v38)
 
-`assets/pc/`: `filters.js` (settings in `db.pc`, shared filters), `board.js` (overview and own charts), `table.js` (records table),
-`desktop.js` (menu, layout, computer settings). None of it is loaded on the phone.
+`web/pc/`: `filters` (settings in `db.pc`, shared filters), `board` (overview and own charts), `table` (records table),
+`desktop` (menu, layout, computer settings). None of it is in the phone bundle.
 
 ## Development
 
     npm ci
-    npm run format      # Prettier (2 spaces, 100 columns)
-    npm run typecheck   # tsc over the plain JS (checkJs); types in types/*.d.ts and JSDoc
-    npm run lint        # ESLint, flat config; script-scope globals are derived from the sources
+    npm run build       # esbuild: web/*.ts -> assets/js/app.js, pc.js (build.sh runs it too)
+    npm run check       # Prettier, tsc, ESLint (typescript-eslint) and the build, as CI does
     python3 tests/test_app.py
 
-Code style: ES2022, `"use strict"` in every script, `const`/`let` only, arrow functions, optional
-catch binding. The scripts stay classic (non-module) because the WebView loads them from file://;
-load order in assets/index.html is part of the contract.
+In the browser console and in tests, `window.__talers` reaches every export by name.

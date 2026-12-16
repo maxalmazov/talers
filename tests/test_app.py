@@ -2,6 +2,7 @@
 import json, os, random, subprocess, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
 
 ROOT = Path(__file__).resolve().parent.parent
 URL = (ROOT / "assets/index.html").as_uri()

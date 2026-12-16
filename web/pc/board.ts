@@ -1,0 +1,824 @@
+import { DICT, T } from "../i18n";
+import {
+  $,
+  COLORS,
+  EXP,
+  INC,
+  MONTHS,
+  MS,
+  WD,
+  iso,
+  parseD,
+  ru,
+  structuredCopy,
+  uid,
+} from "../core/util";
+import {
+  amountsHidden,
+  aname,
+  balances,
+  cname,
+  db,
+  group,
+  money,
+  moves,
+  root,
+  toByn,
+  today,
+} from "../core/model";
+import { pbounds, pkey, sum, ybounds } from "../core/period";
+import { closeSheet, confirmBox, el, sheet } from "../ui/dom";
+import { counted } from "../screens/accounts-edit";
+import { DATAS, DIMS, MEASURES, TYPES, WDAY, customData, newChart } from "../screens/builder-data";
+import { SCREENS, TABS, draw } from "../main";
+import {
+  pcBlank,
+  pcControls,
+  pcField,
+  pcFilterBar,
+  pcInput,
+  pcMatcher,
+  pcSet,
+  pcs,
+} from "./filters";
+import { pcSel } from "./drop";
+
+/* The overview: tiles, ready charts and the user's own ones, in any order and width. */
+export let pcCharts = [],
+  pcMonth = pkey(today),
+  pcPreview = null;
+export const pcF = pcBlank();
+export const pcDestroy = () => {
+  pcCharts.forEach(c => c.destroy());
+  pcCharts = [];
+};
+export const pcShift = (k, n) => {
+  for (; n < 0; n++) {
+    const d = parseD(pbounds(k)[0]);
+    d.setDate(d.getDate() - 1);
+    k = pkey(iso(d));
+  }
+  for (; n > 0; n--) {
+    const d = parseD(pbounds(k)[1]);
+    d.setDate(d.getDate() + 1);
+    k = pkey(iso(d));
+  }
+  return k;
+};
+export const pcCss = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+
+export function pcConfig(config) {
+  const ink = pcCss("--mute"),
+    grid = pcCss("--line"),
+    round = ["doughnut", "polarArea", "radar"].includes(config.type),
+    o = (config.options ??= {});
+  Object.assign(o, { responsive: true, maintainAspectRatio: false, color: ink });
+  if (!round) {
+    o.interaction = { mode: "index", intersect: false, axis: o.indexAxis === "y" ? "y" : "x" };
+    o.scales ??= {};
+    for (const a of ["x", "y"])
+      o.scales[a] = { ...o.scales[a], grid: { color: grid }, ticks: { color: ink } };
+  }
+  o.plugins = {
+    legend: {
+      display: round || config.data.datasets.length > 1,
+      position: config.type === "doughnut" ? "right" : "bottom",
+      labels: { color: ink, usePointStyle: true, boxWidth: 8, boxHeight: 8 },
+    },
+    tooltip: {
+      callbacks: {
+        label: i =>
+          (config.type === "doughnut" ? i.label : i.dataset.label || i.label) +
+          ": " +
+          (config.count ? i.raw : money((i.raw || 0) * 100)),
+      },
+    },
+  };
+  return config;
+}
+export const pcArea = color => ctx => {
+  const c = ctx.chart,
+    h = c.chartArea;
+  if (!h) return color + "22";
+  const g = c.ctx.createLinearGradient(0, h.top, 0, h.bottom);
+  g.addColorStop(0, color + "88");
+  g.addColorStop(1, color + "05");
+  return g;
+};
+export const pcRound = { borderRadius: 8, maxBarThickness: 34 };
+
+/* everything the ready charts need, for the chosen month and filter */
+export function pcData() {
+  const match = pcMatcher(pcF),
+    tx = db.tx.filter(match),
+    keys = [...Array(12)].map((x, i) => pcShift(pcMonth, i - 11));
+  const byKey = new Map(keys.map(k => [k, []]));
+  for (const x of tx) {
+    const l = byKey.get(pkey(x.date));
+    if (l) l.push(x);
+  }
+  const b = pbounds(pcMonth),
+    month = tx.filter(x => x.date >= b[0] && x.date <= b[1]);
+  const live = db.accounts.filter(a => counted(a) && (!pcF.accs.length || pcF.accs.includes(a.id)));
+  return {
+    tx,
+    keys,
+    byKey,
+    month,
+    live,
+    label: k => MS[+k.slice(5) - 1] + " " + k.slice(2, 4),
+    year: keys.flatMap(k => byKey.get(k)),
+  };
+}
+export const PC_READY = {
+  flow: [
+    "Доходы и расходы за год",
+    2,
+    d => ({
+      type: "bar",
+      data: {
+        labels: d.keys.map(d.label),
+        datasets: [
+          {
+            label: T("Доходы"),
+            data: d.keys.map(k => sum(d.byKey.get(k), INC) / 100),
+            backgroundColor: pcCss("--in"),
+            ...pcRound,
+          },
+          {
+            label: T("Расходы"),
+            data: d.keys.map(k => sum(d.byKey.get(k), EXP) / 100),
+            backgroundColor: pcCss("--out"),
+            ...pcRound,
+          },
+          {
+            type: "line",
+            label: T("Итого"),
+            data: d.keys.map(k => (sum(d.byKey.get(k), INC) - sum(d.byKey.get(k), EXP)) / 100),
+            borderColor: pcCss("--accent"),
+            backgroundColor: pcCss("--accent"),
+            tension: 0.35,
+            borderWidth: 3,
+          },
+        ],
+      },
+    }),
+  ],
+  where: [
+    "На что ушли деньги",
+    1,
+    d => {
+      const c = group(
+          d.month.filter(x => x.type === EXP),
+          x => root(x.cat)
+        ),
+        top = c.slice(0, 9),
+        rest = c.slice(9).reduce((s, x) => s + x[1], 0);
+      return {
+        type: "doughnut",
+        data: {
+          labels: [...top.map(x => cname(x[0])), ...(rest ? [T("Остальное")] : [])],
+          datasets: [
+            {
+              data: [...top.map(x => x[1] / 100), ...(rest ? [rest / 100] : [])],
+              backgroundColor: COLORS,
+              borderWidth: 0,
+              hoverOffset: 10,
+            },
+          ],
+        },
+        options: { cutout: "68%" },
+      };
+    },
+  ],
+  worth: [
+    "Общий баланс по месяцам",
+    2,
+    d => {
+      const ids = new Set(d.live.map(a => a.id)),
+        have = {},
+        steps = db.tx.slice().sort((x, y) => (x.date < y.date ? -1 : 1));
+      let at = 0;
+      const trend = d.keys.map(k => {
+        const end = pbounds(k)[1];
+        for (; at < steps.length && steps[at].date <= end; at++)
+          for (const [a, n] of moves(steps[at])) if (ids.has(a)) have[a] = (have[a] || 0) + n;
+        return Object.entries(have).reduce((s, [a, n]) => s + toByn(n, a), 0) / 100;
+      });
+      return {
+        type: "line",
+        data: {
+          labels: d.keys.map(d.label),
+          datasets: [
+            {
+              label: T("Общий баланс"),
+              data: trend,
+              borderColor: pcCss("--accent"),
+              backgroundColor: pcArea("#8b8bf0"),
+              fill: true,
+              tension: 0.35,
+              borderWidth: 3,
+            },
+          ],
+        },
+      };
+    },
+  ],
+  accounts: [
+    "Счета",
+    1,
+    d => {
+      const bal = balances(),
+        l = d.live
+          .map(a => [a, toByn(bal[a.id] || 0, a.id)])
+          .filter(x => x[1])
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 12);
+      return {
+        type: "bar",
+        data: {
+          labels: l.map(x => aname(x[0].id)),
+          datasets: [
+            {
+              label: T("Баланс"),
+              data: l.map(x => x[1] / 100),
+              backgroundColor: l.map((x, i) => COLORS[i % 16]),
+              ...pcRound,
+            },
+          ],
+        },
+        options: { indexAxis: "y" },
+      };
+    },
+  ],
+  running: [
+    "Расходы нарастающим итогом",
+    2,
+    d => {
+      const run = k => {
+        const [from, to] = pbounds(k),
+          days = new Map(
+            group(
+              d.tx.filter(x => x.type === EXP && x.date >= from && x.date <= to),
+              x => x.date
+            )
+          ),
+          out = [];
+        let s = 0;
+        for (const t = parseD(from); iso(t) <= to && iso(t) <= today; t.setDate(t.getDate() + 1)) {
+          s += days.get(iso(t)) || 0;
+          out.push(s / 100);
+        }
+        return out;
+      };
+      const now = run(pcMonth),
+        before = run(pcShift(pcMonth, -1));
+      return {
+        type: "line",
+        data: {
+          labels: Array.from({ length: Math.max(now.length, before.length) }, (x, i) =>
+            String(i + 1)
+          ),
+          datasets: [
+            {
+              label: T("Этот месяц"),
+              data: now,
+              borderColor: pcCss("--out"),
+              backgroundColor: pcArea("#ff847d"),
+              fill: true,
+              tension: 0.3,
+              pointRadius: 0,
+              borderWidth: 3,
+            },
+            {
+              label: T("Прошлый месяц"),
+              data: before,
+              borderColor: pcCss("--mute"),
+              borderDash: [6, 6],
+              tension: 0.3,
+              pointRadius: 0,
+            },
+          ],
+        },
+      };
+    },
+  ],
+  weekdays: [
+    "Дни недели за год",
+    1,
+    d => {
+      const n = [0, 0, 0, 0, 0, 0, 0];
+      for (const x of d.year) if (x.type === EXP) n[WDAY(x.date)] += x.byn;
+      return {
+        type: "bar",
+        data: {
+          labels: WD,
+          datasets: [
+            {
+              label: T("Расходы"),
+              data: n.map(v => v / 100),
+              backgroundColor: pcCss("--accent"),
+              ...pcRound,
+            },
+          ],
+        },
+      };
+    },
+  ],
+  top: [
+    "Крупнейшие категории за год",
+    3,
+    d => {
+      const c = group(
+        d.year.filter(x => x.type === EXP),
+        x => root(x.cat)
+      ).slice(0, 14);
+      return {
+        type: "bar",
+        data: {
+          labels: c.map(x => cname(x[0])),
+          datasets: [
+            {
+              label: T("Расходы"),
+              data: c.map(x => x[1] / 100),
+              backgroundColor: c.map((x, i) => COLORS[i % 16]),
+              ...pcRound,
+            },
+          ],
+        },
+      };
+    },
+  ],
+};
+export const PC_PERIODS = () => [
+  ["month", T("Выбранный месяц")],
+  ["year12", T("12 месяцев до него")],
+  ["year", T("Его год")],
+  ["all", T("Всё время")],
+  ["custom", T("Свои даты")],
+];
+export const pcNewWidget = () => ({
+  id: "w" + uid(),
+  name: "",
+  w: 1,
+  period: "year12",
+  from: "",
+  to: "",
+  data: "exp",
+  measure: "sum",
+  group: "cat",
+  split: "",
+  type: "bar",
+  sort: "value",
+  top: "10",
+  f: pcBlank(),
+});
+export function pcRange(w) {
+  const b = pbounds(pcMonth);
+  if (w.period === "month") return b;
+  if (w.period === "year12") return [pbounds(pcShift(pcMonth, -11))[0], b[1]];
+  if (w.period === "year") return ybounds(pcMonth.slice(0, 4));
+  if (w.period === "custom") return [w.from || "0000-01-01", w.to || today];
+  const dates = db.tx.map(x => x.date).sort();
+  return [dates[0] || today, dates[dates.length - 1] || today];
+}
+/* a widget's numbers come from the same code as the phone's custom charts */
+export function pcWidgetData(w) {
+  const own = pcMatcher({ ...pcBlank(), ...w.f }),
+    all = pcMatcher(pcF);
+  return customData({
+    ...newChart(),
+    data: w.data,
+    measure: w.measure,
+    group: w.group,
+    split: w.split,
+    sort: w.sort,
+    top: w.top,
+    range: pcRange(w),
+    list: db.tx.filter(x => all(x) && own(x)),
+  });
+}
+/* a chart or a table of the widget's numbers; returns the chart made, if any */
+export function pcPlot(box, w, d) {
+  const fmt = v => (w.measure === "count" ? String(v) : money(v * 100)),
+    r = v => Math.round(v * 100) / 100;
+  if (!d.labels.length) {
+    box.append(el("div", { class: "item" }, T("Нет данных. Измените период или фильтры.")));
+    return null;
+  }
+  if (w.type === "table") {
+    box.classList.add("scroll");
+    box.append(
+      el(
+        "table",
+        { class: "pc-table" },
+        el(
+          "thead",
+          {},
+          el(
+            "tr",
+            {},
+            el("th", {}, DIMS[w.group][0]),
+            ...d.series.map(s => el("th", { class: "r" }, s.name))
+          )
+        ),
+        el(
+          "tbody",
+          {},
+          ...d.labels.map((l, i) =>
+            el(
+              "tr",
+              {},
+              el("td", {}, l),
+              ...d.series.map(s => el("td", { class: "r" }, fmt(r(s.data[i]))))
+            )
+          )
+        )
+      )
+    );
+    return null;
+  }
+  const round = ["donut", "polar", "radar"].includes(w.type),
+    type =
+      { donut: "doughnut", polar: "polarArea", radar: "radar", line: "line", area: "line" }[
+        w.type
+      ] || "bar";
+  const sets =
+    (w.type === "donut" || w.type === "polar") && d.series.length > 1
+      ? [
+          {
+            label: T("Всего"),
+            data: d.labels.map((x, i) => Math.abs(d.series.reduce((s, p) => s + p.data[i], 0))),
+          },
+        ]
+      : d.series.map(p => ({
+          label: p.name,
+          data: w.type === "donut" || w.type === "polar" ? p.data.map(Math.abs) : p.data,
+        }));
+  sets.forEach((s, i) => {
+    const one =
+      type === "doughnut" || type === "polarArea" || (type === "bar" && sets.length === 1);
+    s.backgroundColor = one
+      ? s.data.map((x, j) => COLORS[j % 16])
+      : COLORS[i % 16] + (w.type === "area" || w.type === "radar" ? "44" : "");
+    if (type === "bar") Object.assign(s, pcRound);
+    if (type === "line" || type === "radar") {
+      s.borderColor = COLORS[i % 16];
+      s.backgroundColor = COLORS[i % 16] + "44";
+      s.fill = w.type !== "line";
+      s.tension = 0.3;
+      s.pointRadius = d.labels.length > 40 ? 0 : 3;
+    }
+  });
+  const canvas = el("canvas");
+  box.append(canvas);
+  const config = pcConfig({
+    type,
+    count: w.measure === "count",
+    data: { labels: d.labels, datasets: sets },
+    options: {
+      indexAxis: w.type === "hbar" ? "y" : "x",
+      scales: round
+        ? {}
+        : { x: { stacked: w.type === "stack" }, y: { stacked: w.type === "stack" } },
+    },
+  });
+  if (!round) for (const a of ["x", "y"]) config.options.scales[a].stacked = w.type === "stack";
+  return new Chart(canvas, config);
+}
+/* the order and width of everything on the overview, saved ones first */
+export function pcLayout() {
+  const s = pcs(),
+    have = new Map([
+      ...Object.entries(PC_READY).map(([id, x]) => [id, x[1]]),
+      ...s.widgets.map(w => [w.id, w.w]),
+    ]);
+  const list = s.board.filter(x => have.has(x.id)),
+    known = new Set(list.map(x => x.id));
+  for (const [id, w] of have) if (!known.has(id)) list.push({ id, w });
+  return list;
+}
+export const pcCols = () => {
+  const c = pcs().cols;
+  return c === "auto"
+    ? Math.max(1, Math.min(5, Math.floor(($("view").clientWidth || innerWidth - 264) / 390)))
+    : +c;
+};
+export function pcCard(item, cols, layout, data) {
+  const own = pcs().widgets.find(w => w.id === item.id),
+    title = own
+      ? own.name || DATAS[own.data] + " · " + DIMS[own.group][0].toLowerCase()
+      : T(PC_READY[item.id][0]);
+  const update = () => {
+    pcSet("board", layout);
+    draw();
+  };
+  const tool = (label, hint, on) =>
+    el(
+      "button",
+      { type: "button", class: "tool", title: hint, ariaLabel: hint, onclick: on },
+      label
+    );
+  const box = el("div", { class: "box", style: "height:" + pcs().chartH + "px" });
+  const head = el(
+    "div",
+    { class: "pc-head", draggable: true },
+    el("h2", {}, title),
+    el(
+      "span",
+      { class: "tools" },
+      tool("⟷", T("Ширина"), () => {
+        item.w = (item.w % Math.min(cols, 4)) + 1;
+        update();
+      }),
+      own ? tool("✎", T("Изменить"), () => pcEditor(own)) : null,
+      tool("✕", own ? T("Удалить") : T("Скрыть"), () => {
+        if (!own) {
+          item.off = true;
+          return update();
+        }
+        confirmBox(T("Удалить график?") + "\n" + title, () => {
+          pcSet(
+            "widgets",
+            pcs().widgets.filter(w => w.id !== own.id)
+          );
+          draw();
+        });
+      })
+    )
+  );
+  const card = el(
+    "div",
+    { class: "card pc-widget", style: "grid-column:span " + Math.min(item.w, cols) },
+    head,
+    box
+  );
+  head.ondragstart = e => e.dataTransfer.setData("text/plain", item.id);
+  card.ondragover = e => {
+    e.preventDefault();
+    card.classList.add("over");
+  };
+  card.ondragleave = () => card.classList.remove("over");
+  card.ondrop = e => {
+    e.preventDefault();
+    const from = layout.findIndex(x => x.id === e.dataTransfer.getData("text/plain")),
+      to = layout.indexOf(item);
+    if (from < 0 || from === to) return card.classList.remove("over");
+    layout.splice(to, 0, ...layout.splice(from, 1));
+    update();
+  };
+  /* drawn after the card is on the page, so that the box has its size */
+  card.plot = () => {
+    if (own) {
+      const c = pcPlot(box, own, pcWidgetData(own));
+      if (c) pcCharts.push(c);
+    } else {
+      const canvas = el("canvas");
+      box.append(canvas);
+      pcCharts.push(new Chart(canvas, pcConfig(PC_READY[item.id][2](data))));
+    }
+  };
+  return card;
+}
+export function pcBoard(v) {
+  const d = pcData(),
+    bal = balances(),
+    worth = d.live.reduce((s, a) => s + toByn(bal[a.id] || 0, a.id), 0),
+    inc = sum(d.month, INC),
+    exp = sum(d.month, EXP);
+  const go = n => {
+      pcMonth = pcShift(pcMonth, n);
+      draw();
+    },
+    tile = (name, value, cls = "") =>
+      el(
+        "div",
+        { class: "card tile" },
+        el("small", {}, name),
+        el("div", { class: "big " + cls }, value)
+      );
+  v.append(
+    el(
+      "div",
+      { class: "board-head" },
+      el("button", { class: "icon", onclick: () => go(-1) }, "‹"),
+      el("h2", {}, MONTHS[+pcMonth.slice(5) - 1] + " " + pcMonth.slice(0, 4)),
+      el("button", { class: "icon", onclick: () => go(1) }, "›"),
+      el("span", { class: "grow" }),
+      el(
+        "button",
+        { class: "main pc-add", onclick: () => pcEditor() },
+        "＋ " + T("Добавить график")
+      )
+    ),
+    pcFilterBar(pcF, "b", draw),
+    el(
+      "div",
+      { class: "pc-tiles" },
+      tile(T("Общий баланс"), money(worth)),
+      tile(T("Доход за месяц"), money(inc), "in"),
+      tile(T("Расход за месяц"), money(exp), "out"),
+      tile(T("Баланс месяца"), money(inc - exp)),
+      tile(
+        T("Отложено от дохода"),
+        amountsHidden()
+          ? "•••"
+          : inc >= exp && inc
+            ? Math.round(((inc - exp) / inc) * 100) + "%"
+            : "—"
+      ),
+      tile(T("Записей за месяц"), String(d.month.length)),
+      tile(
+        T("Средний расход в день"),
+        money(
+          exp /
+            Math.max(
+              1,
+              (parseD(pbounds(pcMonth)[1] < today ? pbounds(pcMonth)[1] : today).getTime() -
+                parseD(pbounds(pcMonth)[0]).getTime()) /
+                864e5 +
+                1
+            )
+        )
+      )
+    )
+  );
+  const cols = pcCols(),
+    layout = pcLayout(),
+    board = el("div", {
+      class: "board",
+      style: "grid-template-columns:repeat(" + cols + ",minmax(0,1fr))",
+    }),
+    cards = layout.filter(x => !x.off).map(x => pcCard(x, cols, layout, d));
+  board.append(...cards);
+  v.append(board);
+  const off = layout.filter(x => x.off && PC_READY[x.id]);
+  if (off.length)
+    v.append(
+      el(
+        "div",
+        { class: "pills pc-hidden" },
+        el("small", {}, T("Скрытые:")),
+        ...off.map(x =>
+          el(
+            "button",
+            {
+              class: "pill",
+              onclick: () => {
+                delete x.off;
+                pcSet("board", layout);
+                draw();
+              },
+            },
+            "＋ " + T(PC_READY[x.id][0])
+          )
+        )
+      )
+    );
+  cards.forEach(c => c.plot());
+}
+/* the settings of one chart beside its live preview */
+export function pcEditor(source?) {
+  const w = source ? structuredCopy(source) : pcNewWidget();
+  w.f = { ...pcBlank(), ...w.f };
+  const side = el("div", { class: "pc-form" }),
+    box = el("div", { class: "box", style: "height:420px" }),
+    total = el("div", { class: "row" });
+  const preview = () => {
+    pcPreview?.destroy();
+    box.replaceChildren();
+    box.classList.remove("scroll");
+    const d = pcWidgetData(w);
+    total.replaceChildren(
+      el("small", {}, ru(d.range[0]) + " – " + ru(d.range[1]) + T(" · записей: ") + d.count),
+      el("b", {}, w.measure === "count" ? String(d.total) : money(Math.round(d.total * 100)))
+    );
+    pcPreview = pcPlot(box, w, d);
+  };
+  const dims = Object.entries(DIMS).map(([k, x]) => [k, x[0]]),
+    entries = o => Object.entries(o);
+  const form = () => {
+    const pick = (name, key, options, again?) =>
+      pcField(
+        name,
+        pcSel(w[key], options, v => {
+          w[key] = v;
+          if (again) form();
+          preview();
+        })
+      );
+    side.replaceChildren(
+      pcField(
+        T("Название графика"),
+        pcInput(w.name, { maxLength: 40 }, v => (w.name = v))
+      ),
+      pick(T("Что считать"), "data", entries(DATAS), true),
+      pick(T("Как считать"), "measure", entries(MEASURES)),
+      pick(T("Разложить по"), "group", dims),
+      w.data === "both"
+        ? ""
+        : pick(T("Разделить цветом по"), "split", [["", T("Не разделять")], ...dims]),
+      pick(T("Вид"), "type", entries(TYPES)),
+      pick(T("Период"), "period", PC_PERIODS(), true),
+      w.period === "custom"
+        ? el(
+            "div",
+            { class: "pc-two" },
+            ...["from", "to"].map(k => {
+              const i = pcInput(w[k], { type: "date" }, v => {
+                w[k] = v;
+                preview();
+              });
+              return pcField(k === "from" ? T("С") : T("По"), i);
+            })
+          )
+        : "",
+      pick(T("Сортировка"), "sort", [
+        ["value", T("По величине")],
+        ["label", T("По алфавиту")],
+      ]),
+      pick(T("Сколько показать"), "top", [
+        ["5", "5"],
+        ["10", "10"],
+        ["20", "20"],
+        ["50", "50"],
+        ["0", T("Все")],
+      ]),
+      el("h2", {}, T("Фильтры графика")),
+      el(
+        "div",
+        { class: "pc-bar" },
+        ...pcControls(w.f, "e", preview, { type: false }).filter(Boolean)
+      )
+    );
+  };
+  form();
+  sheet(
+    source ? T("Настройка графика") : T("Новый график"),
+    el(
+      "div",
+      { class: "pc-editor" },
+      side,
+      el(
+        "div",
+        {},
+        total,
+        box,
+        el(
+          "button",
+          {
+            type: "button",
+            class: "main",
+            onclick: () => {
+              if (document.activeElement) document.activeElement.blur();
+              const list = pcs().widgets.filter(x => x.id !== w.id);
+              pcSet(
+                "widgets",
+                source ? pcs().widgets.map(x => (x.id === w.id ? w : x)) : [...list, w]
+              );
+              if (!source)
+                pcSet("board", [{ id: w.id, w: w.w }, ...pcLayout().filter(x => x.id !== w.id)]);
+              closeSheet();
+              draw();
+            },
+          },
+          T("Сохранить")
+        ),
+        el("button", { type: "button", class: "sec", onclick: closeSheet }, T("Отмена"))
+      )
+    )
+  );
+  $("sheet").classList.add("wide");
+  preview();
+}
+TABS.board = [T("Обзор"), "chart"];
+SCREENS.board = pcBoard;
+Object.assign(DICT, {
+  Обзор: ["Overview", "Агляд"],
+  "Отложено от дохода": ["Saved of income", "Адкладзена з даходу"],
+  "Доходы и расходы за год": ["Income and expenses, a year", "Даходы і выдаткі за год"],
+  "На что ушли деньги": ["Where the money went", "На што пайшлі грошы"],
+  "Общий баланс по месяцам": ["Net worth by month", "Агульны баланс па месяцах"],
+  "Расходы нарастающим итогом": ["Spending so far", "Выдаткі нарастаючым вынікам"],
+  "Этот месяц": ["This month", "Гэты месяц"],
+  "Прошлый месяц": ["Last month", "Мінулы месяц"],
+  "Дни недели за год": ["Weekdays, a year", "Дні тыдня за год"],
+  "Крупнейшие категории за год": ["Top categories, a year", "Найбуйнейшыя катэгорыі за год"],
+  "Выбранный месяц": ["The chosen month", "Выбраны месяц"],
+  "12 месяцев до него": ["12 months up to it", "12 месяцаў да яго"],
+  "Его год": ["Its year", "Яго год"],
+  "Свои даты": ["Own dates", "Свае даты"],
+  Ширина: ["Width", "Шырыня"],
+  Изменить: ["Edit", "Змяніць"],
+  Скрыть: ["Hide", "Схаваць"],
+  "Удалить график?": ["Delete the chart?", "Выдаліць графік?"],
+  "Добавить график": ["Add a chart", "Дадаць графік"],
+  "Записей за месяц": ["Records this month", "Запісаў за месяц"],
+  "Средний расход в день": ["Average spent a day", "Сярэдні выдатак за дзень"],
+  "Скрытые:": ["Hidden:", "Схаваныя:"],
+  С: ["From", "З"],
+  По: ["To", "Па"],
+  "Фильтры графика": ["The chart's filters", "Фільтры графіка"],
+  "Настройка графика": ["Chart settings", "Налады графіка"],
+  "Новый график": ["New chart", "Новы графік"],
+});

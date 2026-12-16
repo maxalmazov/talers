@@ -4,3 +4,4 @@ out/
 tests/jvm/out/
 __pycache__/
 node_modules/
+assets/js/
