@@ -1,0 +1,17 @@
+{
+  "name": "talers",
+  "private": true,
+  "type": "module",
+  "description": "Talers: personal finance app for Android (WebView UI)",
+  "scripts": {
+    "format": "prettier --write \"assets/**/*.{js,css,html}\" \"tests/**/*.js\"",
+    "lint": "eslint assets"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "espree": "^11.2.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.3.0"
+  }
+}

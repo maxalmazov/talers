@@ -1,84 +1,382 @@
 "use strict";
 /* Budgets (monthly, all accounts) */
-function progress(spent,limit){
- const bar=el("i",{class:spent>limit?"over":""});bar.style.width=Math.min(100,spent/limit*100)+"%";
- return el("div",{},el("div",{class:"row"},el("small",{},money(spent)+T(" из ")+money(limit)),el("small",{},spent>limit?T("Перерасход ")+money(spent-limit):T("Осталось ")+money(limit-spent))),el("div",{class:"progress"},bar));
+function progress(spent, limit) {
+  const bar = el("i", { class: spent > limit ? "over" : "" });
+  bar.style.width = Math.min(100, (spent / limit) * 100) + "%";
+  return el(
+    "div",
+    {},
+    el(
+      "div",
+      { class: "row" },
+      el("small", {}, money(spent) + T(" из ") + money(limit)),
+      el(
+        "small",
+        {},
+        spent > limit
+          ? T("Перерасход ") + money(spent - limit)
+          : T("Осталось ") + money(limit - spent)
+      )
+    ),
+    el("div", { class: "progress" }, bar)
+  );
 }
-const SUBS2=[["days",T("Дни")],["cal",T("Календарь")],["months",T("Месяцы")],["sum",T("Итоги")],["find",T("Поиск")]];
-const accPick=()=>accSelect(S.acc,a=>{S.acc=a;draw()},{all:true,multi:true});
-const totals=list=>totalsCard(list),totalsCard=list=>{const i=sum(list,INC),e=sum(list,EXP);return card(el("div",{class:"row"},...[[T("Доход"),num(i),"in"],[T("Расход"),num(e),"out"],[T("Итого"),num(i-e),""]].map(([n,v,c])=>el("div",{},el("small",{},n),el("div",{class:c},el("b",{},v))))))};
+const SUBS2 = [
+  ["days", T("Дни")],
+  ["cal", T("Календарь")],
+  ["months", T("Месяцы")],
+  ["sum", T("Итоги")],
+  ["find", T("Поиск")],
+];
+const accPick = () =>
+  accSelect(
+    S.acc,
+    a => {
+      S.acc = a;
+      draw();
+    },
+    { all: true, multi: true }
+  );
+const totals = list => totalsCard(list),
+  totalsCard = list => {
+    const i = sum(list, INC),
+      e = sum(list, EXP);
+    return card(
+      el(
+        "div",
+        { class: "row" },
+        ...[
+          [T("Доход"), num(i), "in"],
+          [T("Расход"), num(e), "out"],
+          [T("Итого"), num(i - e), ""],
+        ].map(([n, v, c]) =>
+          el("div", {}, el("small", {}, n), el("div", { class: c }, el("b", {}, v)))
+        )
+      )
+    );
+  };
 /* one expandable tree for every category choice */
-function catTree(cats,{isOn,pick,canPick=()=>true,open=new Set()}){
- const box=el("div",{class:"tree-list"}),ids=new Set(cats.map(c=>c.id));
- const tops=[...new Set(cats.map(c=>root(c.id)))].map(id=>C[id]).filter(Boolean);
- tops.splice(0,tops.length,...[...new Set(tops.map(c=>c.type))].sort().flatMap(t=>ordered(tops.filter(c=>c.type==t),byName)));
- const paint=()=>{
-  const rows=[];
-  for(const p of tops){
-   const kids=ordered(cats.filter(c=>c.parent==p.id),byName),selectable=ids.has(p.id)&&canPick(p.id),shown=open.has(p.id);
-   const toggle=()=>{shown?open.delete(p.id):open.add(p.id);paint()};
-   rows.push(el("div",{class:"node"},el("button",{type:"button",class:"leaf"+(isOn(p.id)?" on":""),onclick:()=>{if(selectable){pick(p.id);paint()}else toggle()}},el("span",{class:"em"},emoji(p.id)),catName(p)),
-    kids.length?el("button",{type:"button",class:"plus-btn",ariaLabel:catName(p),onclick:toggle},shown?"−":"＋"):null));
-   if(shown)for(const k of kids)rows.push(el("div",{class:"node child"},el("button",{type:"button",class:"leaf"+(isOn(k.id)?" on":""),onclick:()=>{pick(k.id);paint()}},el("span",{class:"em"},emoji(k.id)),catName(k))));
-  }
-  box.replaceChildren(...rows);
- };
- paint();return box;
+function catTree(cats, { isOn, pick, canPick = () => true, open = new Set() }) {
+  const box = el("div", { class: "tree-list" }),
+    ids = new Set(cats.map(c => c.id));
+  const tops = [...new Set(cats.map(c => root(c.id)))].map(id => C[id]).filter(Boolean);
+  tops.splice(
+    0,
+    tops.length,
+    ...[...new Set(tops.map(c => c.type))].sort().flatMap(t =>
+      ordered(
+        tops.filter(c => c.type == t),
+        byName
+      )
+    )
+  );
+  const paint = () => {
+    const rows = [];
+    for (const p of tops) {
+      const kids = ordered(
+          cats.filter(c => c.parent == p.id),
+          byName
+        ),
+        selectable = ids.has(p.id) && canPick(p.id),
+        shown = open.has(p.id);
+      const toggle = () => {
+        shown ? open.delete(p.id) : open.add(p.id);
+        paint();
+      };
+      rows.push(
+        el(
+          "div",
+          { class: "node" },
+          el(
+            "button",
+            {
+              type: "button",
+              class: "leaf" + (isOn(p.id) ? " on" : ""),
+              onclick: () => {
+                if (selectable) {
+                  pick(p.id);
+                  paint();
+                } else toggle();
+              },
+            },
+            el("span", { class: "em" }, emoji(p.id)),
+            catName(p)
+          ),
+          kids.length
+            ? el(
+                "button",
+                { type: "button", class: "plus-btn", ariaLabel: catName(p), onclick: toggle },
+                shown ? "−" : "＋"
+              )
+            : null
+        )
+      );
+      if (shown)
+        for (const k of kids)
+          rows.push(
+            el(
+              "div",
+              { class: "node child" },
+              el(
+                "button",
+                {
+                  type: "button",
+                  class: "leaf" + (isOn(k.id) ? " on" : ""),
+                  onclick: () => {
+                    pick(k.id);
+                    paint();
+                  },
+                },
+                el("span", { class: "em" }, emoji(k.id)),
+                catName(k)
+              )
+            )
+          );
+    }
+    box.replaceChildren(...rows);
+  };
+  paint();
+  return box;
 }
-function catSelect(value,cats,placeholder,on,canPick){
- const label=v=>v&&C[v]?(C[v].parent&&C[C[v].parent]?cname(root(v))+" · ":"")+cname(v):placeholder;
- const b=picker("list",label(value),()=>{
-  const set=v=>{closePop();b.value=v;b.firstChild.textContent=label(v);on&&on(v)};
-  popup(el("button",{type:"button",class:"leaf"+(b.value?"":" on"),onclick:()=>set("")},placeholder),
-   catTree(cats,{isOn:id=>id===b.value,pick:set,canPick,open:new Set(b.value&&C[b.value]?[root(b.value)]:[])}));
- });
- b.value=value||"";return b;
+function catSelect(value, cats, placeholder, on, canPick) {
+  const label = v =>
+    v && C[v]
+      ? (C[v].parent && C[C[v].parent] ? cname(root(v)) + " · " : "") + cname(v)
+      : placeholder;
+  const b = picker("list", label(value), () => {
+    const set = v => {
+      closePop();
+      b.value = v;
+      b.firstChild.textContent = label(v);
+      on && on(v);
+    };
+    popup(
+      el(
+        "button",
+        { type: "button", class: "leaf" + (b.value ? "" : " on"), onclick: () => set("") },
+        placeholder
+      ),
+      catTree(cats, {
+        isOn: id => id === b.value,
+        pick: set,
+        canPick,
+        open: new Set(b.value && C[b.value] ? [root(b.value)] : []),
+      })
+    );
+  });
+  b.value = value || "";
+  return b;
 }
 /* accounts as tiles: the usual ones first, then by type, small types sharing a line */
-function accSelect(value,on,{all=false,multi=false}={}){
- const label=v=>accLabel(v,all?T("Все счета"):T("Выберите счёт"));
- const b=picker("list",label(value),()=>{
-  const bal=balances(),picked=new Set(accIds(b.value)),set=v=>{closePop();b.value=v;b.firstChild.replaceChildren(label(v));on&&on(v)};
-  const list=db.accounts.filter(a=>!a.gone&&!a.hidden||a.id===b.value);
-  const uses={};db.tx.slice(-500).forEach(x=>{uses[x.acc]=(uses[x.acc]||0)+1;if(x.to)uses[x.to]=(uses[x.to]||0)+1});
-  const byUse=(x,y)=>(uses[y.id]||0)-(uses[x.id]||0);
-  const tile=a=>{const t=el("button",{type:"button",class:(multi?picked.has(a.id):a.id===b.value)?"on":"",onclick:()=>{if(!multi)return set(a.id);picked.has(a.id)?picked.delete(a.id):picked.add(a.id);t.classList.toggle("on",picked.has(a.id))}},el("b",{},a.name),el("small",{},money(bal[a.id]||0,a.cur)));return t};
-  const block=(title,accs)=>{const n=Math.min(3,accs.length),t=el("div",{class:"tiles"},...accs.map(tile));t.style.gridTemplateColumns="repeat("+n+",minmax(0,1fr))";
-   return el("div",{class:"acc-block n"+n},el("small",{},title),t)};
-  const often=list.length>6?list.filter(a=>uses[a.id]).sort(byUse).slice(0,3):[];
-  const groups=[...new Set(list.map(a=>a.group))].map(g=>[g,list.filter(a=>a.group==g&&!often.includes(a)).sort(byUse)]).filter(g=>g[1].length);
-  /* full rows first, so the types with one or two accounts stand next to each other */
-  groups.sort((x,y)=>(y[1].length>2)-(x[1].length>2)||(uses[y[1][0].id]||0)-(uses[x[1][0].id]||0));
-  popup(all?el("button",{type:"button",class:"leaf"+(b.value&&b.value.length?"":" on"),onclick:()=>set("")},T("Все счета")):null,
-   multi?el("small",{style:"display:block;margin:4px 2px 8px"},T("Можно выбрать несколько счетов")):null,
-   el("div",{class:"acc-pick"},often.length?block(T("Часто"),often):null,...groups.map(([g,l])=>block(typeName(g),l))),
-   multi?el("button",{type:"button",class:"main",style:"position:sticky;bottom:0;margin-top:12px;box-shadow:0 -10px 14px var(--card)",onclick:()=>{const a=[...picked];set(a.length>1?a:a[0]||"")}},T("Готово")):null);
- });
- b.value=value||"";return b;
+function accSelect(value, on, { all = false, multi = false } = {}) {
+  const label = v => accLabel(v, all ? T("Все счета") : T("Выберите счёт"));
+  const b = picker("list", label(value), () => {
+    const bal = balances(),
+      picked = new Set(accIds(b.value)),
+      set = v => {
+        closePop();
+        b.value = v;
+        b.firstChild.replaceChildren(label(v));
+        on && on(v);
+      };
+    const list = db.accounts.filter(a => (!a.gone && !a.hidden) || a.id === b.value);
+    const uses = {};
+    db.tx.slice(-500).forEach(x => {
+      uses[x.acc] = (uses[x.acc] || 0) + 1;
+      if (x.to) uses[x.to] = (uses[x.to] || 0) + 1;
+    });
+    const byUse = (x, y) => (uses[y.id] || 0) - (uses[x.id] || 0);
+    const tile = a => {
+      const t = el(
+        "button",
+        {
+          type: "button",
+          class: (multi ? picked.has(a.id) : a.id === b.value) ? "on" : "",
+          onclick: () => {
+            if (!multi) return set(a.id);
+            picked.has(a.id) ? picked.delete(a.id) : picked.add(a.id);
+            t.classList.toggle("on", picked.has(a.id));
+          },
+        },
+        el("b", {}, a.name),
+        el("small", {}, money(bal[a.id] || 0, a.cur))
+      );
+      return t;
+    };
+    const block = (title, accs) => {
+      const n = Math.min(3, accs.length),
+        t = el("div", { class: "tiles" }, ...accs.map(tile));
+      t.style.gridTemplateColumns = "repeat(" + n + ",minmax(0,1fr))";
+      return el("div", { class: "acc-block n" + n }, el("small", {}, title), t);
+    };
+    const often =
+      list.length > 6
+        ? list
+            .filter(a => uses[a.id])
+            .sort(byUse)
+            .slice(0, 3)
+        : [];
+    const groups = [...new Set(list.map(a => a.group))]
+      .map(g => [g, list.filter(a => a.group == g && !often.includes(a)).sort(byUse)])
+      .filter(g => g[1].length);
+    /* full rows first, so the types with one or two accounts stand next to each other */
+    groups.sort(
+      (x, y) =>
+        (y[1].length > 2) - (x[1].length > 2) || (uses[y[1][0].id] || 0) - (uses[x[1][0].id] || 0)
+    );
+    popup(
+      all
+        ? el(
+            "button",
+            {
+              type: "button",
+              class: "leaf" + (b.value && b.value.length ? "" : " on"),
+              onclick: () => set(""),
+            },
+            T("Все счета")
+          )
+        : null,
+      multi
+        ? el(
+            "small",
+            { style: "display:block;margin:4px 2px 8px" },
+            T("Можно выбрать несколько счетов")
+          )
+        : null,
+      el(
+        "div",
+        { class: "acc-pick" },
+        often.length ? block(T("Часто"), often) : null,
+        ...groups.map(([g, l]) => block(typeName(g), l))
+      ),
+      multi
+        ? el(
+            "button",
+            {
+              type: "button",
+              class: "main",
+              style: "position:sticky;bottom:0;margin-top:12px;box-shadow:0 -10px 14px var(--card)",
+              onclick: () => {
+                const a = [...picked];
+                set(a.length > 1 ? a : a[0] || "");
+              },
+            },
+            T("Готово")
+          )
+        : null
+    );
+  });
+  b.value = value || "";
+  return b;
 }
 /* swipe actions */
-const swipes=()=>db.swipe||{left:"",right:""};
-function swipeName(a,x){return a=="del"?T("Удалить"):a=="mark"?(x&&x.mark?T("Убрать из закладок"):T("В закладки")):a=="unread"?(x&&x.unread?T("Прочитано"):T("Не прочитано")):T("Нет действия")}
-function swipeRun(a,x){
- if(a=="del")return confirmBox(T("Удалить эту запись?"),()=>{db.tx.splice(db.tx.indexOf(x),1);index();save();draw()});
- if(a=="mark"){x.mark=!x.mark;if(x.mark)toast(T("Добавлено в закладки"))}
- if(a=="unread")x.unread=!x.unread;
- save();draw();
+const swipes = () => db.swipe || { left: "", right: "" };
+function swipeName(a, x) {
+  return a == "del"
+    ? T("Удалить")
+    : a == "mark"
+      ? x && x.mark
+        ? T("Убрать из закладок")
+        : T("В закладки")
+      : a == "unread"
+        ? x && x.unread
+          ? T("Прочитано")
+          : T("Не прочитано")
+        : T("Нет действия");
 }
-function swipeable(row,x){
- const sw=swipes();if(!sw.left&&!sw.right)return row;
- row.classList.add("front");
- const hint=el("div",{class:"hint"}),wrap=el("div",{class:"swipe"},hint,row);
- let start=null,dx=0,moved=false;
- row.addEventListener("touchstart",e=>{const p=e.touches[0];start=[p.clientX,p.clientY];dx=0;moved=false},{passive:true});
- row.addEventListener("touchmove",e=>{if(!start)return;const p=e.touches[0],mx=p.clientX-start[0],my=p.clientY-start[1];
-  if(!moved&&(Math.abs(mx)<12||Math.abs(mx)<Math.abs(my)*1.5))return;moved=true;
-  const a=mx>0?sw.right:sw.left;dx=a?Math.max(-130,Math.min(130,mx)):0;
-  row.style.transition="none";row.style.transform="translateX("+dx+"px)";hint.textContent=a?swipeName(a,x):"";hint.className="hint "+(a=="del"?"del ":"")+(mx>0?"l":"r")},{passive:true});
- const end=run=>{if(!start)return;start=null;row.style.transition="";row.style.transform="";hint.textContent="";hint.className="hint";const a=dx>0?sw.right:sw.left;if(run&&a&&Math.abs(dx)>80)swipeRun(a,x)};
- row.addEventListener("touchend",()=>end(true));row.addEventListener("touchcancel",()=>end(false));
- row.addEventListener("click",e=>{if(moved){e.stopImmediatePropagation();moved=false}},true);
- return wrap;
+function swipeRun(a, x) {
+  if (a == "del")
+    return confirmBox(T("Удалить эту запись?"), () => {
+      db.tx.splice(db.tx.indexOf(x), 1);
+      index();
+      save();
+      draw();
+    });
+  if (a == "mark") {
+    x.mark = !x.mark;
+    if (x.mark) toast(T("Добавлено в закладки"));
+  }
+  if (a == "unread") x.unread = !x.unread;
+  save();
+  draw();
 }
-const accLabel=(id,empty)=>Array.isArray(id)?(id.length>1?el("span",{class:"acc-name"},id.length>2?T("Счетов: ")+id.length:id.map(i=>A[i]?.name).join(", ")):accLabel(id[0],empty)):id&&A[id]?el("span",{class:"acc-name"},A[id].name,el("em",{},sym(A[id].cur))):empty;
-Object.assign(DICT,{"Можно выбрать несколько счетов":["You can pick several accounts","Можна выбраць некалькі рахункаў"],"Счетов: ":["Accounts: ","Рахункаў: "]});
+function swipeable(row, x) {
+  const sw = swipes();
+  if (!sw.left && !sw.right) return row;
+  row.classList.add("front");
+  const hint = el("div", { class: "hint" }),
+    wrap = el("div", { class: "swipe" }, hint, row);
+  let start = null,
+    dx = 0,
+    moved = false;
+  row.addEventListener(
+    "touchstart",
+    e => {
+      const p = e.touches[0];
+      start = [p.clientX, p.clientY];
+      dx = 0;
+      moved = false;
+    },
+    { passive: true }
+  );
+  row.addEventListener(
+    "touchmove",
+    e => {
+      if (!start) return;
+      const p = e.touches[0],
+        mx = p.clientX - start[0],
+        my = p.clientY - start[1];
+      if (!moved && (Math.abs(mx) < 12 || Math.abs(mx) < Math.abs(my) * 1.5)) return;
+      moved = true;
+      const a = mx > 0 ? sw.right : sw.left;
+      dx = a ? Math.max(-130, Math.min(130, mx)) : 0;
+      row.style.transition = "none";
+      row.style.transform = "translateX(" + dx + "px)";
+      hint.textContent = a ? swipeName(a, x) : "";
+      hint.className = "hint " + (a == "del" ? "del " : "") + (mx > 0 ? "l" : "r");
+    },
+    { passive: true }
+  );
+  const end = run => {
+    if (!start) return;
+    start = null;
+    row.style.transition = "";
+    row.style.transform = "";
+    hint.textContent = "";
+    hint.className = "hint";
+    const a = dx > 0 ? sw.right : sw.left;
+    if (run && a && Math.abs(dx) > 80) swipeRun(a, x);
+  };
+  row.addEventListener("touchend", () => end(true));
+  row.addEventListener("touchcancel", () => end(false));
+  row.addEventListener(
+    "click",
+    e => {
+      if (moved) {
+        e.stopImmediatePropagation();
+        moved = false;
+      }
+    },
+    true
+  );
+  return wrap;
+}
+const accLabel = (id, empty) =>
+  Array.isArray(id)
+    ? id.length > 1
+      ? el(
+          "span",
+          { class: "acc-name" },
+          id.length > 2 ? T("Счетов: ") + id.length : id.map(i => A[i]?.name).join(", ")
+        )
+      : accLabel(id[0], empty)
+    : id && A[id]
+      ? el("span", { class: "acc-name" }, A[id].name, el("em", {}, sym(A[id].cur)))
+      : empty;
+Object.assign(DICT, {
+  "Можно выбрать несколько счетов": [
+    "You can pick several accounts",
+    "Можна выбраць некалькі рахункаў",
+  ],
+  "Счетов: ": ["Accounts: ", "Рахункаў: "],
+});

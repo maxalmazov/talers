@@ -64,3 +64,14 @@ Test: `python3 tests/pc_test.py`.
 ### Computer interface (v38)
 `assets/pc/`: `filters.js` (settings in `db.pc`, shared filters), `board.js` (overview and own charts), `table.js` (records table),
 `desktop.js` (menu, layout, computer settings). None of it is loaded on the phone.
+
+## Development
+
+    npm ci
+    npm run format      # Prettier (2 spaces, 100 columns)
+    npm run lint        # ESLint, flat config; script-scope globals are derived from the sources
+    python3 tests/test_app.py
+
+Code style: ES2022, `"use strict"` in every script, `const`/`let` only, arrow functions, optional
+catch binding. The scripts stay classic (non-module) because the WebView loads them from file://;
+load order in assets/index.html is part of the contract.
