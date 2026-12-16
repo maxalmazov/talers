@@ -51,8 +51,8 @@ const COLORS = [
   "#a0a0a0",
 ];
 /* 12 or 24 hour clock, as chosen in settings */
-const hourLabel = h => (db.clock == "12" ? (h % 12 || 12) + (h < 12 ? " AM" : " PM") : h + ":00");
+const hourLabel = h => (db.clock === "12" ? (h % 12 || 12) + (h < 12 ? " AM" : " PM") : h + ":00");
 const clockText = d =>
-  db.clock == "12"
+  db.clock === "12"
     ? (d.getHours() % 12 || 12) + ":" + pad(d.getMinutes()) + (d.getHours() < 12 ? " AM" : " PM")
     : pad(d.getHours()) + ":" + pad(d.getMinutes());

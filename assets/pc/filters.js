@@ -50,12 +50,12 @@ function pcMatcher(f) {
     hi = pcCents(f.max),
     q = f.q.toLowerCase();
   return x =>
-    (!f.accs.length || f.accs.includes(x.acc) || (x.type == TRF && f.accs.includes(x.to))) &&
+    (!f.accs.length || f.accs.includes(x.acc) || (x.type === TRF && f.accs.includes(x.to))) &&
     (!f.cats.length || f.cats.includes(x.cat) || f.cats.includes(root(x.cat))) &&
     (!f.tags.length || tagNames(x).some(n => f.tags.includes(n))) &&
     (!f.curs.length || f.curs.includes(A[x.acc]?.cur)) &&
     (!f.days.length || f.days.includes(String(WDAY(x.date)))) &&
-    (f.type === "" || x.type == f.type) &&
+    (f.type === "" || x.type === f.type) &&
     (!f.mark || x.mark) &&
     (!q ||
       [x.note, x.desc, x.cat ? full(x.cat) : "", aname(x.acc), ...tagNames(x)]
@@ -157,7 +157,7 @@ function pcFilterBar(f, key, changed, options) {
               {
                 class:
                   "pill" +
-                  (JSON.stringify({ ...pcBlank(), ...s.f }) == JSON.stringify(f) ? " on" : ""),
+                  (JSON.stringify({ ...pcBlank(), ...s.f }) === JSON.stringify(f) ? " on" : ""),
               },
               el("button", { type: "button", class: "apply", onclick: () => apply(s.f) }, s.name),
               el(
@@ -169,7 +169,7 @@ function pcFilterBar(f, key, changed, options) {
                   onclick: () => {
                     pcSet(
                       "filters",
-                      saved.filter((x, j) => j != i)
+                      saved.filter((x, j) => j !== i)
                     );
                     changed();
                   },

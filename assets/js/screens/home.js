@@ -51,7 +51,7 @@ const setW = (id, k, v) => {
 };
 const homeMonth = () => (wc("balance").picker && S.homeMonth) || pkey(today);
 const monthName = k =>
-  MONTHS[+k.slice(5) - 1] + (k.slice(0, 4) == pkey(today).slice(0, 4) ? "" : " " + k.slice(0, 4));
+  MONTHS[+k.slice(5) - 1] + (k.slice(0, 4) === pkey(today).slice(0, 4) ? "" : " " + k.slice(0, 4));
 const setMonth = k => {
   const now = pkey(today);
   S.homeMonth = k >= now ? "" : k;
@@ -72,7 +72,7 @@ function monthChoice() {
             "button",
             {
               type: "button",
-              class: k == homeMonth() ? "on" : "",
+              class: k === homeMonth() ? "on" : "",
               onclick: () => {
                 closePop();
                 setMonth(k);
@@ -87,10 +87,10 @@ function monthChoice() {
 function balanceCard(total) {
   const w = wc("balance"),
     month = homeMonth(),
-    m = db.tx.filter(x => pkey(x.date) == month),
+    m = db.tx.filter(x => pkey(x.date) === month),
     inc = sum(m, INC),
     exp = sum(m, EXP),
-    first = db.homeFirst == "month",
+    first = db.homeFirst === "month",
     cell = (n, x) => el("div", {}, el("small", {}, n), el("b", {}, num(x)));
   const picker = w.picker
     ? el(
@@ -142,8 +142,8 @@ function home(v) {
   const b = balances(),
     live = db.accounts.filter(a => !a.gone),
     month = wc("balance").follow ? homeMonth() : pkey(today),
-    m = db.tx.filter(x => pkey(x.date) == month),
-    spent = x => x.type == EXP;
+    m = db.tx.filter(x => pkey(x.date) === month),
+    spent = x => x.type === EXP;
   const total = live.filter(counted).reduce((s, a) => s + toByn(b[a.id] || 0, a.id), 0);
   const un = unreadCard();
   if (un) v.append(un);
@@ -159,7 +159,7 @@ function home(v) {
       const w = wc("quick"),
         ok = id => C[id] && !C[id].gone && !hasKids(id);
       const ids =
-        w.mode == "own"
+        w.mode === "own"
           ? w.cats.filter(ok)
           : group(
               db.tx
@@ -189,8 +189,8 @@ function home(v) {
     budget: () => {
       const lim = budgetFor(month);
       if (!lim.total) return;
-      const list = db.tx.filter(x => spent(x) && pkey(x.date) == month),
-        of = id => list.reduce((s, x) => (x.cat == id || root(x.cat) == id ? s + x.byn : s), 0),
+      const list = db.tx.filter(x => spent(x) && pkey(x.date) === month),
+        of = id => list.reduce((s, x) => (x.cat === id || root(x.cat) === id ? s + x.byn : s), 0),
         n = wc("budget").cats;
       const ids = Object.keys(lim)
         .filter(k => C[k])
@@ -251,7 +251,7 @@ function home(v) {
             el(
               "h2",
               {},
-              month == pkey(today)
+              month === pkey(today)
                 ? T("Главное в этом месяце")
                 : T("Главные категории месяца") + " · " + monthName(month)
             ),
@@ -350,7 +350,7 @@ function weekBlock() {
       d.setDate(d.getDate() - w.days + 1 + i);
       return iso(d);
     }),
-    list = db.tx.filter(x => x.type == EXP && x.date >= days[0] && x.date <= today);
+    list = db.tx.filter(x => x.type === EXP && x.date >= days[0] && x.date <= today);
   const total = list.reduce((s, x) => s + x.byn, 0),
     head = el(
       "div",
@@ -364,13 +364,13 @@ function weekBlock() {
     keys = ranked.length > 7 ? [...top, null] : top;
   const data = match =>
     days.map(
-      d => list.reduce((s, x) => (x.date == d && match(x) ? s + x.byn : s), 0) / 100 || null
+      d => list.reduce((s, x) => (x.date === d && match(x) ? s + x.byn : s), 0) / 100 || null
     );
   const sets = w.color
     ? keys.map((k, i) => ({
         label: k === null ? T("Другое") : cname(k),
         backgroundColor: COLORS[i % 16],
-        data: data(x => (k === null ? !top.includes(root(x.cat)) : root(x.cat) == k)),
+        data: data(x => (k === null ? !top.includes(root(x.cat)) : root(x.cat) === k)),
       }))
     : [{ label: T("Расход"), backgroundColor: COLORS[0], data: data(() => true) }];
   const c = el("canvas"),
@@ -424,7 +424,7 @@ function weekBlock() {
 }
 function widgetSheet(id) {
   const w = wc(id),
-    name = LAYOUTS.home[1].find(x => x[0] == id)[1],
+    name = LAYOUTS.home[1].find(x => x[0] === id)[1],
     again = () => widgetSheet(id),
     set = (k, v) => {
       setW(id, k, v);
@@ -445,7 +445,7 @@ function widgetSheet(id) {
   const nums = list => list.map(n => [n, String(n)]);
   const button = (label, on) => el("button", { class: "sec", onclick: on }, label);
   let body = [];
-  if (id == "balance")
+  if (id === "balance")
     body = [
       ...seg(
         T("Крупная сумма"),
@@ -472,7 +472,7 @@ function widgetSheet(id) {
       sw("Баланс месяца", "mbal"),
       sw("Общий баланс", "tot"),
     ];
-  if (id == "rates")
+  if (id === "rates")
     body = [
       ...seg(
         T("Банк по умолчанию"),
@@ -499,7 +499,7 @@ function widgetSheet(id) {
             {
               class: "pill" + (w.curs.includes(k) ? " on" : ""),
               onclick: () => {
-                const l = w.curs.includes(k) ? w.curs.filter(x => x != k) : [...w.curs, k];
+                const l = w.curs.includes(k) ? w.curs.filter(x => x !== k) : [...w.curs, k];
                 if (l.length) set("curs", l);
               },
             },
@@ -509,8 +509,8 @@ function widgetSheet(id) {
       ),
       sw("Кнопка «Использовать курс НБРБ»", "use"),
     ];
-  if (id == "chat") body = [sw("Показывать описание", "desc")];
-  if (id == "quick")
+  if (id === "chat") body = [sw("Показывать описание", "desc")];
+  if (id === "quick")
     body = [
       ...seg(
         T("Какие категории"),
@@ -521,7 +521,7 @@ function widgetSheet(id) {
         ],
         x => set("mode", x)
       ),
-      ...(w.mode == "freq"
+      ...(w.mode === "freq"
         ? seg(T("Сколько категорий"), w.count, nums([4, 8, 12, 16]), x => set("count", x))
         : [
             button(T("Выбрать категории") + " (" + w.cats.length + ")", () =>
@@ -539,7 +539,7 @@ function widgetSheet(id) {
             ),
           ]),
     ];
-  if (id == "budget")
+  if (id === "budget")
     body = seg(
       T("Категории под общей суммой"),
       w.cats,
@@ -551,13 +551,13 @@ function widgetSheet(id) {
       ],
       x => set("cats", x)
     );
-  if (id == "week")
+  if (id === "week")
     body = [
       ...seg(T("Период, дней"), w.days, nums([7, 14, 30]), x => set("days", x)),
       sw("Цвета по категориям", "color"),
       sw("Легенда", "legend"),
     ];
-  if (id == "favs")
+  if (id === "favs")
     body = [
       sw("Показывать описание", "desc"),
       button(T("Выбрать графики и порядок"), () => {
@@ -567,14 +567,14 @@ function widgetSheet(id) {
         draw();
       }),
     ];
-  if (id == "topcats")
+  if (id === "topcats")
     body = [
       ...seg(T("Сколько категорий"), w.count, nums([3, 4, 6, 8]), x => set("count", x)),
       sw("Только подкатегории отдельно", "sub"),
     ];
-  if (id == "recent")
+  if (id === "recent")
     body = seg(T("Сколько записей"), w.count, nums([3, 5, 10, 20]), x => set("count", x));
-  if (id == "accounts")
+  if (id === "accounts")
     body = [
       button(T("Какие счета") + ": " + (w.ids.length || T("Все")), () =>
         pickMany(
@@ -590,7 +590,7 @@ function widgetSheet(id) {
       sw("Скрывать нулевые", "zero"),
     ];
   const title =
-    id == "balance"
+    id === "balance"
       ? null
       : el("input", {
           placeholder: T("Свой заголовок (пусто — обычный)"),
@@ -609,7 +609,7 @@ function widgetSheet(id) {
         class: "sec out",
         onclick: () => {
           const l = layout("home");
-          l.find(x => x.id == id).on = false;
+          l.find(x => x.id === id).on = false;
           setLayout("home", l);
           closeSheet();
           draw();

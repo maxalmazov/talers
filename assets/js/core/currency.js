@@ -16,7 +16,7 @@ function ensureCurrencies(info) {
   ])) {
     if (db.cur[c]) continue;
     const d = CUR_DEF[c],
-      f = info && info.find(r => r[1] == c);
+      f = info && info.find(r => r[1] === c);
     db.cur[c] = d
       ? { sym: d[0], name: T(d[1]), dec: d[2] }
       : {
@@ -51,7 +51,7 @@ function currencySheet(code, after) {
       ["2", "2"],
     ]),
     r =
-      code == "BYN"
+      code === "BYN"
         ? null
         : el("input", {
             placeholder: T("Сколько Br за 1 единицу"),
@@ -97,13 +97,13 @@ function currencySheet(code, after) {
       },
       T("Сохранить")
     ),
-    code && code != "BYN"
+    code && code !== "BYN"
       ? el(
           "button",
           {
             class: "sec out",
             onclick: () => {
-              if (db.accounts.some(a => a.cur == code))
+              if (db.accounts.some(a => a.cur === code))
                 return toast(T("Валюта используется в счетах"));
               confirmBox(T("Удалить валюту?") + "\n" + curName(code), () => {
                 delete db.cur[code];
@@ -150,7 +150,7 @@ function currencySelect() {
         ["+", T("＋ Новая валюта")],
       ],
       val => {
-        if (val == "+") {
+        if (val === "+") {
           make(box.cur);
           currencySheet(null, id => make(id));
         } else box.cur = val;

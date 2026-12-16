@@ -1,10 +1,46 @@
 "use strict";
-/* Storage */
+/**
+ * Data model. Everything the app knows lives in the global `db` object (persisted by data/storage.js):
+ *
+ * @typedef {object} Tx a record
+ * @property {string} id
+ * @property {string} date  ISO day, YYYY-MM-DD
+ * @property {number} t     order within the day
+ * @property {number} type  INC, EXP, TRF (transfer) or ADJ (balance correction)
+ * @property {string} acc   account id
+ * @property {string} [to]  receiving account id, transfers only
+ * @property {string} cat   category id
+ * @property {number} amt   amount in the account currency, minor units
+ * @property {number} byn   the same amount in Belarusian rubles, minor units
+ * @property {string} [note]
+ *
+ * @typedef {object} Account
+ * @property {string} id
+ * @property {string} name
+ * @property {string} group  account type, see TYPE_INFO
+ * @property {string} cur    ISO currency code
+ * @property {boolean} [gone]      deleted
+ * @property {boolean} [excluded]  not counted in totals
+ *
+ * @typedef {object} Category
+ * @property {string} id
+ * @property {string} name
+ * @property {number} type    INC or EXP
+ * @property {string} [parent] id of the parent category (one level only)
+ * @property {boolean} [gone]
+ *
+ * @typedef {object} Db
+ * @property {Tx[]} tx
+ * @property {Account[]} accounts
+ * @property {Category[]} cats
+ * (any other key is a setting)
+ */
+/** @type {Db} */
 let db;
 /* Lookups */
 let A, C;
 function index() {
-  if (typeof splitParents == "function" && db.tx) splitParents();
+  if (typeof splitParents === "function" && db.tx) splitParents();
   A = Object.fromEntries(db.accounts.map(a => [a.id, a]));
   C = Object.fromEntries(db.cats.map(c => [c.id, c]));
   db.tx.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.t - b.t));
@@ -16,12 +52,12 @@ const root = id => {
 const cname = id => (C[id] ? catName(C[id]) : T("Без категории"));
 const full = id => {
   const r = root(id);
-  return r == id ? cname(id) : cname(r) + " / " + cname(id);
+  return r === id ? cname(id) : cname(r) + " / " + cname(id);
 };
 const aname = id => {
   const a = A[id];
   if (!a) return "?";
-  return db.accounts.filter(x => x.name == a.name).length > 1
+  return db.accounts.filter(x => x.name === a.name).length > 1
     ? a.name + " (" + a.group + ")"
     : a.name;
 };
@@ -29,7 +65,7 @@ const aname = id => {
 const amountsHidden = () => !!(db && db.hide) && !["add", "settings", "chat"].includes(S.tab);
 const num = (k, d) => {
   if (amountsHidden()) return "•••";
-  if (typeof d != "number") d = digits("BYN");
+  if (typeof d !== "number") d = digits("BYN");
   const f = 10 ** d,
     v = Math.round((Math.abs(k) * f) / 100);
   return (
@@ -41,8 +77,8 @@ const num = (k, d) => {
 const money = (k, c = "BYN") => num(k, digits(c)) + " " + sym(c);
 /* Effect of a record on each account, in that account's currency */
 function moves(x) {
-  if (x.type == INC || x.type == ADJ) return [[x.acc, x.amt]];
-  if (x.type == EXP) return [[x.acc, -x.amt]];
+  if (x.type === INC || x.type === ADJ) return [[x.acc, x.amt]];
+  if (x.type === EXP) return [[x.acc, -x.amt]];
   return [
     [x.acc, -x.amt],
     [x.to, x.toAmt],
@@ -95,15 +131,15 @@ const usage = () => {
   return m;
 };
 /* ===== Grouped settings, one rates card, loan chart ===== */
-const hasKids = id => db.cats.some(c => c.parent == id && !c.gone);
+const hasKids = id => db.cats.some(c => c.parent === id && !c.gone);
 /* a category with subcategories holds no records of its own: they move to a subcategory of the same name */
 function splitParents() {
   let moved = false;
   for (const p of db.cats.filter(c => !c.parent)) {
-    if (!db.cats.some(c => c.parent == p.id && !c.gone)) continue;
-    const own = db.tx.filter(x => x.cat == p.id);
+    if (!db.cats.some(c => c.parent === p.id && !c.gone)) continue;
+    const own = db.tx.filter(x => x.cat === p.id);
     if (!own.length) continue;
-    let k = db.cats.find(c => c.parent == p.id && c.name.toLowerCase() == p.name.toLowerCase());
+    let k = db.cats.find(c => c.parent === p.id && c.name.toLowerCase() === p.name.toLowerCase());
     if (!k) {
       k = { id: uid(), name: p.name, type: p.type, parent: p.id, icon: p.icon || "" };
       db.cats.push(k);

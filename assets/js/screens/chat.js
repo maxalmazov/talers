@@ -78,7 +78,7 @@ function chatScreen(v) {
     draw();
   };
   input.onkeydown = e => {
-    if (e.key == "Enter") send();
+    if (e.key === "Enter") send();
   };
   v.append(
     el(

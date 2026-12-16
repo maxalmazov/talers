@@ -89,7 +89,7 @@ function autoName(c, lang = LANG) {
   const k = c.name.trim().toLowerCase(),
     p = c.parent && C && C[c.parent];
   const t = (p && CAT_TR[p.name.trim().toLowerCase() + "/" + k]) || CAT_TR[k];
-  return t ? t[lang == "en" ? 1 : lang == "be" ? 2 : 0] : c.name;
+  return t ? t[lang === "en" ? 1 : lang === "be" ? 2 : 0] : c.name;
 }
 const EMOJI = [
   [/sex/, "❤️"],
@@ -161,26 +161,26 @@ let rankKey = "",
   rank = {};
 const ranks = mode => {
   const key = mode + "|" + db.tx.length + "|" + (db.tx.length ? db.tx[db.tx.length - 1].id : "");
-  if (key != rankKey) {
+  if (key !== rankKey) {
     rankKey = key;
     rank = {};
     for (const x of db.tx) {
       if (!x.cat) continue;
-      const w = mode == "amount" ? Math.abs(x.byn) : 1,
+      const w = mode === "amount" ? Math.abs(x.byn) : 1,
         r = root(x.cat);
       rank[x.cat] = (rank[x.cat] || 0) + w;
-      if (r != x.cat) rank[r] = (rank[r] || 0) + w;
+      if (r !== x.cat) rank[r] = (rank[r] || 0) + w;
     }
   }
   return rank;
 };
 const ordered = (list, fallback = () => 0) => {
   const m = db.catSort || "manual";
-  if (m == "name") return list.slice().sort(byName);
-  if (m == "usage" || m == "amount") {
+  if (m === "name") return list.slice().sort(byName);
+  if (m === "usage" || m === "amount") {
     const r = ranks(m);
     return list.slice().sort((a, b) => (r[b.id] || 0) - (r[a.id] || 0) || byName(a, b));
   }
   return manualOrdered(list, fallback);
 };
-const catsOf = type => db.cats.filter(c => c.type == type && !c.gone);
+const catsOf = type => db.cats.filter(c => c.type === type && !c.gone);

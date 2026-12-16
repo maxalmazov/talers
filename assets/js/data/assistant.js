@@ -41,25 +41,25 @@ function queryRecords(q) {
   if (q.category) {
     cats = new Set(
       db.cats
-        .filter(c => [c.name, catName(c)].some(n => fold(n) == fold(q.category)))
+        .filter(c => [c.name, catName(c)].some(n => fold(n) === fold(q.category)))
         .map(c => c.id)
     );
     if (!cats.size) return { error: "no such category" };
   }
   if (q.account) {
-    accs = new Set(db.accounts.filter(a => fold(a.name) == fold(q.account)).map(a => a.id));
+    accs = new Set(db.accounts.filter(a => fold(a.name) === fold(q.account)).map(a => a.id));
     if (!accs.size) return { error: "no such account" };
   }
   const list = db.tx.filter(
     x =>
       (!q.from || x.date >= q.from) &&
       (!q.to || x.date <= q.to) &&
-      (!q.type || x.type == types[q.type]) &&
+      (!q.type || x.type === types[q.type]) &&
       (!cats || cats.has(x.cat) || cats.has(C[x.cat]?.parent)) &&
       (!accs || accs.has(x.acc) || accs.has(x.to)) &&
       (!q.text || fold(x.note || "").includes(fold(q.text)))
   );
-  const sumOf = (l, t) => amount_(l.reduce((s, x) => (x.type == t ? s + x.byn : s), 0));
+  const sumOf = (l, t) => amount_(l.reduce((s, x) => (x.type === t ? s + x.byn : s), 0));
   const totals = l => ({
     count: l.length,
     expense: sumOf(l, EXP),
@@ -85,7 +85,7 @@ function queryRecords(q) {
     }
     const groups = [...m].map(([name, l]) => ({ name, ...totals(l) }));
     groups.sort(
-      q.group_by == "month" || q.group_by == "day"
+      q.group_by === "month" || q.group_by === "day"
         ? (a, b) => b.name.localeCompare(a.name)
         : (a, b) => b.expense + b.income + b.transfer - a.expense - a.income - a.transfer
     );
@@ -135,10 +135,10 @@ function overview() {
       db.cats
         .filter(c => !c.parent && !c.gone)
         .map(c => {
-          const kids = db.cats.filter(k => k.parent == c.id && !k.gone);
+          const kids = db.cats.filter(k => k.parent === c.id && !k.gone);
           return (
             catName(c) +
-            (c.type == INC ? " [income]" : "") +
+            (c.type === INC ? " [income]" : "") +
             (kids.length ? " (" + kids.map(catName).join(", ") + ")" : "")
           );
         })
@@ -147,15 +147,15 @@ function overview() {
       (Object.entries(lim)
         .map(
           ([id, v]) =>
-            (id == "total" ? "total" : C[id] ? cname(id) : null) &&
-            (id == "total" ? "total" : cname(id)) + " " + amount_(v)
+            (id === "total" ? "total" : C[id] ? cname(id) : null) &&
+            (id === "total" ? "total" : cname(id)) + " " + amount_(v)
         )
         .filter(Boolean)
         .join("; ") || "none"),
   ].join("\n");
 }
 const CHAT = { log: [], messages: [], busy: false, request: 0 };
-const model = () => (MODELS.some(m => m[0] == db.model) ? db.model : MODELS[0][0]);
+const model = () => (MODELS.some(m => m[0] === db.model) ? db.model : MODELS[0][0]);
 function sendToClaude() {
   native.askClaude(
     ++CHAT.request,
@@ -200,11 +200,11 @@ window.onClaude = (id, status, body) => {
   }
   if (status !== 200) {
     const why =
-      status == 401
+      status === 401
         ? T("Ключ не принят. Проверьте его в настройках.")
-        : status == 429
+        : status === 429
           ? T("Слишком много запросов, подождите немного.")
-          : status == 529
+          : status === 529
             ? T("Сервис перегружен, попробуйте позже.")
             : status
               ? r.error?.message || "HTTP " + status
@@ -213,13 +213,13 @@ window.onClaude = (id, status, body) => {
   } else {
     const content = r.content || [],
       text = content
-        .filter(c => c.type == "text")
+        .filter(c => c.type === "text")
         .map(c => c.text)
         .join("\n")
         .trim(),
-      calls = content.filter(c => c.type == "tool_use");
-    if (r.stop_reason == "refusal") chatFail(text || T("Claude не стал отвечать на этот вопрос."));
-    else if (r.stop_reason == "tool_use" && calls.length && CHAT.rounds++ < 8) {
+      calls = content.filter(c => c.type === "tool_use");
+    if (r.stop_reason === "refusal") chatFail(text || T("Claude не стал отвечать на этот вопрос."));
+    else if (r.stop_reason === "tool_use" && calls.length && CHAT.rounds++ < 8) {
       /* the reply goes back exactly as it came, then one result per call */
       CHAT.messages.push({ role: "assistant", content });
       CHAT.messages.push({
@@ -228,7 +228,7 @@ window.onClaude = (id, status, body) => {
           let out;
           try {
             out =
-              c.name == "query_records" ? queryRecords(c.input || {}) : { error: "unknown tool" };
+              c.name === "query_records" ? queryRecords(c.input || {}) : { error: "unknown tool" };
           } catch (e) {
             out = { error: e.message };
           }
@@ -244,9 +244,12 @@ window.onClaude = (id, status, body) => {
     } else if (!text || calls.length) chatFail(T("Не получилось получить ответ, спросите короче."));
     else {
       CHAT.messages.push({ role: "assistant", content });
-      CHAT.log.push({ who: "assistant", text: text + (r.stop_reason == "max_tokens" ? " …" : "") });
+      CHAT.log.push({
+        who: "assistant",
+        text: text + (r.stop_reason === "max_tokens" ? " …" : ""),
+      });
       CHAT.busy = false;
     }
   }
-  if (S.tab == "chat") draw();
+  if (S.tab === "chat") draw();
 };

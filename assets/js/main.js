@@ -23,27 +23,27 @@ function draw() {
     chart = null;
   }
   track();
-  if (!(S.tab == "records" && S.sub == "cal")) S.balTip = false;
+  if (!(S.tab === "records" && S.sub === "cal")) S.balTip = false;
   const view = [S.tab, S.sub, S.open, S.edited].join(),
     y = window.scrollY,
-    same = draw.view == view;
+    same = draw.view === view;
   draw.view = view;
-  if (S.tab == "records" && S.sub == "cal") S.mode = "month";
-  if (S.tab == "records" && S.sub == "months") S.mode = "year";
-  if (S.open == "budget_screen") S.mode = "month";
+  if (S.tab === "records" && S.sub === "cal") S.mode = "month";
+  if (S.tab === "records" && S.sub === "months") S.mode = "year";
+  if (S.open === "budget_screen") S.mode = "month";
   $("period").hidden = !canPeriod();
   const r = range(),
     mk = pkey(S.anchor),
     short_ = d => ru(d).slice(0, 5);
   $("plabel").textContent =
-    S.mode == "month"
+    S.mode === "month"
       ? MONTHS[+mk.slice(5) - 1] +
         " " +
         mk.slice(0, 4) +
         (startDay() > 1 ? " · " + short_(r[0]) + "–" + short_(r[1]) : "")
-      : S.mode == "year"
+      : S.mode === "year"
         ? mk.slice(0, 4)
-        : S.mode == "all"
+        : S.mode === "all"
           ? T("Всё время")
           : ru(r[0]).slice(0, 5) + " – " + ru(r[1]);
   $("prev").style.visibility = $("next").style.visibility = ["week", "month", "year"].includes(
@@ -52,71 +52,71 @@ function draw() {
     ? ""
     : "hidden";
   const inner =
-    S.tab == "add" ||
-    S.tab == "marks" ||
-    S.tab == "chat" ||
-    S.tab == "settings" ||
-    (S.tab == "stats" && !!S.open);
-  $("back").hidden = !(inner || (HIST.length && S.tab == "records" && S.acc));
+    S.tab === "add" ||
+    S.tab === "marks" ||
+    S.tab === "chat" ||
+    S.tab === "settings" ||
+    (S.tab === "stats" && !!S.open);
+  $("back").hidden = !(inner || (HIST.length && S.tab === "records" && S.acc));
   $("back").replaceChildren(icon("back"));
   $("title").textContent =
-    S.tab == "add"
+    S.tab === "add"
       ? S.edit
         ? T("Запись")
         : T("Новая запись")
-      : S.tab == "marks"
+      : S.tab === "marks"
         ? T("Закладки")
-        : S.tab == "chat"
+        : S.tab === "chat"
           ? T("Помощник")
-          : S.tab == "settings"
-            ? S.edited == "cats"
+          : S.tab === "settings"
+            ? S.edited === "cats"
               ? T("Категории")
-              : S.edited == "favs"
+              : S.edited === "favs"
                 ? T("Графики на главной")
-                : S.edited == "swipe"
+                : S.edited === "swipe"
                   ? T("Свайпы по записям")
-                  : S.edited == "accs"
+                  : S.edited === "accs"
                     ? T("Счета и их настройки")
-                    : S.edited == "capital"
+                    : S.edited === "capital"
                       ? T("Капитал")
-                      : S.edited == "rates"
+                      : S.edited === "rates"
                         ? T("Курсы для пересчёта")
-                        : S.edited == "curs"
+                        : S.edited === "curs"
                           ? T("Валюты")
-                          : S.edited == "design"
+                          : S.edited === "design"
                             ? T("Оформление")
-                            : S.edited == "about"
+                            : S.edited === "about"
                               ? T("О приложении")
-                              : S.edited == "reset"
+                              : S.edited === "reset"
                                 ? T("Сброс")
-                                : S.edited == "general"
+                                : S.edited === "general"
                                   ? T("Основные")
-                                  : S.edited == "calendar"
+                                  : S.edited === "calendar"
                                     ? T("Календарь")
-                                    : S.edited == "backup"
+                                    : S.edited === "backup"
                                       ? T("Резервные копии")
-                                      : S.edited == "lock"
+                                      : S.edited === "lock"
                                         ? T("Защита входа")
-                                        : S.edited == "drive"
+                                        : S.edited === "drive"
                                           ? T("Google Диск")
-                                          : S.edited == "pc"
+                                          : S.edited === "pc"
                                             ? T("Компьютер")
-                                            : S.edited == "navbar"
+                                            : S.edited === "navbar"
                                               ? T("Нижнее меню")
-                                              : S.edited == "assistant"
+                                              : S.edited === "assistant"
                                                 ? T("Помощник Claude")
                                                 : S.edited
                                                   ? LAYOUTS[S.edited][0]
                                                   : T("Настройки")
-            : S.tab == "stats" && S.open
-              ? S.open == "budget_screen"
+            : S.tab === "stats" && S.open
+              ? S.open === "budget_screen"
                 ? T("Бюджеты")
-                : S.open == "builder"
+                : S.open === "builder"
                   ? T("Конструктор")
                   : chartName(S.chart)
               : TABS[S.tab][0];
   const act = $("action"),
-    fav = S.tab == "stats" && S.open && S.open != "budget_screen" && S.open != "builder";
+    fav = S.tab === "stats" && S.open && S.open !== "budget_screen" && S.open !== "builder";
   act.hidden = !fav;
   if (fav) {
     act.replaceChildren(icon("star"));
@@ -148,7 +148,7 @@ function draw() {
     save();
     draw();
   };
-  $("tabs").hidden = S.tab == "add";
+  $("tabs").hidden = S.tab === "add";
   navBar();
   const v = $("view");
   v.style.minHeight = v.offsetHeight + "px";
@@ -229,18 +229,20 @@ const snap = () => ({
 const navKey = s =>
   [
     s.tab,
-    s.tab == "stats" ? s.open : "",
-    s.tab == "stats" && s.open && s.open != "budget_screen" && s.open != "builder" ? s.chart : "",
-    s.tab == "stats" && s.open ? s.drill : "",
-    s.tab == "settings" ? s.edited : "",
+    s.tab === "stats" ? s.open : "",
+    s.tab === "stats" && s.open && s.open !== "budget_screen" && s.open !== "builder"
+      ? s.chart
+      : "",
+    s.tab === "stats" && s.open ? s.drill : "",
+    s.tab === "settings" ? s.edited : "",
   ].join("|");
 function track() {
   const prev = draw.snap,
     now = snap();
-  if (!prev || goingBack || navKey(prev) == navKey(now)) return;
-  const i = HIST.findIndex(h => navKey(h) == navKey(now));
+  if (!prev || goingBack || navKey(prev) === navKey(now)) return;
+  const i = HIST.findIndex(h => navKey(h) === navKey(now));
   if (i >= 0) HIST.length = i;
-  else if (prev.tab != "add" && !(prev.tab == "stats" && prev.open == "builder"))
+  else if (prev.tab !== "add" && !(prev.tab === "stats" && prev.open === "builder"))
     HIST.push({ ...prev, y: window.scrollY });
 }
 function goBack() {
@@ -263,10 +265,10 @@ function goBack() {
   }
   let h = HIST.pop();
   if (!h) {
-    if (S.tab == "home") return false;
+    if (S.tab === "home") return false;
     h = { tab: "home", open: "", edited: "", y: 0 };
   }
-  if (S.tab == "add") {
+  if (S.tab === "add") {
     S.edit = null;
     S.form = { type: EXP };
   }
@@ -304,7 +306,7 @@ Chart.register({
   id: "hideAmounts",
   beforeLayout(c) {
     for (const s of Object.values(c.scales))
-      if (s.type == "linear" || s.type == "radialLinear")
+      if (s.type === "linear" || s.type === "radialLinear")
         s.options.ticks.display = !amountsHidden();
   },
 });

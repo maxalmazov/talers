@@ -6,18 +6,19 @@ function catGrid(f) {
     if (x.cat) {
       uses[x.cat] = (uses[x.cat] || 0) + 1;
       const r = root(x.cat);
-      if (r != x.cat) uses[r] = (uses[r] || 0) + 1;
+      if (r !== x.cat) uses[r] = (uses[r] || 0) + 1;
     }
   });
   const order = l => l.sort((a, b) => (uses[b.id] || 0) - (uses[a.id] || 0)),
     arranged = l => ordered(l, (a, b) => (uses[b.id] || 0) - (uses[a.id] || 0));
   const parents = arranged(
-      db.cats.filter(c => c.type == f.type && !c.parent && (!c.gone || c.id == root(f.cat)))
+      db.cats.filter(c => c.type === f.type && !c.parent && (!c.gone || c.id === root(f.cat)))
     ),
     p = f.cat ? root(f.cat) : f.openCat || "";
-  const kidsOf = id => arranged(db.cats.filter(c => c.parent == id && (!c.gone || c.id == f.cat)));
+  const kidsOf = id =>
+    arranged(db.cats.filter(c => c.parent === id && (!c.gone || c.id === f.cat)));
   const shown =
-    f.all || parents.length <= 8 ? parents : parents.filter((c, i) => i < 7 || c.id == p);
+    f.all || parents.length <= 8 ? parents : parents.filter((c, i) => i < 7 || c.id === p);
   const choose = id => {
     f.cat = id;
     draw();
@@ -39,11 +40,11 @@ function catGrid(f) {
         "div",
         { class: "ico" },
         emoji(c.id),
-        !c.parent && db.cats.some(k => k.parent == c.id && !k.gone) ? el("sup", {}, "＋") : null
+        !c.parent && db.cats.some(k => k.parent === c.id && !k.gone) ? el("sup", {}, "＋") : null
       ),
       name
     );
-  const items = shown.map(c => tile(c, catName(c), p == c.id));
+  const items = shown.map(c => tile(c, catName(c), p === c.id));
   const addTile = under =>
     el(
       "button",
@@ -75,7 +76,7 @@ function catGrid(f) {
         T("Все")
       )
     );
-  const at = shown.findIndex(c => c.id == p),
+  const at = shown.findIndex(c => c.id === p),
     kids = p ? kidsOf(p) : [];
   if (at >= 0 && kids.length)
     items.splice(
@@ -88,13 +89,13 @@ function catGrid(f) {
         el(
           "div",
           { class: "cats" },
-          ...kids.map(k => tile(k, catName(k), f.cat == k.id)),
+          ...kids.map(k => tile(k, catName(k), f.cat === k.id)),
           addTile(p)
         )
       )
     );
   const frequent = order(
-    db.cats.filter(c => c.type == f.type && c.parent && !c.gone && uses[c.id])
+    db.cats.filter(c => c.type === f.type && c.parent && !c.gone && uses[c.id])
   ).slice(0, 6);
   return card(
     frequent.length ? el("small", {}, T("Часто")) : null,
@@ -107,7 +108,7 @@ function catGrid(f) {
               "button",
               {
                 type: "button",
-                class: "pill" + (f.cat == c.id ? " on" : ""),
+                class: "pill" + (f.cat === c.id ? " on" : ""),
                 onclick: () => choose(c.id),
               },
               emoji(c.id) + " " + catName(c)
@@ -115,7 +116,7 @@ function catGrid(f) {
           )
         )
       : null,
-    el("div", { class: "cats" }, ...items, shown.length == parents.length ? addTile("") : null)
+    el("div", { class: "cats" }, ...items, shown.length === parents.length ? addTile("") : null)
   );
 }
 function addScreen(v) {
@@ -123,8 +124,8 @@ function addScreen(v) {
     f = S.form;
   f.acc ??= old
     ? old.acc
-    : (db.accounts.find(a => a.id == db.lastAcc && !a.gone) || db.accounts.find(a => !a.gone)).id;
-  f.to ??= old && old.to ? old.to : db.accounts.find(a => !a.gone && a.id != f.acc)?.id;
+    : (db.accounts.find(a => a.id === db.lastAcc && !a.gone) || db.accounts.find(a => !a.gone)).id;
+  f.to ??= old && old.to ? old.to : db.accounts.find(a => !a.gone && a.id !== f.acc)?.id;
   f.cat ??= old ? old.cat : "";
   f.date ??= old ? old.date : today;
   f.note ??= old ? old.note : "";
@@ -133,14 +134,14 @@ function addScreen(v) {
   f.photos ??= [...((old && old.photos) || [])];
   f.amt ??= old ? String(Math.abs(old.amt) / 100).replace(".", ",") : "";
   f.toAmt ??= old && old.toAmt ? String(old.toAmt / 100).replace(".", ",") : "";
-  if (f.type < TRF && f.cat && C[f.cat]?.type != f.type) f.cat = "";
+  if (f.type < TRF && f.cat && C[f.cat]?.type !== f.type) f.cat = "";
   const input = (key, props) => {
     const i = el("input", props);
     i.value = f[key];
     i.oninput = () => (f[key] = i.value);
     return i;
   };
-  const other = f.type == TRF && A[f.to] && A[f.acc].cur != A[f.to].cur;
+  const other = f.type === TRF && A[f.to] && A[f.acc].cur !== A[f.to].cur;
   const keypad = (key, title, cur, props) => {
     const i = input(key, { ...props, readOnly: true, inputMode: "none" });
     i.onclick = () =>
@@ -162,14 +163,14 @@ function addScreen(v) {
     };
     const amt = parse(f.amt),
       toAmt = other ? parse(f.toAmt) : amt;
-    if (!amt || (f.type == TRF && !toAmt)) return toast(T("Введите сумму, например 12,50"));
+    if (!amt || (f.type === TRF && !toAmt)) return toast(T("Введите сумму, например 12,50"));
     if (f.type < TRF && !f.cat)
       return toast(
         T(f.openCat && hasKids(f.openCat) ? "Выберите подкатегорию" : "Выберите категорию")
       );
     if (f.type < TRF && hasKids(f.cat)) return toast(T("Выберите подкатегорию"));
-    if (f.type == TRF && f.acc == f.to) return toast(T("Выберите два разных счёта"));
-    const same = old && old.amt == amt && old.acc == f.acc;
+    if (f.type === TRF && f.acc === f.to) return toast(T("Выберите два разных счёта"));
+    const same = old && old.amt === amt && old.acc === f.acc;
     const x = {
       id: old ? old.id : uid(),
       type: f.type,
@@ -187,10 +188,10 @@ function addScreen(v) {
     if (f.desc.trim()) x.desc = f.desc.trim();
     if (f.tags.length) x.tags = [...f.tags].sort();
     if (f.photos.length) x.photos = [...f.photos];
-    if (f.type == TRF) {
+    if (f.type === TRF) {
       x.to = f.to;
       x.toAmt = toAmt;
-    } else if (f.type == ADJ) {
+    } else if (f.type === ADJ) {
       if (old.amt < 0) {
         x.amt = -amt;
         x.byn = -x.byn;
@@ -206,7 +207,7 @@ function addScreen(v) {
     else done();
     draw();
   };
-  if (!old || old.type != ADJ)
+  if (!old || old.type !== ADJ)
     v.append(
       el(
         "div",
@@ -219,7 +220,7 @@ function addScreen(v) {
           el(
             "button",
             {
-              class: f.type == t ? "on" : "",
+              class: f.type === t ? "on" : "",
               onclick: () => {
                 f.type = t;
                 f.cat = "";
@@ -254,8 +255,8 @@ function addScreen(v) {
         f.acc = a;
         draw();
       }),
-      f.type == TRF ? el("small", {}, T("↓ на счёт")) : null,
-      f.type == TRF
+      f.type === TRF ? el("small", {}, T("↓ на счёт")) : null,
+      f.type === TRF
         ? accSelect(f.to, a => {
             f.to = a;
             draw();

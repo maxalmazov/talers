@@ -14,7 +14,7 @@ const NAV = {
     "list",
     () => {
       S.tab = "records";
-      if ((S.sub == "cal" && navHas("cal")) || (S.sub == "find" && navHas("search")))
+      if ((S.sub === "cal" && navHas("cal")) || (S.sub === "find" && navHas("search")))
         S.sub = "days";
     },
   ],
@@ -79,13 +79,13 @@ const navItems = () => {
 };
 const navHas = k => navItems().includes(k);
 function navCurrent() {
-  if (S.tab == "records")
-    return S.sub == "cal" && navHas("cal")
+  if (S.tab === "records")
+    return S.sub === "cal" && navHas("cal")
       ? "cal"
-      : S.sub == "find" && navHas("search")
+      : S.sub === "find" && navHas("search")
         ? "search"
         : "records";
-  if (S.tab == "stats") return S.open == "budget_screen" && navHas("budget") ? "budget" : "stats";
+  if (S.tab === "stats") return S.open === "budget_screen" && navHas("budget") ? "budget" : "stats";
   return S.tab;
 }
 function goNav(k) {
@@ -94,7 +94,7 @@ function goNav(k) {
   S.edit = null;
   S.more = "";
   NAV[k][2]();
-  if (S.tab == "records") S.acc = "";
+  if (S.tab === "records") S.acc = "";
   draw();
 }
 function navBar() {
@@ -103,7 +103,7 @@ function navBar() {
   const buttons = list.map(k => {
     const b = el(
       "button",
-      { class: current == k ? "sel" : "", onclick: () => goNav(k) },
+      { class: current === k ? "sel" : "", onclick: () => goNav(k) },
       icon(NAV[k][1]),
       el("span", {}, NAV[k][0])
     );
@@ -123,7 +123,7 @@ function navBar() {
           S.arrange = false;
           openEntry(
             null,
-            S.tab == "records" && S.sub == "cal" && S.day ? { date: S.day } : undefined
+            S.tab === "records" && S.sub === "cal" && S.day ? { date: S.day } : undefined
           );
         },
       },
@@ -175,7 +175,7 @@ function navSettings(v) {
               type: "button",
               class: "plus-btn down",
               ariaLabel: T("Ниже"),
-              disabled: i == on.length - 1,
+              disabled: i === on.length - 1,
               onclick: () => move(i, 1),
             },
             "↓"
@@ -185,14 +185,14 @@ function navSettings(v) {
     ),
     card(
       ...Object.keys(NAV)
-        .filter(k => k != "home")
+        .filter(k => k !== "home")
         .map(k =>
           switchRow(NAV[k][0], "", on.includes(k), now => {
             if (now && on.length >= NAV_MAX) {
               toast(T("Не больше четырёх пунктов"));
               return draw();
             }
-            set(now ? [...on, k] : on.filter(x => x != k));
+            set(now ? [...on, k] : on.filter(x => x !== k));
           })
         )
     )

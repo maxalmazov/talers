@@ -39,7 +39,7 @@ function writeDb(d) {
 function readDb() {
   const text = native.dbLoad();
   if (!text) return null;
-  if (text == "ERROR") throw new Error("database");
+  if (text === "ERROR") throw new Error("database");
   const r = JSON.parse(text),
     d = { accounts: r.accounts, cats: r.cats, tx: r.tx };
   for (const k in r.meta) d[k] = JSON.parse(r.meta[k]);
@@ -67,7 +67,7 @@ function migrate(old) {
   try {
     if (writeDb(d)) {
       const back = readDb();
-      if (back && totals_(back) == totals_(d)) {
+      if (back && totals_(back) === totals_(d)) {
         native.oldDataDone();
         return back;
       }
@@ -88,7 +88,7 @@ function readStored() {
   const d = readDb();
   if (d) return d;
   const old = native.oldData();
-  if (old == "ERROR") throw new Error("data.json");
+  if (old === "ERROR") throw new Error("data.json");
   return old ? migrate(old) : null;
 }
 function save() {

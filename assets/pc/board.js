@@ -30,7 +30,7 @@ function pcConfig(config) {
     o = (config.options ??= {});
   Object.assign(o, { responsive: true, maintainAspectRatio: false, color: ink });
   if (!round) {
-    o.interaction = { mode: "index", intersect: false, axis: o.indexAxis == "y" ? "y" : "x" };
+    o.interaction = { mode: "index", intersect: false, axis: o.indexAxis === "y" ? "y" : "x" };
     o.scales ??= {};
     for (const a of ["x", "y"])
       o.scales[a] = { ...o.scales[a], grid: { color: grid }, ticks: { color: ink } };
@@ -38,13 +38,13 @@ function pcConfig(config) {
   o.plugins = {
     legend: {
       display: round || config.data.datasets.length > 1,
-      position: config.type == "doughnut" ? "right" : "bottom",
+      position: config.type === "doughnut" ? "right" : "bottom",
       labels: { color: ink, usePointStyle: true, boxWidth: 8, boxHeight: 8 },
     },
     tooltip: {
       callbacks: {
         label: i =>
-          (config.type == "doughnut" ? i.label : i.dataset.label || i.label) +
+          (config.type === "doughnut" ? i.label : i.dataset.label || i.label) +
           ": " +
           (config.count ? i.raw : money((i.raw || 0) * 100)),
       },
@@ -125,7 +125,7 @@ const PC_READY = {
     1,
     d => {
       const c = group(
-          d.month.filter(x => x.type == EXP),
+          d.month.filter(x => x.type === EXP),
           x => root(x.cat)
         ),
         top = c.slice(0, 9),
@@ -215,7 +215,7 @@ const PC_READY = {
         const [from, to] = pbounds(k),
           days = new Map(
             group(
-              d.tx.filter(x => x.type == EXP && x.date >= from && x.date <= to),
+              d.tx.filter(x => x.type === EXP && x.date >= from && x.date <= to),
               x => x.date
             )
           ),
@@ -264,7 +264,7 @@ const PC_READY = {
     1,
     d => {
       const n = [0, 0, 0, 0, 0, 0, 0];
-      for (const x of d.year) if (x.type == EXP) n[WDAY(x.date)] += x.byn;
+      for (const x of d.year) if (x.type === EXP) n[WDAY(x.date)] += x.byn;
       return {
         type: "bar",
         data: {
@@ -286,7 +286,7 @@ const PC_READY = {
     3,
     d => {
       const c = group(
-        d.year.filter(x => x.type == EXP),
+        d.year.filter(x => x.type === EXP),
         x => root(x.cat)
       ).slice(0, 14);
       return {
@@ -331,10 +331,10 @@ const pcNewWidget = () => ({
 });
 function pcRange(w) {
   const b = pbounds(pcMonth);
-  if (w.period == "month") return b;
-  if (w.period == "year12") return [pbounds(pcShift(pcMonth, -11))[0], b[1]];
-  if (w.period == "year") return ybounds(pcMonth.slice(0, 4));
-  if (w.period == "custom") return [w.from || "0000-01-01", w.to || today];
+  if (w.period === "month") return b;
+  if (w.period === "year12") return [pbounds(pcShift(pcMonth, -11))[0], b[1]];
+  if (w.period === "year") return ybounds(pcMonth.slice(0, 4));
+  if (w.period === "custom") return [w.from || "0000-01-01", w.to || today];
   const dates = db.tx.map(x => x.date).sort();
   return [dates[0] || today, dates[dates.length - 1] || today];
 }
@@ -356,13 +356,13 @@ function pcWidgetData(w) {
 }
 /* a chart or a table of the widget's numbers; returns the chart made, if any */
 function pcPlot(box, w, d) {
-  const fmt = v => (w.measure == "count" ? String(v) : money(v * 100)),
+  const fmt = v => (w.measure === "count" ? String(v) : money(v * 100)),
     r = v => Math.round(v * 100) / 100;
   if (!d.labels.length) {
     box.append(el("div", { class: "item" }, T("Нет данных. Измените период или фильтры.")));
     return null;
   }
-  if (w.type == "table") {
+  if (w.type === "table") {
     box.classList.add("scroll");
     box.append(
       el(
@@ -400,7 +400,7 @@ function pcPlot(box, w, d) {
         w.type
       ] || "bar";
   const sets =
-    (w.type == "donut" || w.type == "polar") && d.series.length > 1
+    (w.type === "donut" || w.type === "polar") && d.series.length > 1
       ? [
           {
             label: T("Всего"),
@@ -409,18 +409,19 @@ function pcPlot(box, w, d) {
         ]
       : d.series.map(p => ({
           label: p.name,
-          data: w.type == "donut" || w.type == "polar" ? p.data.map(Math.abs) : p.data,
+          data: w.type === "donut" || w.type === "polar" ? p.data.map(Math.abs) : p.data,
         }));
   sets.forEach((s, i) => {
-    const one = type == "doughnut" || type == "polarArea" || (type == "bar" && sets.length == 1);
+    const one =
+      type === "doughnut" || type === "polarArea" || (type === "bar" && sets.length === 1);
     s.backgroundColor = one
       ? s.data.map((x, j) => COLORS[j % 16])
-      : COLORS[i % 16] + (w.type == "area" || w.type == "radar" ? "44" : "");
-    if (type == "bar") Object.assign(s, pcRound);
-    if (type == "line" || type == "radar") {
+      : COLORS[i % 16] + (w.type === "area" || w.type === "radar" ? "44" : "");
+    if (type === "bar") Object.assign(s, pcRound);
+    if (type === "line" || type === "radar") {
       s.borderColor = COLORS[i % 16];
       s.backgroundColor = COLORS[i % 16] + "44";
-      s.fill = w.type != "line";
+      s.fill = w.type !== "line";
       s.tension = 0.3;
       s.pointRadius = d.labels.length > 40 ? 0 : 3;
     }
@@ -429,14 +430,16 @@ function pcPlot(box, w, d) {
   box.append(canvas);
   const config = pcConfig({
     type,
-    count: w.measure == "count",
+    count: w.measure === "count",
     data: { labels: d.labels, datasets: sets },
     options: {
-      indexAxis: w.type == "hbar" ? "y" : "x",
-      scales: round ? {} : { x: { stacked: w.type == "stack" }, y: { stacked: w.type == "stack" } },
+      indexAxis: w.type === "hbar" ? "y" : "x",
+      scales: round
+        ? {}
+        : { x: { stacked: w.type === "stack" }, y: { stacked: w.type === "stack" } },
     },
   });
-  if (!round) for (const a of ["x", "y"]) config.options.scales[a].stacked = w.type == "stack";
+  if (!round) for (const a of ["x", "y"]) config.options.scales[a].stacked = w.type === "stack";
   return new Chart(canvas, config);
 }
 /* the order and width of everything on the overview, saved ones first */
@@ -453,12 +456,12 @@ function pcLayout() {
 }
 const pcCols = () => {
   const c = pcs().cols;
-  return c == "auto"
+  return c === "auto"
     ? Math.max(1, Math.min(5, Math.floor(($("view").clientWidth || innerWidth - 264) / 390)))
     : +c;
 };
 function pcCard(item, cols, layout, data) {
-  const own = pcs().widgets.find(w => w.id == item.id),
+  const own = pcs().widgets.find(w => w.id === item.id),
     title = own
       ? own.name || DATAS[own.data] + " · " + DIMS[own.group][0].toLowerCase()
       : T(PC_READY[item.id][0]);
@@ -493,7 +496,7 @@ function pcCard(item, cols, layout, data) {
         confirmBox(T("Удалить график?") + "\n" + title, () => {
           pcSet(
             "widgets",
-            pcs().widgets.filter(w => w.id != own.id)
+            pcs().widgets.filter(w => w.id !== own.id)
           );
           draw();
         });
@@ -514,9 +517,9 @@ function pcCard(item, cols, layout, data) {
   card.ondragleave = () => card.classList.remove("over");
   card.ondrop = e => {
     e.preventDefault();
-    const from = layout.findIndex(x => x.id == e.dataTransfer.getData("text/plain")),
+    const from = layout.findIndex(x => x.id === e.dataTransfer.getData("text/plain")),
       to = layout.indexOf(item);
-    if (from < 0 || from == to) return card.classList.remove("over");
+    if (from < 0 || from === to) return card.classList.remove("over");
     layout.splice(to, 0, ...layout.splice(from, 1));
     update();
   };
@@ -644,7 +647,7 @@ function pcEditor(source) {
     const d = pcWidgetData(w);
     total.replaceChildren(
       el("small", {}, ru(d.range[0]) + " – " + ru(d.range[1]) + T(" · записей: ") + d.count),
-      el("b", {}, w.measure == "count" ? String(d.total) : money(Math.round(d.total * 100)))
+      el("b", {}, w.measure === "count" ? String(d.total) : money(Math.round(d.total * 100)))
     );
     pcPreview = pcPlot(box, w, d);
   };
@@ -668,12 +671,12 @@ function pcEditor(source) {
       pick(T("Что считать"), "data", entries(DATAS), true),
       pick(T("Как считать"), "measure", entries(MEASURES)),
       pick(T("Разложить по"), "group", dims),
-      w.data == "both"
+      w.data === "both"
         ? ""
         : pick(T("Разделить цветом по"), "split", [["", T("Не разделять")], ...dims]),
       pick(T("Вид"), "type", entries(TYPES)),
       pick(T("Период"), "period", PC_PERIODS(), true),
-      w.period == "custom"
+      w.period === "custom"
         ? el(
             "div",
             { class: "pc-two" },
@@ -682,7 +685,7 @@ function pcEditor(source) {
                 w[k] = v;
                 preview();
               });
-              return pcField(k == "from" ? T("С") : T("По"), i);
+              return pcField(k === "from" ? T("С") : T("По"), i);
             })
           )
         : "",
@@ -724,13 +727,13 @@ function pcEditor(source) {
             class: "main",
             onclick: () => {
               if (document.activeElement) document.activeElement.blur();
-              const list = pcs().widgets.filter(x => x.id != w.id);
+              const list = pcs().widgets.filter(x => x.id !== w.id);
               pcSet(
                 "widgets",
-                source ? pcs().widgets.map(x => (x.id == w.id ? w : x)) : [...list, w]
+                source ? pcs().widgets.map(x => (x.id === w.id ? w : x)) : [...list, w]
               );
               if (!source)
-                pcSet("board", [{ id: w.id, w: w.w }, ...pcLayout().filter(x => x.id != w.id)]);
+                pcSet("board", [{ id: w.id, w: w.w }, ...pcLayout().filter(x => x.id !== w.id)]);
               closeSheet();
               draw();
             },

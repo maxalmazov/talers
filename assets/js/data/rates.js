@@ -41,11 +41,14 @@ function pairFromXml(xml, cur) {
       buy = keys.find(k => /purchase|buy/.test(k)),
       sell = keys.find(k => /sale|sell/.test(k));
     if (!buy || !sell) continue;
-    if (!keys.some(k => k != to && (f[k] == cur || f[k] == cur + "/BYN")) || (to && f[to] != "BYN"))
+    if (
+      !keys.some(k => k !== to && (f[k] === cur || f[k] === cur + "/BYN")) ||
+      (to && f[to] !== "BYN")
+    )
       continue;
     let b = dec(f[buy]),
       s = dec(f[sell]);
-    if (cur == "RUB" && b < 0.2) {
+    if (cur === "RUB" && b < 0.2) {
       b *= 100;
       s *= 100;
     }
@@ -65,7 +68,7 @@ function pairFromBsb(body, cur) {
     const names = [r.buyCurrencyName, r.sellCurrencyName].map(x => String(x || "").toUpperCase());
     if (!names.includes(cur) || !names.includes("BYN")) continue;
     let v = [dec(r.scaledBuyAmount ?? r.buyAmount), dec(r.scaledSellAmount ?? r.sellAmount)];
-    if (cur == "RUB" && v[0] < 0.2) v = v.map(x => x * 100);
+    if (cur === "RUB" && v[0] < 0.2) v = v.map(x => x * 100);
     v = v.map(x => Math.round(x * 1e4) / 1e4).sort((a, b) => a - b);
     if (v.every(x => sane(cur, x))) return v;
   }
@@ -74,7 +77,7 @@ function pairFromBsb(body, cur) {
 function loadRates(force) {
   if (!native || !native.fetchRates) return;
   const c = (db.rc ??= {});
-  if (!force && c.v == 3 && Date.now() - (c.tried || 0) < 18e5) return;
+  if (!force && c.v === 3 && Date.now() - (c.tried || 0) < 18e5) return;
   c.v = 3;
   c.tried = Date.now();
   save();
@@ -89,7 +92,7 @@ function loadRates(force) {
 window.onRates = (key, ok, body) => {
   const c = (db.rc ??= {});
   RATE.busy[key] = false;
-  if (key == "mtbank") {
+  if (key === "mtbank") {
     const r = ok && {
       usd: pairFromXml(body, "USD"),
       eur: pairFromXml(body, "EUR"),
@@ -103,12 +106,12 @@ window.onRates = (key, ok, body) => {
     }
     c.mtbank = { ...r, at: Date.now() };
   } else if (!ok) {
-    const k = key == "mtbank_page" ? "mtbank" : key;
+    const k = key === "mtbank_page" ? "mtbank" : key;
     RATE.error[k] = T("Нет связи с сайтом") + (body ? " (" + body.slice(0, 80) + ")" : "");
-    if (k == "bsb") RATE.raw.bsb = body;
-  } else if (key == "bsb" || key == "mtbank_page") {
-    const bank = key == "bsb" ? "bsb" : "mtbank",
-      parse = key == "bsb" ? pairFromBsb : pairFromText,
+    if (k === "bsb") RATE.raw.bsb = body;
+  } else if (key === "bsb" || key === "mtbank_page") {
+    const bank = key === "bsb" ? "bsb" : "mtbank",
+      parse = key === "bsb" ? pairFromBsb : pairFromText,
       r = { usd: parse(body, "USD"), eur: parse(body, "EUR"), rub: parse(body, "RUB") };
     if (r.usd || r.rub) c[bank] = { ...r, at: Date.now() };
     else {
@@ -119,7 +122,7 @@ window.onRates = (key, ok, body) => {
     try {
       const d = JSON.parse(body),
         cur = key.slice(5),
-        scale = cur == "rub" ? 100 : 1,
+        scale = cur === "rub" ? 100 : 1,
         v = (d.Cur_OfficialRate / d.Cur_Scale) * scale;
       if (!(v > 0)) throw 0;
       c.nbrb = { ...c.nbrb, [cur]: v, date: d.Date.slice(0, 10), at: Date.now() };
@@ -129,7 +132,7 @@ window.onRates = (key, ok, body) => {
   }
   save();
   if (
-    (S.tab == "home" || (S.tab == "settings" && S.edited == "rates")) &&
+    (S.tab === "home" || (S.tab === "settings" && S.edited === "rates")) &&
     $("shade").hidden &&
     $("pop").hidden
   )
@@ -145,7 +148,7 @@ function bankRates() {
   const c = db.rc || {},
     out = [];
   for (const [k, cur] of CURS) {
-    const per = cur == "RUB" ? 100 : 1,
+    const per = cur === "RUB" ? 100 : 1,
       list = [];
     if (c.nbrb?.[k]) list.push([T("Нацбанк"), c.nbrb[k] / per]);
     for (const [b, n] of [
@@ -166,7 +169,7 @@ function bankRates() {
 function rateSettings(v) {
   loadRates(false);
   const all = bankRates(),
-    curs = Object.keys(db.cur).filter(c => c != "BYN");
+    curs = Object.keys(db.cur).filter(c => c !== "BYN");
   v.append(
     card(
       el("h2", {}, T("Сколько Br за 1 единицу валюты")),
@@ -212,7 +215,7 @@ function rateSettings(v) {
                               },
                             },
                             el("span", {}, n),
-                            el("b", {}, val.toFixed(c == "RUB" ? 6 : 4) + " Br")
+                            el("b", {}, val.toFixed(c === "RUB" ? 6 : 4) + " Br")
                           )
                         )
                       )
@@ -249,14 +252,14 @@ function ratesBlock() {
   const line = (label, ...vals) =>
     el("div", { class: "rate" }, el("span", {}, label), ...vals.map(x => el("b", {}, x)));
   const busy =
-    k == "nbrb"
+    k === "nbrb"
       ? CURS.some(([x]) => RATE.busy["nbrb_" + x])
       : RATE.busy[k] || RATE.busy[k + "_page"];
   const err =
-    k == "nbrb" ? CURS.map(([x]) => RATE.error["nbrb_" + x]).find(Boolean) : RATE.error[k];
+    k === "nbrb" ? CURS.map(([x]) => RATE.error["nbrb_" + x]).find(Boolean) : RATE.error[k];
   const d = c[k] || {};
   let body;
-  if (k == "nbrb")
+  if (k === "nbrb")
     body = [
       ...[
         ["usd", "Доллар США, за 1"],
@@ -294,7 +297,7 @@ function ratesBlock() {
         el("small", {}, T("Банк продаёт"))
       ),
       ...CURS.filter(x => wc("rates").curs.includes(x[0])).map(([x, n]) =>
-        line(x == "rub" ? "100 " + sym("RUB") : sym(n), f(d[x]?.[0]), f(d[x]?.[1]))
+        line(x === "rub" ? "100 " + sym("RUB") : sym(n), f(d[x]?.[0]), f(d[x]?.[1]))
       ),
       el("small", {}, when(d.at)),
     ];
@@ -328,7 +331,7 @@ function ratesBlock() {
         el(
           "button",
           {
-            class: k == id ? "on" : "",
+            class: k === id ? "on" : "",
             onclick: () => {
               db.rtab = id;
               save();
@@ -345,7 +348,7 @@ function ratesBlock() {
       : err
         ? el("small", { class: "out", style: "display:block" }, err)
         : null,
-    err && k != "nbrb"
+    err && k !== "nbrb"
       ? el(
           "div",
           { class: "pills", style: "margin:6px 0 0" },

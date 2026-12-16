@@ -4,7 +4,7 @@ function manageCategories(v) {
     n = usage(),
     arrange = !!S.arrange;
   const siblings = parent =>
-    manualOrdered(db.cats.filter(c => c.type == type && !c.gone && (c.parent || "") == parent));
+    manualOrdered(db.cats.filter(c => c.type === type && !c.gone && (c.parent || "") === parent));
   v.append(
     card(
       el("small", {}, T("Порядок категорий")),
@@ -38,7 +38,7 @@ function manageCategories(v) {
         el(
           "button",
           {
-            class: type == t ? "on" : "",
+            class: type === t ? "on" : "",
             onclick: () => {
               S.catType = t;
               draw();
@@ -58,7 +58,7 @@ function manageCategories(v) {
       {
         class: "sec",
         onclick: () => {
-          if (!arrange && (db.catSort || "manual") != "manual") {
+          if (!arrange && (db.catSort || "manual") !== "manual") {
             db.catSort = "manual";
             save();
           }
@@ -97,14 +97,14 @@ function manageCategories(v) {
         el(
           "small",
           {},
-          db.cats.reduce((t, k) => (k.parent == c.id ? t + (n[k.id] || 0) : t), n[c.id] || 0) +
+          db.cats.reduce((t, k) => (k.parent === c.id ? t + (n[k.id] || 0) : t), n[c.id] || 0) +
             T(" записей")
         )
       ),
       ...(arrange
         ? [
-            [-1, "↑", i == 0],
-            [1, "↓", i == list.length - 1],
+            [-1, "↑", i === 0],
+            [1, "↓", i === list.length - 1],
           ].map(([d, sign, off]) =>
             el(
               "button",
@@ -158,7 +158,7 @@ function manageCategories(v) {
           class: "sec",
           onclick: () => {
             db.cats.forEach(c => {
-              if (c.type == type) delete c.ord;
+              if (c.type === type) delete c.ord;
             });
             save();
             draw();
@@ -167,7 +167,7 @@ function manageCategories(v) {
         T("Вернуть как было")
       )
     );
-  const gone = db.cats.filter(c => c.type == type && c.gone);
+  const gone = db.cats.filter(c => c.type === type && c.gone);
   if (gone.length)
     v.append(
       card(
@@ -198,8 +198,8 @@ function categorySheet(c, type, under = "", after) {
       value: c ? emoji(c.id) : "",
       maxLength: 8,
     });
-  const hasKids = c && db.cats.some(x => x.parent == c.id);
-  const parents = db.cats.filter(x => x.type == type && !x.parent && !x.gone && x != c);
+  const hasKids = c && db.cats.some(x => x.parent === c.id);
+  const parents = db.cats.filter(x => x.type === type && !x.parent && !x.gone && x !== c);
   const parentBox = el("div", {}),
     paintParent = open => {
       parentBox.replaceChildren(
@@ -218,7 +218,7 @@ function categorySheet(c, type, under = "", after) {
                   "button",
                   {
                     type: "button",
-                    class: "leaf" + (x.id == parent ? " on" : ""),
+                    class: "leaf" + (x.id === parent ? " on" : ""),
                     onclick: () => {
                       parent = x.id;
                       paintParent(false);
@@ -237,11 +237,11 @@ function categorySheet(c, type, under = "", after) {
       ["ru", T("Название на русском")],
       ["en", T("Название на английском")],
       ["be", T("Название на белорусском")],
-    ].filter(x => x[0] != LANG),
+    ].filter(x => x[0] !== LANG),
     extra = others.map(([l, label]) => {
       const auto = c ? autoName(c, l) : "";
       return el("input", {
-        placeholder: auto && auto != c.name ? label + ": " + auto : label,
+        placeholder: auto && auto !== c.name ? label + ": " + auto : label,
         value: (c && c.tr && c.tr[l]) || "",
         maxLength: 40,
       });
@@ -273,7 +273,7 @@ function categorySheet(c, type, under = "", after) {
           const t = name.value.trim();
           if (!t) return toast(T("Введите название"));
           const tr = { ...(c && c.tr) };
-          if (c && t != catName(c)) delete tr[LANG];
+          if (c && t !== catName(c)) delete tr[LANG];
           others.forEach(([l], i) => {
             const x = extra[i].value.trim();
             if (x) tr[l] = x;
@@ -281,7 +281,7 @@ function categorySheet(c, type, under = "", after) {
           });
           if (c) {
             Object.assign(c, {
-              name: t == catName(c) ? c.name : t,
+              name: t === catName(c) ? c.name : t,
               icon: ic.value.trim(),
               parent,
               gone: false,
@@ -304,7 +304,7 @@ function categorySheet(c, type, under = "", after) {
   );
 }
 function removeSheet(c) {
-  const ids = [c.id, ...db.cats.filter(x => x.parent == c.id).map(x => x.id)],
+  const ids = [c.id, ...db.cats.filter(x => x.parent === c.id).map(x => x.id)],
     count = db.tx.filter(x => ids.includes(x.cat)).length;
   let target = "";
   sheet(

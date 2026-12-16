@@ -5,7 +5,7 @@ const LANG = (() => {
     const s = window.Store
       ? window.Store.lang()
       : (/"lang":"(\w+)"/.exec(localStorage.getItem("talers")) || [])[1];
-    return s == "en" || s == "be" ? s : "ru";
+    return s === "en" || s === "be" ? s : "ru";
   } catch (e) {
     return "ru";
   }
@@ -1013,5 +1013,5 @@ Object.assign(DICT, {
   ],
 });
 function T(s) {
-  return LANG == "ru" || !DICT[s] ? s : DICT[s][LANG == "en" ? 0 : 1];
+  return LANG === "ru" || !DICT[s] ? s : DICT[s][LANG === "en" ? 0 : 1];
 }

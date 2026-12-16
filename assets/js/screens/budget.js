@@ -2,8 +2,9 @@
 function budgetScreen(v) {
   const lim = budgetFor(pkey(S.anchor));
   const month = pkey(S.anchor),
-    list = db.tx.filter(x => x.type == EXP && pkey(x.date) == month);
-  const spent = id => list.reduce((s, x) => (x.cat == id || root(x.cat) == id ? s + x.byn : s), 0);
+    list = db.tx.filter(x => x.type === EXP && pkey(x.date) === month);
+  const spent = id =>
+    list.reduce((s, x) => (x.cat === id || root(x.cat) === id ? s + x.byn : s), 0);
   const all = list.reduce((s, x) => s + x.byn, 0);
   v.append(
     card(
@@ -49,10 +50,10 @@ function budgetScreen(v) {
   v.append(add);
 }
 function budgetBlock() {
-  const month = pkey(S.tab == "home" ? today : S.anchor);
+  const month = pkey(S.tab === "home" ? today : S.anchor);
   if (!budgetFor(month).total) return;
   const m = sum(
-    db.tx.filter(x => pkey(x.date) == month),
+    db.tx.filter(x => pkey(x.date) === month),
     EXP
   );
   return el(
@@ -70,7 +71,7 @@ function budgetBlock() {
   );
 }
 /* ===== Flexible budget: a lean monthly base plus planned purchases by month ===== */
-const L = a => a[LANG == "ru" ? 0 : LANG == "en" ? 1 : 2];
+const L = a => a[LANG === "ru" ? 0 : LANG === "en" ? 1 : 2];
 const purchases = key => (db.buy && db.buy[key.slice(5)]) || [];
 /* limits for one month */
 function budgetFor(key) {
@@ -115,7 +116,7 @@ function purchaseSheet(month, p) {
               name: name.value.trim(),
             },
             l = (db.buy[month] ||= []);
-          const i = l.findIndex(x => x.id == item.id);
+          const i = l.findIndex(x => x.id === item.id);
           if (i < 0) l.push(item);
           else l[i] = item;
           save();
@@ -131,7 +132,7 @@ function purchaseSheet(month, p) {
           {
             class: "sec out",
             onclick: () => {
-              db.buy[month] = db.buy[month].filter(x => x.id != p.id);
+              db.buy[month] = db.buy[month].filter(x => x.id !== p.id);
               save();
               closeSheet();
               draw();
@@ -201,10 +202,10 @@ function saveBudget(key, m, val, forward) {
   save();
 }
 function askBudget(key, name) {
-  const m = pkey(S.tab == "home" ? today : S.anchor),
+  const m = pkey(S.tab === "home" ? today : S.anchor),
     cur = baseBudget(m)[key],
     plan = purchases(m)
-      .filter(p => key == "total" || p.cat == key)
+      .filter(p => key === "total" || p.cat === key)
       .reduce((s, p) => s + p.sum, 0);
   const i = el("input", {
     inputMode: "decimal",

@@ -184,7 +184,7 @@ const styleId = () => (STYLES[db.style] ? db.style : "classic");
 /* the look of the style being left is kept; the one entered comes back as it was left */
 function setStyle(id) {
   const now = styleId();
-  if (id == now) return;
+  if (id === now) return;
   (db.styles ??= {})[now] = { ui: db.ui, dark: !!db.dark, black: !!db.black, hue: db.hue };
   const s =
     db.styles[id] ||
@@ -254,7 +254,7 @@ function applyDesign() {
   const shades = [...Array(16)].map((_, i) =>
     mix(acc, i % 2 ? "#ffffff" : "#000000", 1 - ((i % 8) * 0.09 + (i % 2 ? 0.08 : 0)))
   );
-  (u.palette == "accent" ? shades : PALETTES[u.palette] || PALETTES.calm).forEach(
+  (u.palette === "accent" ? shades : PALETTES[u.palette] || PALETTES.calm).forEach(
     (c, i) => (COLORS[i] = c)
   );
   if (native && native.setZoom) native.setZoom(u.text);
@@ -292,7 +292,7 @@ function designSettings(v) {
         ...Object.entries(STYLES).map(([id, s]) =>
           el(
             "button",
-            { class: "pill" + (styleId() == id ? " on" : ""), onclick: () => setStyle(id) },
+            { class: "pill" + (styleId() === id ? " on" : ""), onclick: () => setStyle(id) },
             T(s[0])
           )
         )
@@ -309,8 +309,8 @@ function designSettings(v) {
           ["black", T("Чёрная")],
         ],
         t => {
-          db.dark = t != "light";
-          db.black = t == "black";
+          db.dark = t !== "light";
+          db.black = t === "black";
           save();
           applyTheme();
           draw();
@@ -322,7 +322,7 @@ function designSettings(v) {
         { class: "swatches" },
         ...ACCENTS.map((c, i) => {
           const s = el("button", {
-            class: (u.accent || ACCENTS[0]) == c ? "on" : "",
+            class: (u.accent || ACCENTS[0]) === c ? "on" : "",
             ariaLabel: c,
             onclick: () => set("accent", i ? c : ""),
           });

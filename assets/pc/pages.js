@@ -22,7 +22,7 @@ const pcRow = (cells, on, cls = "") => {
     tr.classList.add("go");
     tr.onclick = on;
     tr.onkeydown = e => {
-      if (e.key == "Enter") on();
+      if (e.key === "Enter") on();
     };
   }
   return tr;
@@ -30,16 +30,16 @@ const pcRow = (cells, on, cls = "") => {
 const pcSign = x => {
   const cur = A[x.acc] ? A[x.acc].cur : "BYN";
   return (
-    (x.type == INC ? "+" : x.type == EXP ? "−" : "") +
+    (x.type === INC ? "+" : x.type === EXP ? "−" : "") +
     num(x.amt, digits(cur)) +
-    (cur == "BYN" ? "" : " " + sym(cur))
+    (cur === "BYN" ? "" : " " + sym(cur))
   );
 };
-const pcKind = x => (x.type == INC ? "in" : x.type == EXP ? "out" : "");
+const pcKind = x => (x.type === INC ? "in" : x.type === EXP ? "out" : "");
 const pcWhat = x =>
-  x.type == TRF
+  x.type === TRF
     ? aname(x.acc) + " → " + aname(x.to)
-    : x.type == ADJ
+    : x.type === ADJ
       ? T("Корректировка баланса")
       : x.cat
         ? full(x.cat)
@@ -119,8 +119,9 @@ function pcHome(v) {
 function pcBudget(v) {
   const month = pkey(S.anchor),
     lim = budgetFor(month),
-    list = db.tx.filter(x => x.type == EXP && pkey(x.date) == month);
-  const spent = id => list.reduce((s, x) => (x.cat == id || root(x.cat) == id ? s + x.byn : s), 0),
+    list = db.tx.filter(x => x.type === EXP && pkey(x.date) === month);
+  const spent = id =>
+      list.reduce((s, x) => (x.cat === id || root(x.cat) === id ? s + x.byn : s), 0),
     all = list.reduce((s, x) => s + x.byn, 0);
   const ids = Object.keys(lim)
     .filter(k => C[k])
@@ -205,17 +206,17 @@ function pcAccounts(v) {
   const b = balances(),
     live = db.accounts.filter(a => !a.gone),
     month = pkey(today),
-    now = db.tx.filter(x => pkey(x.date) == month),
+    now = db.tx.filter(x => pkey(x.date) === month),
     counts = {};
   for (const x of db.tx) {
     counts[x.acc] = (counts[x.acc] || 0) + 1;
-    if (x.to && x.to != x.acc) counts[x.to] = (counts[x.to] || 0) + 1;
+    if (x.to && x.to !== x.acc) counts[x.to] = (counts[x.to] || 0) + 1;
   }
   const flow = (id, type) =>
-    now.reduce((s, x) => (x.acc == id && x.type == type ? s + x.amt : s), 0);
+    now.reduce((s, x) => (x.acc === id && x.type === type ? s + x.amt : s), 0);
   const rows = [];
   for (const g of [...new Set(live.map(a => a.group))]) {
-    const l = live.filter(a => a.group == g);
+    const l = live.filter(a => a.group === g);
     rows.push(
       el(
         "tr",
@@ -263,7 +264,7 @@ function pcAccounts(v) {
             [e ? "−" + num(e, digits(cur)) : "", "r out"],
             [String(counts[a.id] || 0), "r"],
             [money(b[a.id] || 0, a.cur), "r " + ((b[a.id] || 0) < 0 ? "out" : "")],
-            [cur == "BYN" ? "" : money(toByn(b[a.id] || 0, a.id)), "r"],
+            [cur === "BYN" ? "" : money(toByn(b[a.id] || 0, a.id)), "r"],
             [[edit], "r"],
           ],
           () => pcOpenAccount(a.id)
@@ -384,7 +385,7 @@ function pcStats(v) {
         "button",
         {
           type: "button",
-          class: "pc-chart" + (S.open == id ? " on" : ""),
+          class: "pc-chart" + (S.open === id ? " on" : ""),
           title: c[3],
           onclick: () => openChart(id),
         },
@@ -448,7 +449,7 @@ SCREENS.home = pcHome;
 SCREENS.accounts = pcAccounts;
 SCREENS.marks = pcMarks;
 SCREENS.stats = v =>
-  S.open == "budget_screen" ? pcBudget(v) : S.open == "builder" ? builder(v) : pcStats(v);
+  S.open === "budget_screen" ? pcBudget(v) : S.open === "builder" ? builder(v) : pcStats(v);
 SCREENS.budget = pcBudget;
 Object.assign(DICT, {
   Остаток: ["Balance", "Астатак"],

@@ -65,7 +65,7 @@ function catTree(cats, { isOn, pick, canPick = () => true, open = new Set() }) {
     tops.length,
     ...[...new Set(tops.map(c => c.type))].sort().flatMap(t =>
       ordered(
-        tops.filter(c => c.type == t),
+        tops.filter(c => c.type === t),
         byName
       )
     )
@@ -74,7 +74,7 @@ function catTree(cats, { isOn, pick, canPick = () => true, open = new Set() }) {
     const rows = [];
     for (const p of tops) {
       const kids = ordered(
-          cats.filter(c => c.parent == p.id),
+          cats.filter(c => c.parent === p.id),
           byName
         ),
         selectable = ids.has(p.id) && canPick(p.id),
@@ -217,7 +217,7 @@ function accSelect(value, on, { all = false, multi = false } = {}) {
             .slice(0, 3)
         : [];
     const groups = [...new Set(list.map(a => a.group))]
-      .map(g => [g, list.filter(a => a.group == g && !often.includes(a)).sort(byUse)])
+      .map(g => [g, list.filter(a => a.group === g && !often.includes(a)).sort(byUse)])
       .filter(g => g[1].length);
     /* full rows first, so the types with one or two accounts stand next to each other */
     groups.sort(
@@ -272,31 +272,31 @@ function accSelect(value, on, { all = false, multi = false } = {}) {
 /* swipe actions */
 const swipes = () => db.swipe || { left: "", right: "" };
 function swipeName(a, x) {
-  return a == "del"
+  return a === "del"
     ? T("Удалить")
-    : a == "mark"
+    : a === "mark"
       ? x && x.mark
         ? T("Убрать из закладок")
         : T("В закладки")
-      : a == "unread"
+      : a === "unread"
         ? x && x.unread
           ? T("Прочитано")
           : T("Не прочитано")
         : T("Нет действия");
 }
 function swipeRun(a, x) {
-  if (a == "del")
+  if (a === "del")
     return confirmBox(T("Удалить эту запись?"), () => {
       db.tx.splice(db.tx.indexOf(x), 1);
       index();
       save();
       draw();
     });
-  if (a == "mark") {
+  if (a === "mark") {
     x.mark = !x.mark;
     if (x.mark) toast(T("Добавлено в закладки"));
   }
-  if (a == "unread") x.unread = !x.unread;
+  if (a === "unread") x.unread = !x.unread;
   save();
   draw();
 }
@@ -333,7 +333,7 @@ function swipeable(row, x) {
       row.style.transition = "none";
       row.style.transform = "translateX(" + dx + "px)";
       hint.textContent = a ? swipeName(a, x) : "";
-      hint.className = "hint " + (a == "del" ? "del " : "") + (mx > 0 ? "l" : "r");
+      hint.className = "hint " + (a === "del" ? "del " : "") + (mx > 0 ? "l" : "r");
     },
     { passive: true }
   );

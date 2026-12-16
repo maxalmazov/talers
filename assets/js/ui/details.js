@@ -77,7 +77,7 @@ function tagSheet(f) {
       )
     );
   input.onkeydown = e => {
-    if (e.key == "Enter") add();
+    if (e.key === "Enter") add();
   };
   paint();
   popup(
@@ -120,7 +120,7 @@ window.onPhoto = name => {
   const f = photoTarget;
   photoTarget = null;
   if (!name) return toast(T("Не получилось добавить фото"));
-  if (f && f === S.form && S.tab == "add") {
+  if (f && f === S.form && S.tab === "add") {
     f.photos.push(name);
     draw();
   }

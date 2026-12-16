@@ -16,19 +16,19 @@ const SIDE = [
 
 navBar = function () {
   const current =
-    S.tab == "board"
+    S.tab === "board"
       ? "board"
-      : S.tab == "settings"
+      : S.tab === "settings"
         ? "settings"
-        : S.tab == "marks"
+        : S.tab === "marks"
           ? "marks"
           : navCurrent();
   const items = SIDE.map(([k, name, glyph]) => {
-    const title = name ? T(name) : k == "settings" ? T("Настройки") : NAV[k][0],
-      pic = glyph || (k == "settings" ? "gear" : NAV[k][1]);
+    const title = name ? T(name) : k === "settings" ? T("Настройки") : NAV[k][0],
+      pic = glyph || (k === "settings" ? "gear" : NAV[k][1]);
     return el(
       "button",
-      { class: current == k ? "sel" : "", title, onclick: () => pcGo(k) },
+      { class: current === k ? "sel" : "", title, onclick: () => pcGo(k) },
       icon(pic),
       el("span", {}, title)
     );
@@ -45,16 +45,16 @@ navBar = function () {
   );
 };
 function pcGo(k) {
-  if (k == "board") {
+  if (k === "board") {
     S.tab = "board";
     S.open = "";
     S.edited = "";
     draw();
-  } else if (k == "settings") {
+  } else if (k === "settings") {
     S.tab = "settings";
     S.edited = "";
     draw();
-  } else if (k == "search" && pcs().table) {
+  } else if (k === "search" && pcs().table) {
     S.tab = "records";
     S.sub = "days";
     pcPeriod = "all";
@@ -68,18 +68,18 @@ const phoneTheme = applyTheme;
 applyTheme = function () {
   const s = pcs(),
     keep = { dark: db.dark, black: db.black, ui: db.ui };
-  if (s.theme != "phone") {
-    db.dark = s.theme != "light";
-    db.black = s.theme == "black";
+  if (s.theme !== "phone") {
+    db.dark = s.theme !== "light";
+    db.black = s.theme === "black";
   }
   db.ui = { ...db.ui, dense: s.dense, text: 100 };
-  if (s.style != "phone" && s.style != styleId()) {
+  if (s.style !== "phone" && s.style !== styleId()) {
     const d = STYLES[s.style];
     db.ui = { ...(d[2] || {}), dense: s.dense, text: 100 };
-    if (s.theme == "phone") db.dark = d[1];
+    if (s.theme === "phone") db.dark = d[1];
   }
   phoneTheme();
-  if (s.style != "phone") document.body.dataset.style = s.style;
+  if (s.style !== "phone") document.body.dataset.style = s.style;
   for (const [k, v] of Object.entries(keep))
     if (v === undefined) delete db[k];
     else db[k] = v;
@@ -90,14 +90,14 @@ applyTheme = function () {
 function pcSettingsCard() {
   const s = pcs(),
     set = k => v => {
-      pcSet(k, ["scale", "chartH"].includes(k) ? +v : k == "table" ? v == "1" : v);
+      pcSet(k, ["scale", "chartH"].includes(k) ? +v : k === "table" ? v === "1" : v);
       applyTheme();
       draw();
     };
   const pick = (name, key, options) =>
     pcField(
       name,
-      pcSel(key == "table" ? (s.table ? "1" : "0") : String(s[key]), options, set(key))
+      pcSel(key === "table" ? (s.table ? "1" : "0") : String(s[key]), options, set(key))
     );
   return el(
     "div",
@@ -207,26 +207,26 @@ draw = function () {
   pcDestroy();
   pcOpenDrop = null;
   /* the charts page always shows a chart beside its list */
-  if (S.tab == "stats" && !S.open) S.open = S.chart = chartInfo(S.chart) ? S.chart : "donut";
+  if (S.tab === "stats" && !S.open) S.open = S.chart = chartInfo(S.chart) ? S.chart : "donut";
   phoneDraw();
   const v = $("view"),
     b = document.body;
   b.dataset.screen = S.tab;
-  b.dataset.sub = S.tab == "records" ? S.sub : "";
-  b.dataset.edited = S.tab == "settings" ? S.edited || "" : "";
+  b.dataset.sub = S.tab === "records" ? S.sub : "";
+  b.dataset.edited = S.tab === "settings" ? S.edited || "" : "";
   $("tabs").hidden = false;
-  if (S.tab == "board" || (S.tab == "records" && S.sub == "days" && pcs().table))
+  if (S.tab === "board" || (S.tab === "records" && S.sub === "days" && pcs().table))
     $("period").hidden = true;
-  if (S.tab == "settings" && !S.edited) {
+  if (S.tab === "settings" && !S.edited) {
     pcTrimSettings(v);
     v.prepend(pcSettingsCard());
   }
-  if (S.tab == "add")
+  if (S.tab === "add")
     pcSplit(
       v,
       n => n.querySelector(".cats") || n.classList.contains("cats") || n.classList.contains("seg")
     );
-  if (S.tab == "records" && (S.sub == "cal" || S.sub == "months"))
+  if (S.tab === "records" && (S.sub === "cal" || S.sub === "months"))
     pcSplit(v, n => n.matches(".tot-row,.cal,.seg,.pc-views"));
 };
 const phoneSheet = sheet;
@@ -237,7 +237,7 @@ sheet = function (...a) {
 
 /* the keyboard: N for a new record, / for search, and the amount keypad */
 document.addEventListener("keydown", e => {
-  if (e.key == "Escape") {
+  if (e.key === "Escape") {
     if (pcOpenDrop) {
       pcOpen = "";
       pcOpenDrop.close();
@@ -247,11 +247,11 @@ document.addEventListener("keydown", e => {
   const typing = e.target.closest("input,textarea,.dd"),
     modal = !$("shade").hidden || !$("pop").hidden || !$("lock").hidden;
   if (!typing && !modal && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (e.code == "KeyN") {
+    if (e.code === "KeyN") {
       e.preventDefault();
       return openEntry(null);
     }
-    if (e.key == "/") {
+    if (e.key === "/") {
       e.preventDefault();
       return pcGo("search");
     }
@@ -260,9 +260,9 @@ document.addEventListener("keydown", e => {
   const want =
     { "/": "÷", "*": "×", "-": "−", ".": ",", Backspace: "⌫", Delete: "AC" }[e.key] || e.key;
   const button =
-    e.key == "Enter"
+    e.key === "Enter"
       ? $("sheet").querySelector(".calc .done")
-      : [...$("sheet").querySelectorAll(".calc button")].find(b => b.textContent == want);
+      : [...$("sheet").querySelectorAll(".calc button")].find(b => b.textContent === want);
   if (button) {
     e.preventDefault();
     button.click();
@@ -272,7 +272,7 @@ let pcResize;
 window.addEventListener("resize", () => {
   clearTimeout(pcResize);
   pcResize = setTimeout(() => {
-    if (S.tab == "board" && $("shade").hidden) draw();
+    if (S.tab === "board" && $("shade").hidden) draw();
   }, 250);
 });
 Object.assign(DICT, {
@@ -304,5 +304,5 @@ Object.assign(DICT, {
 });
 applyTheme();
 S.tab = pcs().start;
-if (S.tab == "records") S.sub = "days";
+if (S.tab === "records") S.sub = "days";
 draw();

@@ -17,7 +17,7 @@ function stageCloud(force) {
   return true;
 }
 const redrawDrive = () => {
-  if (S.tab == "settings" && (!S.edited || S.edited == "drive")) draw();
+  if (S.tab === "settings" && (!S.edited || S.edited === "drive")) draw();
 };
 window.onDrive = () => {
   redrawDrive();
@@ -36,7 +36,7 @@ const driveMessage = e =>
     e
   )
     ? T("Проверьте настройку проекта в Google Cloud. ")
-    : e == "consent"
+    : e === "consent"
       ? T("Войдите ещё раз. ")
       : "") +
   "(" +
@@ -74,7 +74,7 @@ function driveSection(v) {
   const d = drive();
   if (!d) return;
   const when = d.last
-    ? new Date(d.last).toLocaleString(LANG == "en" ? "en-GB" : LANG == "be" ? "be" : "ru", {
+    ? new Date(d.last).toLocaleString(LANG === "en" ? "en-GB" : LANG === "be" ? "be" : "ru", {
         day: "2-digit",
         month: "2-digit",
         year: "numeric",

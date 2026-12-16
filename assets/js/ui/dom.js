@@ -3,7 +3,7 @@
 function el(tag, props, ...kids) {
   const e = document.createElement(tag);
   for (const k in props || {}) {
-    if (k == "class") e.className = props[k];
+    if (k === "class") e.className = props[k];
     else e[k] = props[k];
   }
   e.append(...kids.filter(k => k != null && k !== false));
@@ -19,7 +19,7 @@ const accOptions = all => [
 ];
 const catOptions = type =>
   db.cats
-    .filter(c => c.type == type)
+    .filter(c => c.type === type)
     .map(c => [c.id, full(c.id)])
     .sort((a, b) => a[1].localeCompare(b[1]));
 /* ===== Interface ===== */
@@ -60,7 +60,7 @@ function closeSheet() {
   delete $("sheet").dataset.day;
 }
 $("shade").onclick = e => {
-  if (e.target == $("shade")) closeSheet();
+  if (e.target === $("shade")) closeSheet();
 };
 let toastTimer;
 function toast(s) {
@@ -82,7 +82,7 @@ function closePop() {
   $("pop").hidden = true;
 }
 $("pop").onclick = e => {
-  if (e.target == $("pop")) closePop();
+  if (e.target === $("pop")) closePop();
 };
 function dialog(text, ok, cancel) {
   popup(
@@ -169,7 +169,7 @@ function dateField(value, on) {
             "small",
             {},
             new Date(2024, 0, 1 + i).toLocaleDateString(
-              LANG == "en" ? "en" : LANG == "be" ? "be" : "ru",
+              LANG === "en" ? "en" : LANG === "be" ? "be" : "ru",
               { weekday: "short" }
             )
           )
@@ -182,7 +182,7 @@ function dateField(value, on) {
             "button",
             {
               type: "button",
-              class: (v == b.value ? "on" : "") + (v == today ? " now" : ""),
+              class: (v === b.value ? "on" : "") + (v === today ? " now" : ""),
               onclick: () => set(v),
             },
             String(d)

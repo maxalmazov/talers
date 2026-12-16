@@ -7,9 +7,9 @@ function noteSuggestions(text, type, cat, limit = 5) {
   if (!q) return [];
   const found = new Map();
   db.tx.forEach((x, i) => {
-    if (x.type != type || !x.note) return;
+    if (x.type !== type || !x.note) return;
     const k = fold(x.note);
-    if (k == q || !k.includes(q)) return;
+    if (k === q || !k.includes(q)) return;
     let e = found.get(k);
     if (!e) found.set(k, (e = { note: x.note, n: 0, last: 0, here: 0, cats: {} }));
     e.n++;
@@ -17,7 +17,7 @@ function noteSuggestions(text, type, cat, limit = 5) {
     e.note = x.note;
     if (x.cat) {
       e.cats[x.cat] = (e.cats[x.cat] || 0) + 1;
-      if (cat && x.cat == cat) e.here++;
+      if (cat && x.cat === cat) e.here++;
     }
   });
   const rank = e => [e.here ? 1 : 0, fold(e.note).startsWith(q) ? 1 : 0, e.n, e.last];
@@ -25,7 +25,7 @@ function noteSuggestions(text, type, cat, limit = 5) {
     .sort((a, b) => {
       const x = rank(a),
         y = rank(b);
-      for (let i = 0; i < x.length; i++) if (x[i] != y[i]) return y[i] - x[i];
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
       return 0;
     })
     .slice(0, limit)

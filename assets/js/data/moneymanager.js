@@ -29,22 +29,22 @@ function convert(r) {
       name: n,
       group: groups[g] || "Others",
       cur: cur[c] || "BYN",
-      gone: z == "1",
-      hidden: z == "3",
+      gone: z === "1",
+      hidden: z === "3",
     }));
   const cats = r.cats.map(([u, n, t, p, s, del]) => ({
     id: u,
     name: n,
     type: +t,
-    parent: s == "2" ? p : "",
-    gone: del == "1",
+    parent: s === "2" ? p : "",
+    gone: del === "1",
   }));
   const into = {};
   r.tx.forEach(x => {
-    if (x[1] == "4") into[[x[11], x[6], x[3]].join("|")] = x;
+    if (x[1] === "4") into[[x[11], x[6], x[3]].join("|")] = x;
   });
   const tags = (r.tags || [])
-      .filter(t => !String(t[0]).startsWith("system_") && t[2] != "1")
+      .filter(t => !String(t[0]).startsWith("system_") && t[2] !== "1")
       .map(([id, name]) => ({ id, name })),
     known = new Set(tags.map(t => t.id)),
     tagged = {};
@@ -55,17 +55,17 @@ function convert(r) {
     const o = { id, date, t: +time, byn: cents(byn), acc, amt: cents(amt), note: note || "" };
     if (memo) o.desc = memo;
     if (tagged[id]) o.tags = [...tagged[id]].sort();
-    if (t == "0" || t == "1") {
+    if (t === "0" || t === "1") {
       o.type = +t;
       o.cat = cat;
-    } else if (t == "3") {
+    } else if (t === "3") {
       o.type = TRF;
       o.to = to;
       const p = into[[link, to, time].join("|")];
       o.toAmt = p ? cents(p[5]) : o.amt;
-    } else if (t == "7" || t == "8") {
+    } else if (t === "7" || t === "8") {
       o.type = ADJ;
-      if (t == "8") {
+      if (t === "8") {
         o.amt = -o.amt;
         o.byn = -o.byn;
       }
@@ -81,7 +81,7 @@ function convertBudgets(rows) {
     now = +iso(new Date()).slice(0, 7).replace("-", "");
   const better = (p, q) => (p <= now !== q <= now ? p <= now : p <= now ? p > q : p < q);
   for (const [target, total, period, amount] of rows) {
-    const k = total == "1" ? "total" : target;
+    const k = total === "1" ? "total" : target;
     if (!last[k] || better(+period, last[k][0])) last[k] = [+period, cents(amount)];
   }
   for (const k in last) if (last[k][1] > 0) out[k] = last[k][1];
@@ -121,19 +121,19 @@ function mergeData(base, theirs, deleted) {
       if (!o) {
         if (b && same(b, t, f)) continue;
         ours.set(t.id, t);
-        if (k == "tx") stat.added++;
+        if (k === "tx") stat.added++;
       } else if (!(b && same(b, t, f)) && !same(o, t, f)) {
         const keep =
-          k == "tx"
+          k === "tx"
             ? { mark: o.mark, unread: o.unread, photos: o.photos }
-            : k == "accounts"
+            : k === "accounts"
               ? { excluded: o.excluded }
               : { icon: o.icon, ord: o.ord, tr: o.tr };
         ours.set(t.id, { ...t, ...keep });
-        if (k == "tx") stat.changed++;
+        if (k === "tx") stat.changed++;
       }
     }
-    if (k == "tx")
+    if (k === "tx")
       for (const [id, o] of ours) {
         const b = B.get(id);
         if (!Th.has(id) && (gone.has(id) || (b && same(b, o, f)))) {
@@ -152,7 +152,7 @@ window.onImport = function (sqlite) {
   try {
     const raw = JSON.parse(native.pending()),
       d = sqlite ? convert(raw) : raw;
-    if (!d || d.v != 2 || !Array.isArray(d.tx) || !Array.isArray(d.accounts) || !d.accounts.length)
+    if (!d || d.v !== 2 || !Array.isArray(d.tx) || !Array.isArray(d.accounts) || !d.accounts.length)
       throw new Error(T("это не резервная копия"));
     const finish = () => {
       ensureCurrencies(sqlite ? raw.cur : null);
@@ -339,7 +339,7 @@ function backupOps() {
   /* currencies */
   const curUid = Object.fromEntries(raw.cur.map(r => [r[1], r[0]]));
   for (const [c, x] of Object.entries(db.cur)) {
-    const used = db.accounts.some(a => a.cur == c);
+    const used = db.accounts.some(a => a.cur === c);
     if (!curUid[c]) {
       if (!used) continue;
       curUid[c] = "BYN_" + c;
@@ -424,8 +424,8 @@ function backupOps() {
       currencyUid: curUid[a.cur] || "BYN_BYN",
       A_UTIME: now,
     };
-    if (!!a.gone != !!o.gone || !!a.hidden != !!o.hidden)
-      set.ZDATA = state(a) || (rawZ[a.id] == "2" ? "2" : "0");
+    if (!!a.gone !== !!o.gone || !!a.hidden !== !!o.hidden)
+      set.ZDATA = state(a) || (rawZ[a.id] === "2" ? "2" : "0");
     update("ASSETS", set, a.id);
   }
   const accIds = new Set(db.accounts.map(a => a.id));
@@ -501,22 +501,22 @@ function backupOps() {
     rows = {};
   for (const x of raw.tx) {
     rows[x[0]] = x;
-    if (x[1] == "4") pair[[x[11], x[6], x[3]].join("|")] = x;
+    if (x[1] === "4") pair[[x[11], x[6], x[3]].join("|")] = x;
   }
   const partner = id => {
     const x = rows[id];
-    return x && x[1] == "3" ? pair[[x[11], x[7], x[3]].join("|")] : null;
+    return x && x[1] === "3" ? pair[[x[11], x[7], x[3]].join("|")] : null;
   };
   const oldTx = new Map(data.tx.map(x => [x.id, x]));
   const accCur = id => (A[id] ? A[id].cur : "BYN");
   for (const x of db.tx) {
     const o = oldTx.get(x.id);
     if (o && same(x, o, FIELDS.tx)) continue;
-    const trf = x.type == TRF,
-      cur = trf && accCur(x.acc) == "BYN" ? accCur(x.to) : accCur(x.acc),
-      foreign = cur == accCur(x.acc) ? Math.abs(x.amt) : x.toAmt;
+    const trf = x.type === TRF,
+      cur = trf && accCur(x.acc) === "BYN" ? accCur(x.to) : accCur(x.acc),
+      foreign = cur === accCur(x.acc) ? Math.abs(x.amt) : x.toAmt;
     const row = {
-      DO_TYPE: trf ? "3" : x.type == ADJ ? (x.amt < 0 ? "8" : "7") : String(x.type),
+      DO_TYPE: trf ? "3" : x.type === ADJ ? (x.amt < 0 ? "8" : "7") : String(x.type),
       WDATE: x.date,
       ZDATE: String(x.t),
       ZMONEY: str(Math.abs(x.byn)),
@@ -525,7 +525,7 @@ function backupOps() {
       currencyUid: curUid[cur] || "BYN_BYN",
       assetUid: x.acc,
       toAssetUid: trf ? x.to : "",
-      ctgUid: trf ? "" : x.type == ADJ ? "-4" : x.cat || "",
+      ctgUid: trf ? "" : x.type === ADJ ? "-4" : x.cat || "",
       UTIME: now,
       IS_DEL: 0,
     };
@@ -586,12 +586,12 @@ function budgetOps(raw, data, op, insert, now) {
   const limits = months.map(budgetFor);
   const keys = new Set([...limits.flatMap(Object.keys), ...Object.keys(data.budgets)]);
   for (const k of keys) {
-    const total = k == "total";
+    const total = k === "total";
     if (!total && !C[k]) continue;
     const found = (raw.budgetRows || []).filter(r =>
-        total ? r[2] == "1" : r[2] != "1" && r[1] === k
+        total ? r[2] === "1" : r[2] !== "1" && r[1] === k
       ),
-      row = found.find(r => r[3] != "1") || found[0];
+      row = found.find(r => r[3] !== "1") || found[0];
     if (!row && !limits.some(l => l[k])) continue;
     const id = row ? row[0] : total ? "_1_1_0_6" : k + "_1_0_0_6";
     if (!row)
@@ -607,7 +607,7 @@ function budgetOps(raw, data, op, insert, now) {
         targetUid: total ? "" : k,
         isSynced: 0,
       });
-    else if (row[3] == "1") op("update BUDGET set IS_DEL=0,MODIFY_DATE=? where uid=?", now, id);
+    else if (row[3] === "1") op("update BUDGET set IS_DEL=0,MODIFY_DATE=? where uid=?", now, id);
     months.forEach((m, i) => {
       const period = +m.replace("-", ""),
         amount = (limits[i][k] || 0) / 100;

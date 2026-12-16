@@ -22,7 +22,7 @@ function pinPad(mode, title, done, { cancel, bio, forgot } = {}) {
   const paint = () =>
     [...dots.children].forEach((d, i) => (d.className = i < pin.length ? "on" : ""));
   const press = k => {
-    if (k == "⌫") pin = pin.slice(0, -1);
+    if (k === "⌫") pin = pin.slice(0, -1);
     else if (pin.length < 4) pin += k;
     paint();
     if (pin.length < 4) return;
@@ -78,7 +78,7 @@ function showLock(prompt) {
     T("Введите PIN-код"),
     pin => {
       const r = native.lockUnlock(pin);
-      if (r == "ok") return unlocked();
+      if (r === "ok") return unlocked();
       return wrongPin(r);
     },
     {
@@ -93,13 +93,13 @@ function showLock(prompt) {
 }
 /* called when the app comes back to the screen */
 window.lockResume = () => {
-  if (lockPromptDue && $("lock").dataset.mode == "unlock") {
+  if (lockPromptDue && $("lock").dataset.mode === "unlock") {
     lockPromptDue = false;
     native.lockPrompt(T("Вход в Talers"), T("Ввести PIN-код"));
   }
 };
 window.onBio = (ok, purpose) => {
-  if (purpose == "unlock") {
+  if (purpose === "unlock") {
     if (ok) unlocked();
     return;
   }
@@ -109,7 +109,7 @@ window.onBio = (ok, purpose) => {
 /* the phone's screen lock was confirmed: a new PIN is required at once */
 window.onRecover = () => newPin("recover");
 function newPin(mode = "new") {
-  const options = { cancel: mode == "new" };
+  const options = { cancel: mode === "new" };
   pinPad(
     mode,
     T("Придумайте PIN-код"),
@@ -140,7 +140,7 @@ const withPin = then =>
     T("Введите PIN-код"),
     pin => {
       const r = native.lockCheck(pin);
-      if (r != "ok") return wrongPin(r);
+      if (r !== "ok") return wrongPin(r);
       closeLock();
       then(pin);
     },

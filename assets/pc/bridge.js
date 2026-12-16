@@ -12,8 +12,8 @@ window.PC = true;
     document.body.append(d);
   };
   const check = (status, text) => {
-    if (status != 200) {
-      if (status == 401 || status == 409 || !status) lost();
+    if (status !== 200) {
+      if (status === 401 || status === 409 || !status) lost();
       throw new Error(text || "HTTP " + status);
     }
     return JSON.parse(text).r;
@@ -68,7 +68,7 @@ window.PC = true;
     setZoom() {},
     openUrl: url => window.open(url, "_blank", "noopener"),
     fetchRates: key =>
-      later("fetchRates", key).then(r => window.onRates(key, r[0] == "true", r[1])),
+      later("fetchRates", key).then(r => window.onRates(key, r[0] === "true", r[1])),
     askClaude: (id, body) => later("askClaude", body).then(r => window.onClaude(id, +r[0], r[1])),
     exportFile: (name, text) => download(name, new Blob([text])),
     exportBackup: (name, ops) =>

@@ -7,7 +7,7 @@ Personal finance app for Android: a Java shell around a WebView with a plain Jav
     assets/js/core/        model, periods, categories, currencies
     assets/js/data/        storage.js (SQLite bridge), moneymanager.js (.mmbak), rates.js
     assets/js/ui/          DOM helpers, shared widgets, comment suggestions, theme
-    assets/js/screens/     one file per screen
+    assets/js/screens/     one file per screen; big screens are split in order (stats-*.js, records-*.js, settings*.js, about.js ...)
     assets/js/main.js      navigation and start-up
     assets/template.mmbak  empty Money Manager schema, for backups before the first import
     src/by/finance/app/    MainActivity, Bridge (window.Store), FinanceDb, MmBackup, Rates, Claude, Secret, Io

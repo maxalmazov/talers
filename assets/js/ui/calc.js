@@ -13,23 +13,23 @@ function calcValue(expr) {
       continue;
     }
     const n = Number(p);
-    if (op == "×") sum.push(sum.pop() * n);
-    else if (op == "÷") sum.push(sum.pop() / n);
-    else sum.push(op == "−" ? -n : n);
+    if (op === "×") sum.push(sum.pop() * n);
+    else if (op === "÷") sum.push(sum.pop() / n);
+    else sum.push(op === "−" ? -n : n);
   }
   return sum.reduce((a, b) => a + b, 0);
 }
 function calcPress(expr, key) {
   const last = expr.split(/[+−×÷]/).pop();
-  if (key == "AC") return "";
-  if (key == "⌫") return expr.slice(0, -1);
+  if (key === "AC") return "";
+  if (key === "⌫") return expr.slice(0, -1);
   if (CALC_OPS.includes(key)) return expr ? expr.replace(/[+−×÷.]+$/, "") + key : "";
-  if (key == ",") return last.includes(".") ? expr : expr + (last ? "." : "0.");
+  if (key === ",") return last.includes(".") ? expr : expr + (last ? "." : "0.");
   if (expr.length >= 40 || (last.replace(/\..*/, "").length >= 10 && !last.includes(".")))
     return expr;
   if (/\.\d\d$/.test(last)) return expr;
-  if (key == "00") return !last || last == "0" ? expr : calcPress(calcPress(expr, "0"), "0");
-  return last == "0" ? expr.slice(0, -1) + key : expr + key;
+  if (key === "00") return !last || last === "0" ? expr : calcPress(calcPress(expr, "0"), "0");
+  return last === "0" ? expr.slice(0, -1) + key : expr + key;
 }
 /* a short buzz under the finger */
 const buzz = () => {
@@ -64,7 +64,7 @@ function calcSheet(title, start, decimals, done) {
     done(v ? String(v).replace(".", ",") : "");
   };
   const press = key => {
-    if (key == "=") {
+    if (key === "=") {
       const v = round(calcValue(expr));
       expr = isFinite(v) && v > 0 ? String(v) : "";
     } else expr = calcPress(expr, key);

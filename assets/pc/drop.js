@@ -10,8 +10,8 @@ function pcDrop(head, fill, { key = "", cls = "" } = {}) {
   box.close = () => {
     list.hidden = true;
     box.classList.remove("open", "right");
-    if (pcOpenDrop == box) pcOpenDrop = null;
-    if (key && pcOpen == key) pcOpen = "";
+    if (pcOpenDrop === box) pcOpenDrop = null;
+    if (key && pcOpen === key) pcOpen = "";
   };
   const show = byHand => {
     pcOpenDrop?.close();
@@ -31,7 +31,7 @@ function pcDrop(head, fill, { key = "", cls = "" } = {}) {
   if (key) {
     list.onscroll = () => (pcScroll[key] = list.scrollTop);
     /* the page is redrawn after a choice: a list that stays open comes back where it was */
-    if (pcOpen == key) {
+    if (pcOpen === key) {
       show(false);
       setTimeout(() => {
         list.scrollTop = pcScroll[key] || 0;
@@ -92,7 +92,7 @@ const pcCheck = (state, label, on, v) => {
   const c = el("input", {
     type: "checkbox",
     checked: state === true,
-    indeterminate: state == "some",
+    indeterminate: state === "some",
   });
   c.onchange = on;
   c.value = v;
@@ -152,7 +152,7 @@ function pcCatMulti(key, title, selected, on) {
   paint();
   const kidsOf = (p, all) =>
     ordered(
-      all.filter(c => c.parent == p),
+      all.filter(c => c.parent === p),
       byName
     );
   return pcDrop(
@@ -177,7 +177,7 @@ function pcCatMulti(key, title, selected, on) {
               byName
             );
           if (tops.length)
-            out.push(el("small", { class: "dd-group" }, type == EXP ? T("Расходы") : T("Доходы")));
+            out.push(el("small", { class: "dd-group" }, type === EXP ? T("Расходы") : T("Доходы")));
           for (const p of tops) {
             const kids = kidsOf(p.id, all),
               shown = open.has(p.id),
@@ -228,7 +228,7 @@ function pcCatMulti(key, title, selected, on) {
                         if (set.has(p.id)) {
                           set.delete(p.id);
                           kids.forEach(x => {
-                            if (x.id != k.id) set.add(x.id);
+                            if (x.id !== k.id) set.add(x.id);
                           });
                         } else set.has(k.id) ? set.delete(k.id) : set.add(k.id);
                         if (kids.every(x => set.has(x.id))) {
