@@ -1,6 +1,6 @@
 import { N, T } from "../i18n";
 import { EXP, INC, TRF, uid } from "./util";
-import { A, C, db, index, moves, today } from "./model";
+import { A, C, db, index, moves, root, today } from "./model";
 import { type RecordInput, checkRecord, makeRecord } from "./record";
 import { type Repeat, shiftDays, checkRepeat, dates, nextDate } from "./recurcalc";
 
@@ -43,6 +43,8 @@ export interface Decision {
   expected?: Payment & { cur: string };
   /** a change of this date only: other values, or another date */
   change?: Partial<Payment> & { date?: string };
+  /** records the user said are not this payment, so they are not suggested again */
+  notTx?: string[];
 }
 
 export interface Rule extends Payment {
@@ -339,6 +341,108 @@ export function confirm(
     return { error: N("Не удалось сохранить данные") };
   }
   return { error: "", tx: x };
+}
+
+/* ===== Checking expected payments against the real records ===== */
+
+/** Records that already stand for a payment of some rule. */
+export function linkedRecords(): Set<string> {
+  const out = new Set<string>();
+  for (const r of rules()) for (const d of Object.values(r.occ)) if (d.tx) out.add(d.tx);
+  return out;
+}
+const days = (a: string, b: string) =>
+  Math.round(
+    (Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)) -
+      Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10))) /
+      864e5
+  );
+/** How many days around its date a payment may really have been made. */
+export function slack(r: Rule): number {
+  const u = r.repeat.unit,
+    n = r.repeat.every || 1;
+  if (u === "day") return n > 6 ? 3 : 0;
+  if (u === "week") return n > 1 ? 4 : 2;
+  return 7;
+}
+
+/**
+ * Records that look like this expected payment: same type, the same account (or, for income and
+ * expenses, the same category from another account), the amount within 15 %, the date within the
+ * rule's slack. Records linked to some payment, or rejected for this one, are left out. Best first.
+ */
+export function lookAlikes(o: Occurrence, used: Set<string> = linkedRecords()): Tx[] {
+  if (!["upcoming", "due", "overdue"].includes(o.status)) return [];
+  const p = o.pay,
+    no = new Set(o.rule.occ[o.date]?.notTx || []),
+    span = slack(o.rule),
+    sameCat = (x: Tx) =>
+      !!p.cat &&
+      !!x.cat &&
+      (x.cat === p.cat || root(x.cat) === p.cat || root(x.cat) === root(p.cat));
+  const scored: [Tx, number][] = [];
+  for (const x of db.tx) {
+    if (x.type !== o.type || used.has(x.id) || no.has(x.id)) continue;
+    const d = Math.abs(days(x.date, o.when));
+    if (d > span) continue;
+    if (Math.abs(x.amt - p.amount) > Math.max(100, Math.round(p.amount * 0.15))) continue;
+    let score = d + (Math.abs(x.amt - p.amount) / Math.max(p.amount, 1)) * 10;
+    if (o.type === TRF) {
+      if (x.acc !== p.acc || x.to !== p.to) continue;
+    } else if (x.acc !== p.acc) {
+      if (!sameCat(x) || !p.cat) continue;
+      score += 3;
+    } else if (p.cat && x.cat && !sameCat(x)) continue;
+    scored.push([x, score]);
+  }
+  return scored.sort((a, b) => a[1] - b[1]).map(([x]) => x);
+}
+
+/**
+ * Pairs of an open expected payment (from four months back to a week ahead) and the record that most
+ * looks like it; a record is offered for one payment only, the closest pairs first.
+ */
+export function matchSuggestions(): { o: Occurrence; x: Tx }[] {
+  const used = linkedRecords(),
+    pairs: { o: Occurrence; x: Tx; k: number }[] = [];
+  for (const o of occurrences(shiftDays(today, -120), shiftDays(today, 7))) {
+    lookAlikes(o, used).forEach((x, k) => pairs.push({ o, x, k }));
+  }
+  pairs.sort(
+    (a, b) => a.k - b.k || Math.abs(days(a.x.date, a.o.when)) - Math.abs(days(b.x.date, b.o.when))
+  );
+  const takenTx = new Set<string>(),
+    takenO = new Set<string>(),
+    out: { o: Occurrence; x: Tx }[] = [];
+  for (const p of pairs) {
+    if (takenTx.has(p.x.id) || takenO.has(p.o.key)) continue;
+    takenTx.add(p.x.id);
+    takenO.add(p.o.key);
+    out.push({ o: p.o, x: p.x });
+  }
+  return out.sort((a, b) => a.o.when.localeCompare(b.o.when));
+}
+
+/** Marks an expected payment paid by a record that already exists: nothing new is recorded. */
+export function link(o: Occurrence, x: Tx): string {
+  const before = o.rule.occ[o.date];
+  if (before?.status === "completed" && before.tx && db.tx.some(t => t.id === before.tx))
+    return N("Этот платёж уже оплачен");
+  if (linkedRecords().has(x.id)) return N("Эта запись уже отмечена как другой платёж");
+  o.rule.occ[o.date] = {
+    status: "completed",
+    tx: x.id,
+    at: today,
+    expected: { ...o.pay, cur: o.cur },
+    ...(before?.change ? { change: before.change } : {}),
+  };
+  return "";
+}
+
+/** The record is not this payment: it is not offered for it again. */
+export function notThis(o: Occurrence, x: Tx) {
+  const d = (o.rule.occ[o.date] ||= {});
+  d.notTx = [...new Set([...(d.notTx || []), x.id])];
 }
 
 /** Skips or cancels a date: no record is made. */

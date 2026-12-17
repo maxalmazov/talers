@@ -224,8 +224,8 @@ def loans_ui(b):
 
     # linking the loan account and the interest category; actual payments come from the records
     g.click("main >> text=Изменить")
-    choose(g, 2, "Debt")
-    g.locator("#sheet .pick").nth(3).click(); g.locator("#pop button", has_text=g.evaluate("cname('fee')")).first.click()
+    choose(g, 3, "Debt")
+    g.locator("#sheet .pick").nth(4).click(); g.locator("#pop button", has_text=g.evaluate("cname('fee')")).first.click()
     g.click("#sheet .main"); g.wait_for_timeout(150)
     assert g.evaluate("[db.loans[0].acc, db.loans[0].cat]") == ["debt", "fee"]
     g.evaluate("""db.tx.push({id:'p1',date:'2027-01-15',t:5,type:2,acc:'card',to:'debt',amt:80000,toAmt:80000,byn:80000,note:''},

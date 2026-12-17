@@ -21,7 +21,10 @@ import {
   loanById,
   loanComparison,
   markPayment,
+  paidIn,
   paidSchedule,
+  setTxLoan,
+  txLoan,
   loanState,
   loans,
   rateOn,
@@ -47,6 +50,15 @@ provide({
   },
   get dropLoanCharts() {
     return dropLoanCharts;
+  },
+  get txLoan() {
+    return txLoan;
+  },
+  get setTxLoan() {
+    return setTxLoan;
+  },
+  get loanList() {
+    return loans;
   },
 });
 
@@ -414,7 +426,13 @@ function paidSection(v: HTMLElement, l: Loan, book: LoanBook) {
             el(
               "tr",
               {},
-              ...[T("№"), T("Дата"), T("План"), T("Факт"), ""].map(h => el("th", {}, h))
+              ...[
+                T("№"),
+                l.due === "by" ? T("Оплатить до") : T("Дата"),
+                T("План"),
+                T("Факт"),
+                "",
+              ].map(h => el("th", {}, h))
             ),
             ...shown.map(r =>
               el(
@@ -464,11 +482,69 @@ function paidSection(v: HTMLElement, l: Loan, book: LoanBook) {
       el(
         "small",
         { class: "plan-note" },
-        T("Ни один кредит этого счёта их не взял. Выберите, к какому относится каждый.")
+        T(
+          "Переводы на счёт кредита, которые приложение не смогло отнести к платежу. Примените их к кредиту или отклоните."
+        )
       ),
-      ...loose.map(x => txLine(l, x, null))
+      ...loose.map(x => looseLine(l, x))
+    );
+  const rejected = book.rejected.filter(x => x.to === l.acc);
+  if (rejected.length)
+    box.append(
+      el(
+        "details",
+        {},
+        el("summary", {}, T("Отклонённые переводы") + " · " + rejected.length),
+        ...rejected.map(x => looseLine(l, x, true))
+      )
     );
   v.append(box);
+}
+
+/** A transfer no loan took: apply it to a loan of the account or turn it down (and back). */
+function looseLine(l: Loan, x: Tx, rejected = false) {
+  const mine = loans().filter(o => o.acc === l.acc),
+    go = (fn: () => void) => () => {
+      fn();
+      save();
+      late.draw();
+    };
+  return el(
+    "div",
+    { class: "paid-tx" },
+    el(
+      "div",
+      { class: "row" },
+      el(
+        "div",
+        { class: "grow" },
+        el("b", {}, ru(x.date)),
+        el("small", {}, T("со счёта ") + aname(x.acc) + (x.note ? " · " + x.note : ""))
+      ),
+      el("b", {}, money(paidIn(l, x), l.cur))
+    ),
+    el(
+      "div",
+      { class: "goal-actions" },
+      ...mine.map(o =>
+        el(
+          "button",
+          { class: "main", onclick: go(() => markPayment(o, x.id, "own")) },
+          mine.length > 1 ? T("Применить: «{name}»", { name: o.name }) : T("Применить")
+        )
+      ),
+      rejected
+        ? null
+        : el(
+            "button",
+            {
+              class: "sec out",
+              onclick: go(() => mine.forEach(o => markPayment(o, x.id, "not"))),
+            },
+            T("Отклонить")
+          )
+    )
+  );
 }
 
 /** One transfer with what can be said about it. */
@@ -1142,6 +1218,7 @@ function loanForm(l?: Loan) {
   const end = el("small", { class: "plan-note" }),
     changes = rateLines("date", l?.rates || []);
   let early: "term" | "payment" = l?.earlyStrategy === "payment" ? "payment" : "term";
+  let due: "day" | "by" = l?.due === "by" ? "by" : "day";
   let kind = l?.kind || "annuity",
     cur = l?.cur || "BYN",
     acc = l?.acc ?? (debt.accs && debt.accs[0]) ?? "",
@@ -1181,6 +1258,15 @@ function loanForm(l?: Loan) {
       { class: "form-two" },
       field(T("Срок, месяцев"), f.term),
       field(T("День платежа"), f.day)
+    ),
+    el("small", {}, T("Когда платить")),
+    select(
+      due,
+      [
+        ["day", T("В день платежа")],
+        ["by", T("До дня платежа: в любой день периода")],
+      ],
+      x => (due = x === "by" ? "by" : "day")
     ),
     el(
       "div",
@@ -1265,6 +1351,7 @@ function loanForm(l?: Loan) {
               acc,
               cat,
               earlyStrategy: early,
+              due,
             },
             problems = f.rate.value.trim()
               ? checkLoan(input)

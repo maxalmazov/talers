@@ -2,9 +2,9 @@ import { makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, uid } from "../core/util";
-import { A, C, S, db, hasKids, index, money, root, today } from "../core/model";
+import { A, C, S, aname, db, hasKids, index, money, root, today } from "../core/model";
 import { catName, emoji, ordered } from "../core/categories";
-import { card, confirmBox, dateField, el, toast } from "../ui/dom";
+import { card, confirmBox, dateField, el, select, toast } from "../ui/dom";
 import { accSelect } from "../ui/widgets";
 import { noteField } from "../ui/notes";
 import { calcSheet } from "../ui/calc";
@@ -147,6 +147,14 @@ export function addScreen(v) {
   f.photos ??= [...((old && old.photos) || [])];
   f.amt ??= old ? String(Math.abs(old.amt) / 100).replace(".", ",") : "";
   f.toAmt ??= old && old.toAmt ? String(old.toAmt / 100).replace(".", ",") : "";
+  /* a transfer that pays a loan: which one, and whether it repays early */
+  if (f.loan === undefined) {
+    const paid = old && old.type === TRF ? late.txLoan(old) : null;
+    f.loan = paid ? paid.loan.id : "";
+    f.loanEarly = !!paid?.early;
+    f.loanWas = f.loan;
+  }
+  const loanList = late.loanList().filter(l => l.acc && A[l.acc] && !A[l.acc].gone);
   if (f.type < TRF && f.cat && C[f.cat]?.type !== f.type) f.cat = "";
   const input = (key, props) => {
     const i = el("input", props);
@@ -164,6 +172,47 @@ export function addScreen(v) {
       });
     return i;
   };
+  function loanBox() {
+    const pick = (id: string) => {
+      f.loan = id;
+      const l = loanList.find(x => x.id === id);
+      if (l) f.to = l.acc;
+      late.draw();
+    };
+    return el(
+      "div",
+      { class: "entry-loan" },
+      el(
+        "label",
+        { class: "check" },
+        el("input", {
+          type: "checkbox",
+          checked: !!f.loan,
+          onchange: e => pick(e.target.checked ? loanList[0].id : ""),
+        }),
+        T("Перевод по кредиту")
+      ),
+      f.loan
+        ? select(
+            f.loan,
+            loanList.map(l => [l.id, l.name + " · " + aname(l.acc)]),
+            pick
+          )
+        : null,
+      f.loan
+        ? el(
+            "label",
+            { class: "check" },
+            el("input", {
+              type: "checkbox",
+              checked: !!f.loanEarly,
+              onchange: e => (f.loanEarly = e.target.checked),
+            }),
+            T("Досрочное погашение")
+          )
+        : null
+    );
+  }
   const done = () => {
     S.edit = null;
     S.form = { type: EXP };
@@ -214,6 +263,11 @@ export function addScreen(v) {
     }
     if (old) db.tx[db.tx.indexOf(old)] = x;
     else db.tx.push(x);
+    if (x.type === TRF && loanList.length) {
+      if (f.loan && loanList.find(l => l.id === f.loan)?.acc === x.to)
+        late.setTxLoan(x, f.loan, !!f.loanEarly);
+      else if (f.loanWas) late.setTxLoan(x, "", false);
+    }
     db.lastAcc = x.acc;
     index();
     save();
@@ -274,9 +328,12 @@ export function addScreen(v) {
       f.type === TRF
         ? accSelect(f.to, a => {
             f.to = a;
+            /* a loan's payments go to its own account only */
+            if (f.loan && late.loanList().find(l => l.id === f.loan)?.acc !== a) f.loan = "";
             late.draw();
           })
         : null,
+      f.type === TRF && loanList.length ? loanBox() : null,
     ],
     date: () => dateField(f.date, v => (f.date = v || today)),
     note: () => noteField(f),

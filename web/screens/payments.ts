@@ -24,7 +24,11 @@ import {
   deleteRule,
   describe,
   forecast,
+  link,
+  lookAlikes,
+  matchSuggestions,
   nextOf,
+  notThis,
   occurrences,
   overdue,
   pause,
@@ -275,6 +279,13 @@ function occSheet(o: Occurrence) {
         ] as [string, string][]
       ).map(([k, x]) => el("tr", {}, el("td", {}, k), el("td", {}, x)))
     ),
+    ...(open
+      ? lookAlikes(o)
+          .slice(0, 3)
+          .map((x, i) =>
+            el("div", {}, i ? null : el("b", {}, T("Похожие операции")), pairLine(o, x, closeSheet))
+          )
+      : []),
     o.txMissing
       ? el(
           "p",
@@ -331,8 +342,99 @@ function occSheet(o: Occurrence) {
           },
         },
         T("Правило")
-      )
+      ),
+      el("button", { class: "sec out", onclick: () => askDelete(r) }, T("Удалить правило"))
     )
+  );
+}
+
+/** Deleting a rule: its records stay, the expected payments go. */
+function askDelete(r: Rule) {
+  confirmBox(
+    T("Удалить правило «{name}»? Уже сделанные записи останутся.", { name: r.name }),
+    () => {
+      deleteRule(r);
+      save();
+      syncReminders();
+      closeSheet();
+      late.draw();
+    }
+  );
+}
+
+/** An expected payment next to a record that looks like it: link them or say no. */
+function pairLine(o: Occurrence, x: Tx, done: () => void) {
+  const go = (fn: () => string | void) => () => {
+    const why = fn();
+    if (why) return toast(T(why));
+    save();
+    syncReminders();
+    done();
+    late.draw();
+  };
+  return el(
+    "div",
+    { class: "pay-pair" },
+    el(
+      "div",
+      { class: "row" },
+      el(
+        "div",
+        { class: "grow" },
+        el("b", {}, TYPE[o.type][0] + " " + o.rule.name),
+        el("small", {}, T("ожидался") + " " + ru(o.when) + " · " + signed(o))
+      )
+    ),
+    el(
+      "div",
+      { class: "row pay-pair-rec" },
+      el(
+        "div",
+        { class: "grow" },
+        el("span", {}, "≈ " + ru(x.date) + " · " + aname(x.acc)),
+        el("small", {}, [x.cat ? cname(x.cat) : "", x.note || ""].filter(Boolean).join(" · "))
+      ),
+      el("b", {}, money(x.amt, A[x.acc]?.cur))
+    ),
+    el(
+      "div",
+      { class: "goal-actions" },
+      el("button", { class: "main", onclick: go(() => link(o, x)) }, T("Связать")),
+      el("button", { class: "sec", onclick: go(() => notThis(o, x)) }, T("Не то"))
+    )
+  );
+}
+
+/** Every suggested pair at once. */
+function matchSheet() {
+  const list = matchSuggestions();
+  if (!list.length) return closeSheet();
+  sheet(
+    T("Сверка с операциями"),
+    el(
+      "small",
+      { class: "plan-note" },
+      T(
+        "«Связать» отмечает платёж оплаченным этой записью — новая запись не создаётся. «Не то» больше не предлагает эту запись для этого платежа."
+      )
+    ),
+    el(
+      "button",
+      {
+        class: "sec",
+        onclick: () => {
+          let n = 0;
+          for (const { o, x } of list) if (!link(o, x)) n++;
+          save();
+          syncReminders();
+          closeSheet();
+          toast(T("Связано: {n}", { n }));
+          late.draw();
+        },
+      },
+      T("Связать все ({n})", { n: list.length })
+    ),
+    ...list.map(({ o, x }) => pairLine(o, x, matchSheet))
   );
 }
 
@@ -531,11 +633,7 @@ function ruleSheet(r: Rule) {
         "button",
         {
           class: "sec out",
-          onclick: () =>
-            confirmBox(
-              T("Удалить правило «{name}»? Уже сделанные записи останутся.", { name: r.name }),
-              run(() => deleteRule(r))
-            ),
+          onclick: () => askDelete(r),
         },
         T("Удалить")
       )
@@ -912,6 +1010,7 @@ function ruleForm(r?: Rule, from?: Occurrence) {
               "Оплаченные платежи не меняются ни в каком случае: у них остаются свои суммы и записи."
             )
           ),
+          el("button", { class: "sec out", onclick: () => askDelete(base) }, T("Удалить правило")),
         ])
   );
 }
@@ -1285,7 +1384,12 @@ function rulesView(v: HTMLElement) {
       ...list.map(([r, n]) =>
         el(
           "div",
-          { class: "item tap pay-row", onclick: () => ruleSheet(r) },
+          {
+            class: "item tap pay-row",
+            onclick: (e: Event) => {
+              if (!(e.target as HTMLElement).closest("button")) ruleSheet(r);
+            },
+          },
           el("span", { class: "pay-sig" }, TYPE[r.type][0]),
           el(
             "div",
@@ -1307,6 +1411,16 @@ function rulesView(v: HTMLElement) {
                   ? " · " + T(r.status === "paused" ? "На паузе" : "В архиве")
                   : "")
             )
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              class: "line-x",
+              ariaLabel: T("Удалить правило") + ": " + r.name,
+              onclick: () => askDelete(r),
+            },
+            "✕"
           )
         )
       )
@@ -1466,6 +1580,27 @@ export function paymentsScreen(v: HTMLElement) {
       )
     )
   );
+  const found = view !== "forecast" ? matchSuggestions() : [];
+  if (found.length)
+    v.append(
+      card(
+        el(
+          "div",
+          { class: "row" },
+          el(
+            "div",
+            { class: "grow" },
+            el("b", {}, T("Похоже, уже оплачено: {n}", { n: found.length })),
+            el(
+              "small",
+              { class: "plan-note" },
+              T("Есть записи, похожие на ожидаемые платежи. Проверьте и свяжите их.")
+            )
+          ),
+          el("button", { class: "sec pay-check", onclick: () => matchSheet() }, T("Проверить"))
+        )
+      )
+    );
   if (view !== "rules" && view !== "forecast") {
     v.append(summaryCard());
     v.append(

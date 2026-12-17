@@ -82,6 +82,8 @@ export interface Loan {
   marks: Record<string, PayMark>;
   /** what an early repayment shortens: the term (default) or the payment */
   earlyStrategy?: Strategy;
+  /** "by": the payment is due by the payment day, any day of the period counts; default "day": on that day */
+  due?: "day" | "by";
 }
 
 /**
@@ -189,8 +191,10 @@ export interface LoanPayment {
 }
 export interface LoanBook {
   by: Map<string, LoanPayment[]>;
-  /** transfers to a loan account that no loan takes (several loans, none fits, or all said "not") */
+  /** transfers to a loan account that no loan takes and the user has not looked at yet */
   loose: Tx[];
+  /** transfers the user turned down: not a payment of any loan of that account */
+  rejected: Tx[];
 }
 
 const dayNo = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
@@ -204,6 +208,15 @@ function nearest(dates: string[], date: string): number {
     if (Math.abs(dayNo(x) - d) < Math.abs(dayNo(dates[best]) - d)) best = k;
   });
   return best;
+}
+/**
+ * The contract payment a transfer counts for. Paid "by" a day: every transfer of the period up to
+ * that day (after the previous one) counts for it. Paid "on" a day: the nearest payment date.
+ */
+export function slotOf(l: Loan, dates: string[], date: string): number {
+  if (l.due !== "by") return nearest(dates, date);
+  const k = dates.findIndex(d => date <= d);
+  return k < 0 ? dates.length - 1 : k;
 }
 function contractRows(l: Loan): Installment[] {
   try {
@@ -229,6 +242,7 @@ const during = (l: Loan, date: string) => date >= l.start && dayNo(date) <= dayN
 export function loanBook(all: Loan[] = loans()): LoanBook {
   const by = new Map<string, LoanPayment[]>(all.map(l => [l.id, []])),
     loose: Tx[] = [],
+    rejected: Tx[] = [],
     accs = new Set(all.filter(l => l.acc && A[l.acc]).map(l => l.acc)),
     rows = new Map<string, Installment[]>(),
     dates = new Map<string, string[]>();
@@ -236,10 +250,11 @@ export function loanBook(all: Loan[] = loans()): LoanBook {
     if (!dates.has(l.id)) dates.set(l.id, contractDates(l));
     if (!rows.has(l.id)) rows.set(l.id, contractRows(l));
     const ds = dates.get(l.id)!,
-      k = nearest(ds, x.date),
-      planned = rows.get(l.id)![k]?.principal || 0;
+      k = slotOf(l, ds, x.date),
+      planned = rows.get(l.id)![k]?.principal || 0,
+      inside = l.due === "by" && x.date <= ds[k] && (k === 0 || x.date > ds[k - 1]);
     return (
-      Math.abs(dayNo(ds[k]) - dayNo(x.date)) / 30 +
+      (inside ? 0 : Math.abs(dayNo(ds[k]) - dayNo(x.date)) / 30) +
       Math.abs(paidIn(l, x) - planned) / Math.max(planned, 1)
     );
   };
@@ -257,7 +272,7 @@ export function loanBook(all: Loan[] = loans()): LoanBook {
       }
     }
     if (!owner) {
-      loose.push(x);
+      (here.every(l => l.marks[x.id]?.as === "not") ? rejected : loose).push(x);
       continue;
     }
     const m = owner.marks[x.id],
@@ -265,7 +280,7 @@ export function loanBook(all: Loan[] = loans()): LoanBook {
       early = m?.as === "early" ? Math.max(0, Math.min(amount, m.early ?? amount)) : 0;
     by.get(owner.id)!.push({ tx: x, amount, early, how });
   }
-  return { by, loose };
+  return { by, loose, rejected };
 }
 
 /** Early repayments of the records, as extra payments of the current schedule. */
@@ -278,7 +293,7 @@ export function actualExtra(l: Loan, book: LoanBook = loanBook()): Extra | undef
     once: { n: number; amount: number }[] = [];
   for (const p of book.by.get(l.id) || []) {
     if (!p.early || (r && p.tx.date <= r.date)) continue;
-    const k = nearest(ds, p.tx.date);
+    const k = slotOf(l, ds, p.tx.date);
     if (k >= done) once.push({ n: k - done + 1, amount: p.early });
   }
   return once.length ? { strategy: l.earlyStrategy || "term", once } : undefined;
@@ -310,7 +325,7 @@ export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallm
     planned = new Map((plan?.rows || []).map(r => [r.date, r.principal])),
     buckets = ds.map(() => [] as LoanPayment[]),
     r = l.recon[l.recon.length - 1];
-  for (const p of mine) buckets[nearest(ds, p.tx.date)].push(p);
+  for (const p of mine) buckets[slotOf(l, ds, p.tx.date)].push(p);
   const firstPaid = buckets.findIndex(b => b.length),
     from = Math.max(firstPaid, r ? paymentsBy(l, r.date) : 0),
     next = ds.findIndex(d => d >= today),
@@ -334,6 +349,22 @@ export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallm
     out.push({ n: k + 1, date: ds[k], planned: want, paid, early, payments: pays, status });
   }
   return out;
+}
+
+/** The loan a transfer pays, as the book reads it, or null. */
+export function txLoan(x: Tx, book: LoanBook = loanBook()): { loan: Loan; early: boolean } | null {
+  for (const l of loans()) {
+    const p = (book.by.get(l.id) || []).find(q => q.tx.id === x.id);
+    if (p) return { loan: l, early: p.early > 0 };
+  }
+  return null;
+}
+
+/** From the record form: this transfer pays that loan (early or not), or no loan at all. */
+export function setTxLoan(x: Tx, loanId: string, early: boolean) {
+  const l = loanId ? loanById(loanId) : undefined;
+  if (l) return markPayment(l, x.id, early ? "early" : "own");
+  for (const o of loans()) if (o.acc && o.acc === x.to) o.marks[x.id] = { as: "not" };
 }
 
 /** Marks a transfer: this loan's payment, an early repayment (of `early`, all when missing) or another loan's. */
@@ -491,6 +522,7 @@ export interface LoanInput {
   acc: string;
   cat: string;
   earlyStrategy?: Strategy;
+  due?: "day" | "by";
 }
 
 /** What is wrong with a loan as typed, as texts to translate. */

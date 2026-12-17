@@ -4310,3 +4310,54 @@ body.pc #sheet::before {
 .goal-icon.big {
   margin-right: 0;
 }
+/* expected payment next to a record that looks like it */
+.pay-pair {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 4px;
+}
+.pay-pair small {
+  display: block;
+  color: var(--mute);
+}
+.pay-pair-rec {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.pay-pair .goal-actions > button {
+  height: 42px;
+}
+.pay-check {
+  width: auto;
+  flex: none;
+  margin: 0;
+  padding: 0 18px;
+  height: 42px;
+}
+.pay-row > .line-x {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.entry-loan {
+  margin-bottom: 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.entry-loan .pick {
+  background: var(--card);
+  margin: 6px 0;
+}
+.entry-loan label.check {
+  margin: 4px 0;
+}
+label.check {
+  display: flex;
+}
+label.check input {
+  flex: none;
+  accent-color: var(--accent);
+}

@@ -1,5 +1,5 @@
-"""Loans on one account, transfers against the schedule, early repayments; windows pulled down;
-the payment and loan forms: python3 tests/loan_pay_test.py"""
+"""Loans on one account, transfers against the schedule, early repayments, the record form;
+recurring payments against the records; windows pulled down; the payment and loan forms: python3 tests/loan_pay_test.py"""
 import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -110,10 +110,47 @@ with sync_playwright() as p:
     k = g.evaluate("(() => { const k = loanBook(); return [k.by.get(db.loans[0].id).map(p=>p.tx.id), k.by.get(db.loans[1].id).some(p=>p.tx.id==='a1' && p.how==='mark')] })()")
     assert "a1" not in k[0] and k[1], k
     g.evaluate(f"markPayment(loanById('{B}'), 'b2', 'not'); markPayment(loanById('{A}'), 'b2', 'not'); save(); draw()")
-    assert "b2" in g.evaluate("loanBook().loose.map(x=>x.id)")
-    assert g.locator("main .paid-tx").count() >= 1, "transfers without a loan are listed"
-    g.locator("main .paid-tx", has_text="25.03.2026").locator("button:has-text('Это платёж')").click(); g.wait_for_timeout(200)
-    assert "b2" not in g.evaluate("loanBook().loose.map(x=>x.id)")
+    assert "b2" in g.evaluate("loanBook().rejected.map(x=>x.id)"), "no loan of the account: turned down"
+    g.evaluate(f"markPayment(loanById('{B}'), 'b2', 'own'); save()")
+    assert "b2" not in g.evaluate("loanBook().rejected.map(x=>x.id)")
+
+    # transfers nobody took: turn down, then apply from the turned-down list
+    assert g.evaluate("loanBook().loose.map(x=>x.id)") == ["old"]
+    g.evaluate(f"S.tab='loans';S.loan='{A}';draw()")
+    g.locator("main .paid-tx", has_text="01.12.2025").locator("button:has-text('Отклонить')").click()
+    k = g.evaluate("(() => { const k = loanBook(); return [k.loose.map(x=>x.id), k.rejected.map(x=>x.id)] })()")
+    assert k == [[], ["old"]], k
+    g.click("main details summary:has-text('Отклонённые')")
+    g.locator("main details .paid-tx").locator("button:has-text('Применить: «Phone»')").click()
+    assert g.evaluate(f"loanBook().by.get('{B}').some(p => p.tx.id === 'old')")
+
+    # the record form: a transfer marked as a loan payment goes to the loan's account
+    g.evaluate("openEntry(null, {type: 2})"); g.wait_for_timeout(300)
+    g.evaluate("S.form.amt='150'; draw()")
+    g.click("main .entry-loan label.check:has-text('Перевод по кредиту') input")
+    assert g.evaluate("S.form.to") == "debt" and g.evaluate("S.form.loan") == A
+    g.locator("main .entry-loan .pick").click(); g.locator("#pop .options button", has_text="Phone").click()
+    g.click("main .entry-loan label.check:has-text('Досрочное погашение') input")
+    g.click("main .actions .main"); g.wait_for_timeout(200)
+    new = g.evaluate("db.tx[db.tx.length-1]")
+    assert new["to"] == "debt" and g.evaluate(f"loanById('{B}').marks[{json.dumps(new['id'])}]") == {"as": "early"}
+    assert g.evaluate(f"txLoan(db.tx[db.tx.length-1]).loan.id") == B
+    # editing it shows the loan; unticking says it is no loan payment
+    g.evaluate("openEntry(db.tx[db.tx.length-1])"); g.wait_for_timeout(300)
+    assert g.evaluate("S.form.loan") == B and g.evaluate("S.form.loanEarly") is True
+    g.click("main .entry-loan label.check:has-text('Перевод по кредиту') input")
+    g.click("main .actions .main"); g.wait_for_timeout(200)
+    assert g.evaluate("txLoan(db.tx[db.tx.length-1])") is None
+    assert new["id"] in g.evaluate("loanBook().rejected.map(x=>x.id)")
+
+    # paid "by" a day: every transfer of the period counts for that payment
+    g.evaluate(f"loanById('{A}').due='by'; db.tx.push({{id:'late', date:'2026-07-11', t:1, type:2, acc:'card', to:'debt', amt:100, byn:100}}); index(); save()")
+    g.evaluate(f"markPayment(loanById('{A}'), 'late', 'own'); save()")
+    slot = g.evaluate(f"(() => {{ const l = loanById('{A}'); const r = paidSchedule(l); return r.find(x => x.payments.some(p => p.tx.id==='late')).date }})()")
+    assert slot == "2026-08-10", slot
+    g.evaluate(f"loanById('{A}').due='day'; save()")
+    slot = g.evaluate(f"(() => {{ const l = loanById('{A}'); const r = paidSchedule(l); return r.find(x => x.payments.some(p => p.tx.id==='late')).date }})()")
+    assert slot == "2026-07-10", slot
 
     # one loan on its own account: the account balance is the debt, as before
     assert g.evaluate(f"loanState(loanById('{car}')).owedFrom") == "account"
@@ -152,5 +189,27 @@ with sync_playwright() as p:
     assert g.locator("#sheet .pay-inline input").count() == 1 and g.locator("#sheet .form-two .pick").count() == 2
     g.fill("#sheet .pay-add input", "14"); g.click("#sheet .pay-add button")
     assert g.locator("#sheet .chip.on", has_text="за 14 дн.").count() == 1
+    # recurring payments against the records: suggest, link without a new record, say no
+    g.evaluate("""(() => {
+      db.cats.push({id:'rent', name:'rent', type:1, parent:''});
+      addRule({name:'Rent', type:1, amount:50000, acc:'card', cat:'rent', repeat:{unit:'month', every:1, start:'2026-10-05'}, remind:[]});
+      db.tx.push({id:'r1', date:'2026-10-06', t:1, type:1, acc:'card', cat:'rent', amt:50000, byn:50000, note:''});
+      db.tx.push({id:'r2', date:'2026-11-04', t:1, type:1, acc:'card', cat:'rent', amt:49000, byn:49000, note:''});
+      db.tx.push({id:'r3', date:'2026-11-20', t:1, type:1, acc:'card', cat:'rent', amt:50000, byn:50000, note:''});
+      index(); save(); closeSheet(); S.tab='payments'; S.payView='agenda'; draw(); })()""")
+    pairs = g.evaluate("matchSuggestions().map(p => [p.o.date, p.x.id])")
+    assert pairs == [["2026-10-05", "r1"], ["2026-11-05", "r2"]], pairs
+    n = g.evaluate("db.tx.length")
+    g.click("main button.pay-check"); g.wait_for_timeout(200)
+    g.locator("#sheet .pay-pair").nth(1).locator("button:has-text('Не то')").click(); g.wait_for_timeout(200)
+    g.locator("#sheet .pay-pair").nth(0).locator("button:has-text('Связать')").click(); g.wait_for_timeout(200)
+    assert g.evaluate("db.tx.length") == n, "linking makes no record"
+    oc = g.evaluate("occurrences('2026-10-05','2026-11-05').map(o=>[o.date,o.status,o.tx&&o.tx.id])")
+    assert oc == [["2026-10-05", "completed", "r1"], ["2026-11-05", "overdue", None]], oc
+    assert g.evaluate("matchSuggestions().length") == 0, "a rejected record is not offered again"
+    # deleting a rule from the list keeps its records
+    g.evaluate("S.payView='rules';draw()")
+    g.locator("main .pay-row", has_text="Rent").locator(".line-x").click(); g.click("#pop .main"); g.wait_for_timeout(200)
+    assert g.evaluate("rules().some(r=>r.name==='Rent')") is False and g.evaluate("db.tx.some(x=>x.id==='r1')")
     assert errors == [], errors
     print("loan payments, pulling windows down, forms: ok")

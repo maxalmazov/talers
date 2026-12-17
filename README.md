@@ -193,6 +193,11 @@ schedule then shows, per payment, the planned principal and what arrived: as sch
 below, above, missing, ahead. An amount above the schedule can be marked as an early repayment (by default it is not:
 some people transfer the whole payment); marked early repayments become extra payments of the plan on that payment,
 with the loan's choice of a shorter term (default) or a smaller payment, and scenarios are compared on top of them.
+Transfers no loan takes can be applied to a loan or turned down (then they are listed apart and can still be
+applied). Only transfers to the account set in the loan count. A loan is paid either on its payment day (a transfer
+counts for the nearest payment date) or by it (every transfer of the period after the previous payment day up to
+this one counts for it). The record form has "Loan payment" for transfers: choosing a loan sets the target account to
+the loan's and marks the record (optionally as an early repayment); unticking it says the transfer is no loan payment.
 With one loan on the account its balance is the debt; with several, each loan's debt is its starting principal (or
 the last check) less what was paid to it since.
 
@@ -226,6 +231,13 @@ date already paid is refused, and if saving fails both the record and the mark a
 expected are kept with the mark. If the record is deleted later the date shows overdue again ("record deleted") and can
 be paid again; a paid date with its record cannot be reopened. Skip and cancel create nothing. Several dates can be
 paid or skipped at once.
+
+**Checking against the records**: an open expected payment (four months back to a week ahead) is offered the
+records that look like it: same type and account (or, for income and expenses, the same category from another
+account), amount within 15 %, date within the rule's slack (7 days for monthly and longer rules, 2–4 for weekly,
+none for daily). Each record is offered for one payment, the closest pairs first. "Link" marks the payment paid by
+that record (nothing new is recorded); "Not this" stops offering it for that payment. Rules can be deleted from the
+rule list, the rule form, the payment window or the rule window; their records stay.
 
 **Changes**: "only this payment" stores a change for one date (amount, account, category, note, another date); "this
 and following" ends the rule the day before and starts a new one from that date (with the same counting, the rest of
