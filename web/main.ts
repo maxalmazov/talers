@@ -1,4 +1,4 @@
-import { provide } from "./late";
+import { late, provide } from "./late";
 import { T } from "./i18n";
 import { $, EXP, MONTHS, native, ru } from "./core/util";
 import { S, amountsHidden, db, index, splitParents } from "./core/model";
@@ -34,6 +34,8 @@ export const TABS: Record<string, any[]> = {
   add: ["", "plus"],
   stats: [T("Графики"), "chart"],
   accounts: [T("Счета"), "wallet"],
+  goals: [T("Цели"), "target"],
+  loans: [T("Кредиты"), "loan"],
 };
 export const SCREENS: Record<string, (v: HTMLElement) => void> = {
   home,
@@ -44,12 +46,15 @@ export const SCREENS: Record<string, (v: HTMLElement) => void> = {
   settings,
   chat: chatScreen,
   marks: marksScreen,
+  goals: v => late.goalsScreen(v),
+  loans: v => late.loansScreen(v),
 };
 export function draw() {
   if (chart) {
     chart.destroy();
     setChart(null);
   }
+  late.dropLoanCharts();
   track();
   if (!(S.tab === "records" && S.sub === "cal")) S.balTip = false;
   const view = [S.tab, S.sub, S.open, S.edited].join(),
@@ -84,6 +89,8 @@ export function draw() {
     S.tab === "marks" ||
     S.tab === "chat" ||
     S.tab === "settings" ||
+    S.tab === "goals" ||
+    S.tab === "loans" ||
     (S.tab === "stats" && !!S.open);
   $("back").hidden = !(inner || (HIST.length && S.tab === "records" && S.acc));
   $("back").replaceChildren(icon("back"));
@@ -142,7 +149,11 @@ export function draw() {
                 : S.open === "builder"
                   ? T("Конструктор")
                   : chartName(S.chart)
-              : TABS[S.tab][0];
+              : S.tab === "goals" && S.goal
+                ? late.goalName(S.goal)
+                : S.tab === "loans" && S.loan
+                  ? late.loanName(S.loan)
+                  : TABS[S.tab][0];
   const act = $("action"),
     fav = S.tab === "stats" && S.open && S.open !== "budget_screen" && S.open !== "builder";
   act.hidden = !fav;
@@ -252,6 +263,8 @@ export const snap = () => ({
   shown: S.shown,
   more: S.more,
   day: S.day,
+  goal: S.goal,
+  loan: S.loan,
   drill,
 });
 export const navKey = s =>
@@ -263,6 +276,8 @@ export const navKey = s =>
       : "",
     s.tab === "stats" && s.open ? s.drill : "",
     s.tab === "settings" ? s.edited : "",
+    s.tab === "goals" ? s.goal || "" : "",
+    s.tab === "loans" ? s.loan || "" : "",
   ].join("|");
 export function track() {
   const prev = (draw as any).snap,

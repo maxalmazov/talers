@@ -61,6 +61,22 @@ export const NAV = {
       S.tab = "accounts";
     },
   ],
+  goals: [
+    T("Цели"),
+    "target",
+    () => {
+      S.tab = "goals";
+      S.goal = "";
+    },
+  ],
+  loans: [
+    T("Кредиты"),
+    "loan",
+    () => {
+      S.tab = "loans";
+      S.loan = "";
+    },
+  ],
   search: [
     T("Поиск"),
     "search",

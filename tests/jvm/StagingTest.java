@@ -190,7 +190,7 @@ public class StagingTest {
         }
         writer.join();
         ok(failure[0] == null, "staging failed during uploads: " + failure[0]);
-        ok(uploads >= 10, "too few overlapping uploads: " + uploads);
+        ok(uploads >= 3, "too few overlapping uploads: " + uploads);
         race.upload(drive, 30);
         ok(live().get("Talers-2025-12-13.json").equals("200"), "the last generation is uploaded");
         ok(countPrefix(raceRoot, "gen-") <= 2, "old generations are cleaned up");

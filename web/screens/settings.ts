@@ -44,6 +44,8 @@ export const LAYOUTS: Record<string, [string, any[]]> = {
       ["topcats", T("Главные категории месяца")],
       ["recent", T("Последние записи")],
       ["accounts", T("Мои счета"), false],
+      ["goals", T("Цели"), false],
+      ["loans", T("Кредиты"), false],
     ],
   ],
   entry: [
@@ -90,6 +92,7 @@ export const LAYOUTS: Record<string, [string, any[]]> = {
     T("Счета"),
     [
       ["capital", T("Капитал")],
+      ["plans", T("Цели и кредиты")],
       ["groups", T("Группы счетов"), true, true],
       ["hidden", T("Скрытые счета")],
     ],

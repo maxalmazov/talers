@@ -163,10 +163,17 @@ class Staging {
         }
     }
 
+    /** Ends a pin; a generation that staging kept only for this upload goes now. */
     void release(Gen g) {
         if (g == null) return;
         synchronized (LOCK) {
             pinned.remove(root.getPath() + "/" + g.id);
+            try {
+                File f = new File(root, "current");
+                if (f.exists()) cleanUp(new String(Io.readAll(new FileInputStream(f)), "UTF-8").trim());
+            } catch (IOException ignored) {
+                // clean-up is retried by the next commit
+            }
         }
     }
 

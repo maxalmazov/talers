@@ -337,6 +337,8 @@ window.onImport = function (sqlite) {
           "lean",
           "planned",
           "split",
+          "goals",
+          "loans",
         ])
           if (db[k] !== undefined) own[k] = db[k];
         if (!Object.keys(own.budgets || {}).length) delete own.budgets;

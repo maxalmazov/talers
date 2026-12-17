@@ -129,6 +129,60 @@ What protects what, honestly:
   warning. Not done because without that comparison step a certificate warning teaches clicking through it, which
   would be no safer than HTTP.
 
+## Savings goals and loans (v48)
+
+Both are planning data kept in `db.goals` and `db.loans`: settings like any other (`meta` table in SQLite), so JSON
+and Google Drive backups carry them, older backups without them restore with none, and the Money Manager import
+("replace all") keeps them. They are never written to Money Manager files: it has nothing to map them to. No database
+schema change, no migration of existing data; records are never created or changed by either feature. A missing or
+damaged list is made usable on read (`goals()`, `loans()`): defaults are filled in, nothing is dropped.
+
+**Goals** (`web/core/goalcalc.ts` pure, `web/core/goals.ts` data, `web/screens/goals.ts`). A goal has a target in its
+currency, an optional date, a status (active, paused, completed, archived), an icon, an order (its place in the list) and
+a history of moves (money put aside, negative for taken out). Progress is never extra money:
+
+- _independent_ goal: what its moves add up to; the money is somewhere in the accounts already, so it is not added to
+  net worth;
+- _linked_ goal: its moves set aside part of one account's balance, in the account's currency. Moves of all goals of
+  an account cannot exceed its balance when made; if money is spent later, every goal gets the same share of what is
+  there (rounded down), so together they never show more than the balance. Transfers and expenses on the account are
+  not contributions. Archived goals hold nothing; a deleted account shows as such and holds nothing.
+
+Calculations: remaining = max(target − saved, 0); percent = saved ÷ target; months to the date are calendar months plus
+the rest of the days as a share of that month (31 Jan → 28 Feb is one month); per month = remaining ÷ months, per week =
+remaining ÷ (days ÷ 7), both rounded up to a cent, at least one month/week ("everything by the date" when less is left).
+Past the date and not reached: overdue, nothing "required". Completed or paused: nothing required. Forecast: net saving
+of the last 180 days (or since the first move, if younger) per day; none with less than 30 days of history or no net
+saving; on track = forecast ≤ date. Totals of the screen convert through `db.rates` like the rest of the app.
+
+**Loans** (`web/core/loancalc.ts` pure, `web/core/loans.ts` data, `web/screens/loans.ts`). Money in integer minor units,
+the rate in basis points. Model, shown in the app with every schedule:
+
+- interest of a month = principal owed × annual rate ÷ 12, rounded half away from zero to a cent ("30/360"); banks
+  that count days will differ by a little;
+- annuity payment = P·r ÷ (1 − (1 + r)^−n), rounded to a cent; with no interest P ÷ n rounded up; differentiated:
+  P ÷ n of principal plus interest; the last payment always closes the loan exactly;
+- payment dates: the payment day of each month, the last day in shorter months;
+- extra payments repay principal on a payment date; after one either the payment is worked out again over the
+  remaining payments ("lower payment") or the payment stays and the loan ends sooner ("shorter term");
+- a fee with every payment and a one-off fee at the start are added to the totals;
+- not modelled: grace periods, payment holidays, daily interest, floating rates, insurance.
+
+Scenarios (regular extra payments from a month that can change or stop later, one-off payments by month, a strategy)
+are compared with the plan without extra payments: payment, interest, payoff date, payments saved, interest saved,
+cost difference and the interest saved per unit of extra payment. Nothing is recommended.
+
+Actual payments are the existing records, read the same way as the "Loan service" chart: transfers to the loan account
+repay principal, expenses in the interest category are interest. A linked account gives the principal really owed.
+"Check against actual" records the principal owed on a date (from the account or typed from a bank statement); the
+schedule then restarts from it over the contract's remaining payments. Earlier checks are kept; records are untouched.
+Installments are labelled planned or past; the actual payments of a month are shown next to the planned ones, never
+split into principal and interest by guessing.
+
+Tests: `node tests/plan_test.mjs` (reference values computed independently with Python's `decimal`, invariants on
+400 random loans and 300 random account allocations), `python3 tests/plans_ui_test.py` (screens, validation,
+linked goals, persistence, JSON backup, Money Manager import), `tests/pc_test.py` (both on the computer).
+
 ## Texts and languages
 
 Every text the user sees is written once, in Russian, inside `T()`; texts kept in data (lists of

@@ -44,6 +44,9 @@ export const ICONS = {
   mark: "M6 3h12v18l-6-4-6 4z",
   star: "M12 4l2.4 5 5.6.7-4 3.9 1 5.4-5-2.7-5 2.7 1-5.4-4-3.9 5.6-.7z",
   filter: "M4 6h16M7 12h10M10 18h4",
+  target:
+    "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7a5 5 0 100 10 5 5 0 000-10zM12 11a1 1 0 100 2 1 1 0 000-2z",
+  loan: "M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z",
 };
 export function icon(n) {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"),

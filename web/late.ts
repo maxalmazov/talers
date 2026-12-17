@@ -4,6 +4,13 @@
  * page) look the function up here at call time. The types are taken from the providing modules.
  */
 export interface Late {
+  dropLoanCharts: typeof import("./screens/loans").dropLoanCharts;
+  loanName: typeof import("./screens/loans").loanName;
+  loansBlock: typeof import("./screens/loans").loansBlock;
+  loansScreen: typeof import("./screens/loans").loansScreen;
+  goalName: typeof import("./screens/goals").goalName;
+  goalsBlock: typeof import("./screens/goals").goalsBlock;
+  goalsScreen: typeof import("./screens/goals").goalsScreen;
   CHART_INFO: typeof import("./screens/stats-info").CHART_INFO;
   DATAS: typeof import("./screens/builder-data").DATAS;
   DIMS: typeof import("./screens/builder-data").DIMS;

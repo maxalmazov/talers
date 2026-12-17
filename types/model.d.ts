@@ -111,5 +111,11 @@ interface AppState {
   form: Record<string, any>;
   /** id of the record being edited */
   edit: string | null;
+  /** open savings goal (goals tab) */
+  goal?: string;
+  /** open loan (loans tab) */
+  loan?: string;
+  /** loans tab: the whole schedule instead of the next payments */
+  loanAll?: boolean;
   [key: string]: any;
 }

@@ -43,6 +43,12 @@ import * as m40 from "./screens/reset";
 import * as m41 from "./ui/lock";
 import * as m42 from "./ui/pclink";
 import * as m43 from "./ui/nav";
+import * as mg1 from "./core/goalcalc";
+import * as mg2 from "./core/goals";
+import * as mg3 from "./screens/goals";
+import * as ml1 from "./core/loancalc";
+import * as ml2 from "./core/loans";
+import * as ml3 from "./screens/loans";
 import * as m44 from "./main";
 import * as m45 from "./pc/filters";
 import * as m46 from "./pc/drop";
@@ -53,6 +59,12 @@ import * as m50 from "./pc/desktop";
 
 /* For tests and debugging in the browser console: every export by name, setters for writable state. */
 const modules: Record<string, any>[] = [
+  mg1,
+  mg2,
+  mg3,
+  ml1,
+  ml2,
+  ml3,
   m0,
   m1,
   m2,

@@ -23,6 +23,8 @@ export const SIDE = [
   ["stats"],
   ["budget"],
   ["accounts"],
+  ["goals"],
+  ["loans"],
   ["search"],
   ["marks"],
   ["settings"],

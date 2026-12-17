@@ -246,6 +246,8 @@ export function home(v) {
       );
     },
     week: weekBlock,
+    goals: () => late.goalsBlock(),
+    loans: () => late.loansBlock(),
     favs: () => {
       const l = db.favs.map(late.chartInfo).filter(Boolean);
       if (!l.length) return null;

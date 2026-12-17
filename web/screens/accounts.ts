@@ -26,6 +26,28 @@ export function accountsScreen(v) {
   const worth = l => l.filter(late.counted).reduce((s, a) => s + toByn(b[a.id] || 0, a.id), 0);
   late.blocks(v, "accounts", {
     capital: () => late.capitalCard(live, b),
+    plans: () =>
+      el(
+        "div",
+        { class: "plan-links" },
+        ...[
+          ["goals", "🎯", T("Цели")],
+          ["loans", "🏦", T("Кредиты")],
+        ].map(([tab, pic, name]) =>
+          el(
+            "button",
+            {
+              class: "sec",
+              onclick: () => {
+                S.tab = tab;
+                S.goal = S.loan = "";
+                late.draw();
+              },
+            },
+            pic + " " + name
+          )
+        )
+      ),
     groups: () =>
       [...new Set(live.map(a => a.group))]
         .map(g => {
