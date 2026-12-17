@@ -81,6 +81,57 @@ eq(
   "fees"
 );
 
+/* ---------- floating rate (references from Python's decimal) ---------- */
+const up = [{ from: "2027-06-15", rateBp: 1800 }];
+s = L.schedule(terms({ rateChanges: up }));
+eq(
+  [s.interest, s.rows[5].payment, s.rows[6].payment, s.rows.at(-1).payment],
+  [753823, 888488, 903816, 903815],
+  "12 % to 18 %: payment worked out again"
+);
+eq(
+  [s.rows[5].rateBp, s.rows[6].rateBp],
+  [1200, 1800],
+  "the new rate from the first period that starts on its date"
+);
+s = L.schedule(terms({ kind: "diff", rateChanges: up }));
+eq(
+  [s.interest, s.rows[6].payment, s.rows.at(-1).payment],
+  [737500, 908333, 845837],
+  "differentiated keeps its principal part"
+);
+s = L.schedule(
+  terms({
+    rateChanges: [
+      { from: "2027-03-15", rateBp: 900 },
+      { from: "2027-09-15", rateBp: 1500 },
+    ],
+  })
+);
+eq([s.interest, s.rows[3].payment, s.rows[9].payment], [590627, 877672, 886377], "down then up");
+s = L.schedule(terms({ rateChanges: [{ from: "2027-06-16", rateBp: 1800 }] }));
+eq(s.rows[6].rateBp, 1200, "a change after a period started waits for the next one");
+eq(
+  L.schedule(terms({ rateChanges: [{ from: "2027-03-01", rateBp: 1200 }] })).interest,
+  661853,
+  "a change to the same rate changes nothing"
+);
+eq(
+  L.schedule(terms({ rateChanges: [{ from: "2020-01-01", rateBp: 2400 }] })).rows[0].rateBp,
+  2400,
+  "a change before the start applies from the start"
+);
+throws(
+  () => L.schedule(terms({ rateChanges: [{ from: "2027-06", rateBp: 1800 }] })),
+  "bad change date"
+);
+throws(
+  () => L.schedule(terms({ rateChanges: [{ from: "2027-06-15", rateBp: -5 }] })),
+  "negative rate"
+);
+const stress = L.compare(terms(), [{ name: "base" }, { name: "+6 %", rateChanges: up }]);
+eq(stress[1].interestSaved, 661853 - 753823, "a higher rate shows as negative saving");
+
 /* ---------- early repayment ---------- */
 const once = { once: [{ n: 3, amount: 1000000 }] };
 const term = L.schedule(terms(), { ...once, strategy: "term" }),
@@ -170,6 +221,9 @@ for (let k = 0; k < 400; k++) {
     payments: 1 + rnd(240),
     kind: rnd(2) ? "annuity" : "diff",
     fee: rnd(3) ? 0 : rnd(5000),
+    rateChanges: rnd(2)
+      ? [{ from: L.paymentDate("2027-01-15", rnd(30), 15), rateBp: rnd(5000) }]
+      : [],
   });
   const x = {
     strategy: rnd(2) ? "term" : "payment",
@@ -205,6 +259,16 @@ for (let k = 0; k < 400; k++) {
     );
   }
   ok(extra.interest <= plain.interest, "extra payments never add interest");
+  if (t.rateChanges.length) {
+    const higher = L.schedule({
+      ...t,
+      rateChanges: t.rateChanges.map(c => ({ ...c, rateBp: c.rateBp + 100 })),
+    });
+    ok(
+      higher.interest >= plain.interest || t.rateChanges[0].from > plain.last,
+      "a higher floating rate never costs less"
+    );
+  }
   ok(extra.rows.length <= plain.rows.length, "extra payments never lengthen the loan");
 }
 

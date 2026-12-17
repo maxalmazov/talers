@@ -18,6 +18,7 @@ import {
   loanComparison,
   loanState,
   loans,
+  rateOn,
   maturity,
   reconcile,
   saveLoan,
@@ -65,9 +66,41 @@ const assumptions = () =>
     "small",
     { class: "plan-note" },
     T(
-      "Это оценка, а не график банка. Проценты за месяц: остаток × ставка ÷ 12, округление до копейки; последний платёж закрывает долг. Доплата идёт в погашение тела в день платежа. Банки считают по-разному (по дням, другие правила досрочного погашения): сверяйте с графиком банка."
+      "Это оценка, а не график банка. Проценты за месяц: остаток × ставка ÷ 12, округление до копейки; последний платёж закрывает долг. Доплата идёт в погашение тела в день платежа. Плавающая ставка: новая ставка действует с процентного периода, который начинается в день изменения или позже; аннуитетный платёж тогда пересчитывается на оставшийся срок, а после последнего известного изменения ставка считается неизменной. Банки считают по-разному (по дням, другие правила досрочного погашения): сверяйте с графиком банка."
     )
   );
+
+/** Rows of rate changes: a date (or month) and a rate in percent; read() gives basis points (NaN when not a number). */
+function rateLines(type: "date" | "month", list: { from: string; rateBp: number }[]) {
+  const box = el("div", {});
+  const add = (from: string, rateBp: number | null) => {
+    const row = el(
+      "div",
+      { class: "row scenario-line rate-line" },
+      el("input", { type, value: from, ariaLabel: type === "date" ? T("С даты") : T("С месяца") }),
+      el("input", {
+        placeholder: T("Ставка, %"),
+        inputMode: "decimal",
+        value: rateBp === null ? "" : String(rateBp / 100),
+        ariaLabel: T("Ставка, %"),
+      }),
+      el(
+        "button",
+        { type: "button", class: "link", ariaLabel: T("Удалить"), onclick: () => row.remove() },
+        "✕"
+      )
+    );
+    box.append(row);
+  };
+  list.forEach(c => add(c.from, c.rateBp));
+  const read = () =>
+    [...box.querySelectorAll(".rate-line")].map(r => {
+      const [d, p] = r.querySelectorAll("input"),
+        v = Number(p.value.replace(/\s/g, "").replace(",", "."));
+      return { from: d.value, rateBp: p.value.trim() && isFinite(v) ? Math.round(v * 100) : NaN };
+    });
+  return { box, add, read };
+}
 
 /** A bar chart of principal and interest per payment with the balance as a line. */
 function scheduleChart(plan: Schedule, cur: string) {
@@ -138,7 +171,12 @@ function loanRow(l: Loan, bal: Record<string, number>) {
     el(
       "div",
       { class: "grow" },
-      el("div", { class: "row" }, el("b", {}, l.name), el("small", {}, pct(l.rateBp))),
+      el(
+        "div",
+        { class: "row" },
+        el("b", {}, l.name),
+        el("small", {}, pct(rateOn(l, today)) + (l.rates.length ? " · " + T("плав.") : ""))
+      ),
       el(
         "small",
         {},
@@ -189,7 +227,14 @@ function loanScreen(v: HTMLElement, l: Loan) {
     paid = interestPaid(l, year);
   const rows: [string, string][] = [
     [T("Сумма кредита"), money(l.principal, l.cur)],
-    [T("Ставка"), pct(l.rateBp) + " · " + kindName(l.kind)],
+    [
+      T("Ставка"),
+      (l.rates.length
+        ? T("сейчас ") + pct(rateOn(l, today)) + " · " + T("плавающая")
+        : pct(l.rateBp)) +
+        " · " +
+        kindName(l.kind),
+    ],
     [T("Срок по договору"), l.term + " " + T("мес.") + " · " + T("до ") + ru(maturity(l))],
     [
       st.owedFrom === "account" ? T("Долг по счёту сейчас") : T("Долг по плану сейчас"),
@@ -287,7 +332,16 @@ function scheduleTable(l: Loan, plan: Schedule) {
       plan.rows.findIndex(r => r.date >= today)
     ),
     shown = all ? plan.rows : plan.rows.slice(Math.max(0, from - 1), from + 12),
-    head = [T("№"), T("Дата"), T("Платёж"), T("Тело"), T("Проценты"), T("Остаток")];
+    floating = l.rates.length > 0,
+    head = [
+      T("№"),
+      T("Дата"),
+      ...(floating ? [T("Ставка")] : []),
+      T("Платёж"),
+      T("Тело"),
+      T("Проценты"),
+      T("Остаток"),
+    ];
   return el(
     "div",
     {},
@@ -307,6 +361,7 @@ function scheduleTable(l: Loan, plan: Schedule) {
             },
             el("td", {}, String(r.n)),
             el("td", {}, ru(r.date)),
+            floating ? el("td", {}, pct(r.rateBp)) : null,
             el("td", {}, money(r.total, l.cur)),
             el("td", {}, money(r.principal + r.extra, l.cur)),
             el("td", {}, money(r.interest, l.cur)),
@@ -336,6 +391,7 @@ function installmentSheet(l: Loan, r: Installment) {
     el("span", { class: "plan-tag" }, r.date < today ? T("Плановый, прошёл") : T("Плановый")),
     kv([
       [T("Долг до платежа"), money(r.begin, l.cur)],
+      [T("Ставка периода"), pct(r.rateBp)],
       [T("Тело"), money(r.principal, l.cur)],
       [T("Проценты"), money(r.interest, l.cur)],
       ...(r.extra ? ([[T("Доплата"), money(r.extra, l.cur)]] as [string, string][]) : []),
@@ -479,6 +535,7 @@ function scenariosSection(v: HTMLElement, l: Loan) {
                     strategy: "term",
                     regular: [{ from: today.slice(0, 7), amount: k }],
                     once: [],
+                    rates: [],
                   });
                   save();
                   late.draw();
@@ -486,6 +543,26 @@ function scenariosSection(v: HTMLElement, l: Loan) {
               },
               "+" + money(k, l.cur) + " " + T("в месяц")
             )
+          ),
+          el(
+            "button",
+            {
+              class: "sec",
+              onclick: () => {
+                const next = new Date(+today.slice(0, 4), +today.slice(5, 7), 1),
+                  month = next.getFullYear() + "-" + String(next.getMonth() + 1).padStart(2, "0");
+                saveScenario(l, {
+                  name: T("Ставка +2 п.п."),
+                  strategy: "payment",
+                  regular: [],
+                  once: [],
+                  rates: [{ from: month, rateBp: rateOn(l, today) + 200 }],
+                });
+                save();
+                late.draw();
+              },
+            },
+            T("Если ставка вырастет на 2 п.п.")
           )
         ),
         add
@@ -599,7 +676,8 @@ function scenarioForm(l: Loan, s?: Scenario) {
     }),
     error = el("p", { class: "out", hidden: true, role: "alert" }),
     regular = el("div", {}),
-    once = el("div", {});
+    once = el("div", {}),
+    rates = rateLines("month", s?.rates || []);
   const line = (box: HTMLElement, month: string, amount: number | null) => {
     const m = el("input", { type: "month", value: month, ariaLabel: T("С месяца") }),
       a = el("input", {
@@ -655,6 +733,20 @@ function scenarioForm(l: Loan, s?: Scenario) {
       { type: "button", class: "sec", onclick: () => line(regular, today.slice(0, 7), null) },
       T("＋ Изменение доплаты")
     ),
+    el("b", {}, T("Если изменится ставка")),
+    el(
+      "small",
+      { class: "plan-note" },
+      T(
+        "Что будет, если ставка станет другой с выбранного месяца: известные изменения после него не учитываются."
+      )
+    ),
+    rates.box,
+    el(
+      "button",
+      { type: "button", class: "sec", onclick: () => rates.add(today.slice(0, 7), null) },
+      T("＋ Изменение ставки")
+    ),
     el("b", {}, T("Разовые доплаты")),
     once,
     el(
@@ -673,6 +765,7 @@ function scenarioForm(l: Loan, s?: Scenario) {
               strategy,
               regular: read(regular).map(x => ({ from: x.month, amount: x.amount })),
               once: read(once),
+              rates: rates.read(),
             },
             problems = checkScenario(input);
           if (problems.length) {
@@ -755,7 +848,8 @@ function loanForm(l?: Loan) {
       ariaLabel: T("Разовая комиссия при выдаче"),
     }),
   };
-  const end = el("small", { class: "plan-note" });
+  const end = el("small", { class: "plan-note" }),
+    changes = rateLines("date", l?.rates || []);
   let kind = l?.kind || "annuity",
     cur = l?.cur || "BYN",
     acc = l?.acc ?? (debt.accs && debt.accs[0]) ?? "",
@@ -800,6 +894,20 @@ function loanForm(l?: Loan) {
     ),
     f.fee,
     f.initialFee,
+    el("b", {}, T("Плавающая ставка")),
+    el(
+      "small",
+      { class: "plan-note" },
+      T(
+        "Если ставка меняется (например, ставка рефинансирования плюс маржа), добавьте известные изменения: с какой даты и какая ставка. Будущие изменения можно проверить в сценариях."
+      )
+    ),
+    changes.box,
+    el(
+      "button",
+      { type: "button", class: "sec", onclick: () => changes.add(today, null) },
+      T("＋ Изменение ставки")
+    ),
     el("small", {}, T("Счёт долга (для фактических платежей)")),
     select(
       acc,
@@ -830,6 +938,7 @@ function loanForm(l?: Loan) {
               cur: acc && A[acc] ? A[acc].cur : cur,
               principal: parseAmount(f.principal.value),
               rateBp: Math.round(num(f.rate.value) * 100),
+              rates: changes.read(),
               kind,
               start: f.start.value,
               first: f.first.value,

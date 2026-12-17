@@ -8,7 +8,7 @@ provide({
   },
 });
 
-export const APPVER = "48.0";
+export const APPVER = "49.0";
 /* what the app can do: [group, [lines]], each text as [ru, en, be] */
 /** Group title in ru/en/be and its lines (each in ru/en/be). */
 /** Feature groups for the About screen: title and lines, in Russian; translations in i18n. */
@@ -37,7 +37,9 @@ export const FEATURES: [string, string[]][] = [
       N(
         "Цели накоплений: сумма, срок, сколько откладывать в месяц, прогноз; деньги на счёте делятся между целями без двойного счёта"
       ),
-      N("Кредиты: график платежей, аннуитет и дифференцированный, сверка с фактическими платежами"),
+      N(
+        "Кредиты: график платежей, аннуитет и дифференцированный, плавающая ставка, сверка с фактическими платежами"
+      ),
       N(
         "Досрочное погашение: регулярные и разовые доплаты, сравнение сценариев и сэкономленных процентов"
       ),

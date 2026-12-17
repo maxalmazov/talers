@@ -192,6 +192,7 @@ def loans_ui(b):
     g.evaluate("closeSheet()")
 
     # scenarios: a quick one, then one-off payments with the lower-payment strategy
+    assert g.locator("main button", has_text="Если ставка вырастет").count() == 1
     g.locator("main button", has_text="в месяц").first.click(); g.wait_for_timeout(150)
     cmp = g.evaluate("loanComparison(db.loans[0]).map(c=>[c.payments,c.interestSaved])")
     assert len(cmp) == 2 and cmp[1][1] > 0 and cmp[1][0] <= 12, cmp
@@ -209,6 +210,17 @@ def loans_ui(b):
     assert cmp[2] == [12, 611191], cmp  # the reference value of tests/plan_test.mjs
     assert g.locator("main .plan-table").nth(1).locator("tr").count() == 4
     assert "На 1 доплаты" in g.inner_text("main")
+    # a "what if the rate rises" scenario: 12 % becomes 18 % from June (reference of tests/plan_test.mjs)
+    g.click("text=＋ Сценарий")
+    sheet_fill(g, {"Название": "Рост ставки"})
+    g.locator("#sheet .scenario-line .link").first.click()
+    g.click("#sheet >> text=＋ Изменение ставки")
+    g.locator("#sheet .rate-line input[type=month]").fill("2027-06")
+    g.locator("#sheet .rate-line input[aria-label='Ставка, %']").fill("18")
+    g.click("#sheet .main"); g.wait_for_timeout(150)
+    assert g.evaluate("db.loans[0].scenarios[2].rates") == [{"from": "2027-06", "rateBp": 1800}]
+    cmp = g.evaluate("loanComparison(db.loans[0]).map(c=>[c.schedule.interest,c.interestSaved])")
+    assert cmp[3] == [753823, 661853 - 753823], cmp
 
     # linking the loan account and the interest category; actual payments come from the records
     g.click("main >> text=Изменить")
@@ -232,6 +244,22 @@ def loans_ui(b):
     assert g.evaluate("JSON.stringify(db.tx)") == tx, "records untouched"
     assert g.evaluate("currentTerms(db.loans[0]).principal") == 920000
     assert g.evaluate(worth) == before - 9000, "net worth moves only with records"
+
+    # a floating rate in the loan itself: known changes by date
+    g.click("main >> text=Изменить")
+    g.click("#sheet >> text=＋ Изменение ставки")
+    g.locator("#sheet .rate-line input[type=date]").fill("2027-06-15")
+    g.locator("#sheet .rate-line input[aria-label='Ставка, %']").fill("18")
+    g.click("#sheet .main"); g.wait_for_timeout(150)
+    assert g.evaluate("db.loans[0].rates") == [{"from": "2027-06-15", "rateBp": 1800}]
+    rates = g.evaluate("loanState(db.loans[0]).plan.rows.map(r=>r.rateBp)")
+    assert rates[:6] == [1200] * 6 and set(rates[6:]) == {1800}, rates
+    assert "плавающая" in g.inner_text("main") and "18 %" in g.inner_text("main .plan-table")
+    g.click("main >> text=Изменить")
+    g.locator("#sheet .rate-line input[aria-label='Ставка, %']").fill("abc")
+    g.click("#sheet .main")
+    assert "Проверьте изменения ставки" in g.inner_text("#sheet"); g.evaluate("closeSheet()")
+    assert g.evaluate("db.loans[0].rates") == [{"from": "2027-06-15", "rateBp": 1800}]
 
     # invalid input never saves
     g.click("main >> text=Изменить"); sheet_fill(g, {"Ставка, % годовых": "1000000"}); g.click("#sheet .main")

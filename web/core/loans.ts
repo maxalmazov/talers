@@ -6,6 +6,7 @@ import {
   type Installment,
   type LoanKind,
   type LoanTerms,
+  type RateChange,
   type Schedule,
   type Strategy,
   LoanError,
@@ -22,7 +23,7 @@ import {
  * reading as the "Loan service" chart (stats-loan.ts).
  */
 
-export type { Installment, LoanKind, Schedule, Strategy };
+export type { Installment, LoanKind, RateChange, Schedule, Strategy };
 
 export interface Scenario {
   id: string;
@@ -32,6 +33,8 @@ export interface Scenario {
   regular: { from: string; amount: number }[];
   /** one-off extra payments, with the payment of that month */
   once: { month: string; amount: number }[];
+  /** "what if" rate changes from a month (YYYY-MM) on, on top of the loan's own */
+  rates?: { from: string; rateBp: number }[];
 }
 
 export interface Reconciliation {
@@ -51,8 +54,10 @@ export interface Loan {
   cur: string;
   /** original principal, minor units */
   principal: number;
-  /** annual nominal rate, basis points */
+  /** annual nominal rate at the start, basis points */
   rateBp: number;
+  /** a floating rate: the known changes, by date */
+  rates: RateChange[];
   kind: LoanKind;
   /** loan start (money received) */
   start: string;
@@ -82,6 +87,7 @@ export function loans(): Loan[] {
     if (!l.id) l.id = uid();
     if (!Array.isArray(l.recon)) l.recon = [];
     if (!Array.isArray(l.scenarios)) l.scenarios = [];
+    if (!Array.isArray(l.rates)) l.rates = [];
     for (const s of l.scenarios) {
       if (!Array.isArray(s.regular)) s.regular = [];
       if (!Array.isArray(s.once)) s.once = [];
@@ -121,6 +127,7 @@ export function currentTerms(l: Loan): LoanTerms | null {
     day: l.day,
     fee: l.fee,
     initialFee: l.initialFee,
+    rateChanges: [...l.rates].sort((a, b) => a.from.localeCompare(b.from)),
   };
   if (!r) return base;
   const done = paymentsBy(l, r.date);
@@ -187,14 +194,43 @@ export function loanState(l: Loan, bal: Record<string, number> = balances()): Lo
   };
 }
 
+/**
+ * The loan's rate changes with a scenario's "what if" ones: known changes before the scenario's
+ * first one stay, later ones give way to it.
+ */
+export function scenarioRates(l: Loan, s: Scenario): RateChange[] | undefined {
+  if (!s.rates?.length) return undefined;
+  const own = s.rates.map(c => ({ from: c.from + "-01", rateBp: c.rateBp })),
+    first = own.map(c => c.from).sort()[0];
+  return [...l.rates.filter(c => c.from < first), ...own].sort((a, b) =>
+    a.from.localeCompare(b.from)
+  );
+}
+
 /** Every scenario of the loan against the plan without extra payments. */
 export function loanComparison(l: Loan) {
   const t = currentTerms(l);
   if (!t) return [];
   return compare(t, [
     { name: "" },
-    ...l.scenarios.map(s => ({ name: s.name, extra: scenarioExtra(s, t) })),
+    ...l.scenarios.map(s => ({
+      name: s.name,
+      extra: scenarioExtra(s, t),
+      rateChanges: scenarioRates(l, s),
+    })),
   ]);
+}
+
+/** The rate in force on a date. */
+export function rateOn(l: Loan, date: string): number {
+  let rate = l.rateBp,
+    at = "";
+  for (const c of l.rates)
+    if (c.from <= date && c.from >= at) {
+      at = c.from;
+      rate = c.rateBp;
+    }
+  return rate;
 }
 
 /** What the records say was paid in a month: principal to the account, interest in the category, in the loan's currency. */
@@ -229,6 +265,7 @@ export interface LoanInput {
   cur: string;
   principal: number;
   rateBp: number;
+  rates: RateChange[];
   kind: LoanKind;
   start: string;
   first: string;
@@ -255,11 +292,14 @@ export function checkLoan(x: LoanInput): string[] {
   else if (x.first < x.start) out.push(N("Первый платёж не может быть раньше выдачи"));
   if (!(x.day >= 1 && x.day <= 31)) out.push(N("День платежа от 1 до 31"));
   if (!(x.fee >= 0 && x.initialFee >= 0)) out.push(N("Комиссии не могут быть отрицательными"));
+  for (const c of x.rates)
+    if (!date(c.from) || !(Number.isSafeInteger(c.rateBp) && c.rateBp >= 0 && c.rateBp <= 100000))
+      out.push(N("Проверьте изменения ставки"));
   if (x.acc && A[x.acc] && A[x.acc].cur !== x.cur)
     out.push(N("Валюта кредита и счёта должна совпадать"));
   if (!out.length) {
     try {
-      schedule({ ...x, payments: x.term });
+      schedule({ ...x, payments: x.term, rateChanges: x.rates });
     } catch (e) {
       if (e instanceof LoanError)
         out.push(N("С такими условиями кредит не гасится: платёж меньше процентов"));
@@ -303,12 +343,17 @@ export interface ScenarioInput {
   strategy: Strategy;
   regular: { from: string; amount: number }[];
   once: { month: string; amount: number }[];
+  rates: { from: string; rateBp: number }[];
 }
 export function checkScenario(s: ScenarioInput): string[] {
   const out: string[] = [],
     month = (m: string) => /^\d{4}-\d\d$/.test(m);
   if (!s.name.trim()) out.push(N("Введите название"));
-  if (!s.regular.length && !s.once.length) out.push(N("Добавьте хотя бы одну доплату"));
+  if (!s.regular.length && !s.once.length && !s.rates.length)
+    out.push(N("Добавьте доплату или изменение ставки"));
+  for (const r of s.rates)
+    if (!month(r.from) || !(Number.isSafeInteger(r.rateBp) && r.rateBp >= 0 && r.rateBp <= 100000))
+      out.push(N("Проверьте изменения ставки"));
   for (const r of s.regular)
     if (!month(r.from) || !(Number.isSafeInteger(r.amount) && r.amount >= 0))
       out.push(N("Проверьте регулярные доплаты"));

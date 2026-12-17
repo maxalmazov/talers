@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="by.finance.app" android:versionCode="48" android:versionName="48.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="by.finance.app" android:versionCode="49" android:versionName="49.0">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="33"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>

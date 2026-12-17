@@ -12,7 +12,11 @@
  * - an extra payment goes entirely to principal on the date of the regular payment it is made with;
  *   after it either the payment is worked out again over the remaining payments ("payment") or the
  *   payment stays and the loan ends sooner ("term");
- * - a monthly fee is added to every payment, a one-off fee is paid at the start.
+ * - a monthly fee is added to every payment, a one-off fee is paid at the start;
+ * - a floating rate is a list of changes by date: a new rate applies to the interest of every
+ *   period (from one payment date to the next) that starts on or after its date; when it changes,
+ *   an annuity payment is worked out again over the payments left, a differentiated loan keeps its
+ *   principal part. Rates after the last known change are assumed to stay.
  * Banks differ (actual/365 day counts, rounding, when extra payments are applied): the result is an
  * estimate, not the bank's schedule.
  */
@@ -36,6 +40,13 @@ export interface LoanTerms {
   fee?: number;
   /** fee paid once at the start, minor units */
   initialFee?: number;
+  /** a floating rate: from a date (YYYY-MM-DD) on, another annual rate in basis points */
+  rateChanges?: RateChange[];
+}
+
+export interface RateChange {
+  from: string;
+  rateBp: number;
 }
 
 /** Extra payments: `regular` from payment number `from` on (until a later entry changes it, 0 stops it), `once` on one payment. */
@@ -48,6 +59,8 @@ export interface Extra {
 export interface Installment {
   n: number;
   date: string;
+  /** annual rate of this period, basis points */
+  rateBp: number;
   begin: number;
   /** regular payment of principal and interest, without fee and extra */
   payment: number;
@@ -119,6 +132,22 @@ export function checkTerms(t: LoanTerms): void {
   if (t.fee != null && !int(t.fee, 0)) throw new LoanError("fee");
   if (t.initialFee != null && !int(t.initialFee, 0)) throw new LoanError("fee");
   if (t.kind !== "annuity" && t.kind !== "diff") throw new LoanError("kind");
+  for (const c of t.rateChanges || [])
+    if (!/^\d{4}-\d\d-\d\d$/.test(c.from || "") || !int(c.rateBp, 0) || c.rateBp > 100000)
+      throw new LoanError("rate");
+}
+
+/** The rate of the period that ends with payment n: the last change dated on or before the day the period starts. */
+export function rateFor(t: LoanTerms, n: number): number {
+  const starts = paymentDate(t.first, n - 2, t.day);
+  let rate = t.rateBp,
+    at = "";
+  for (const c of t.rateChanges || [])
+    if (c.from <= starts && c.from >= at) {
+      at = c.from;
+      rate = c.rateBp;
+    }
+  return rate;
 }
 
 /** The extra payment made with payment number n. */
@@ -149,13 +178,20 @@ export function schedule(t: LoanTerms, x?: Extra): Schedule {
   const strategy = x?.strategy || "term",
     fee = t.fee || 0,
     rows: Installment[] = [];
-  let balance = t.principal,
+  let rate = rateFor(t, 1),
+    balance = t.principal,
     left = t.payments,
-    payment = t.kind === "annuity" ? annuityPayment(balance, t.rateBp, left) : 0,
+    payment = t.kind === "annuity" ? annuityPayment(balance, rate, left) : 0,
     part = t.kind === "diff" ? divRound(balance, left) : 0;
   for (let n = 1; balance > 0; n++) {
+    const now = rateFor(t, n);
+    if (now !== rate) {
+      /* a new rate: the annuity payment is worked out again over the payments left */
+      rate = now;
+      if (t.kind === "annuity" && left > 1) payment = annuityPayment(balance, rate, left);
+    }
     const begin = balance,
-      interest = monthInterest(balance, t.rateBp),
+      interest = monthInterest(balance, rate),
       last = left <= 1;
     let principal: number;
     if (t.kind === "annuity") {
@@ -168,6 +204,7 @@ export function schedule(t: LoanTerms, x?: Extra): Schedule {
     rows.push({
       n,
       date: paymentDate(t.first, n - 1, t.day),
+      rateBp: rate,
       begin,
       payment: principal + interest,
       principal,
@@ -183,12 +220,12 @@ export function schedule(t: LoanTerms, x?: Extra): Schedule {
     if (extra > 0 && balance > 0) {
       /* the extra payment changes what is left to repay */
       if (strategy === "payment") {
-        if (t.kind === "annuity") payment = annuityPayment(balance, t.rateBp, left);
+        if (t.kind === "annuity") payment = annuityPayment(balance, rate, left);
         else part = divRound(balance, left);
       } else {
         /* term: the payment stays; the number of payments left shrinks with the balance */
         if (t.kind === "diff") left = Math.max(1, Math.ceil(balance / part));
-        else left = remainingAnnuityPayments(balance, t.rateBp, payment);
+        else left = remainingAnnuityPayments(balance, rate, payment);
       }
     }
   }
@@ -229,9 +266,15 @@ export interface Comparison {
   costDifference: number;
 }
 
-/** Each scenario against the first one (the baseline). */
-export function compare(t: LoanTerms, scenarios: { name: string; extra?: Extra }[]): Comparison[] {
-  const all = scenarios.map(s => ({ name: s.name, schedule: schedule(t, s.extra) })),
+/** Each scenario against the first one (the baseline); a scenario may assume other rate changes. */
+export function compare(
+  t: LoanTerms,
+  scenarios: { name: string; extra?: Extra; rateChanges?: RateChange[] }[]
+): Comparison[] {
+  const all = scenarios.map(s => ({
+      name: s.name,
+      schedule: schedule(s.rateChanges ? { ...t, rateChanges: s.rateChanges } : t, s.extra),
+    })),
     base = all[0].schedule;
   return all.map(s => ({
     ...s,

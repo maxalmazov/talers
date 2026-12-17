@@ -1829,10 +1829,6 @@ export const DICT: Record<string, [string, string]> = {
     "Differentiated: payments go down",
     "Дыферэнцаваны: плацёж змяншаецца",
   ],
-  "Добавьте хотя бы одну доплату": [
-    "Add at least one extra payment",
-    "Дадайце хоць бы адну даплату",
-  ],
   "Долг до платежа": ["Owed before", "Доўг да плацяжу"],
   "Долг по плану сейчас": ["Owed now (plan)", "Доўг па плане зараз"],
   "Долг по счёту сейчас": ["Owed now (account)", "Доўг па рахунку зараз"],
@@ -1981,11 +1977,6 @@ export const DICT: Record<string, [string, string]> = {
   ],
   "Уплачено процентов в {year}": ["Interest paid in {year}", "Заплачана працэнтаў у {year}"],
   "Цели и кредиты": ["Goals and loans", "Мэты і крэдыты"],
-  "Это оценка, а не график банка. Проценты за месяц: остаток × ставка ÷ 12, округление до копейки; последний платёж закрывает долг. Доплата идёт в погашение тела в день платежа. Банки считают по-разному (по дням, другие правила досрочного погашения): сверяйте с графиком банка.":
-    [
-      "This is an estimate, not the bank's schedule. Interest per month: balance × rate ÷ 12, rounded to a cent; the last payment closes the loan. An extra payment repays principal on the payment date. Banks differ (daily interest, other early-repayment rules): compare with your bank's schedule.",
-      "Гэта ацэнка, а не графік банка. Працэнты за месяц: астатак × стаўка ÷ 12, акругленне да капейкі; апошні плацёж закрывае доўг. Даплата ідзе ў пагашэнне цела ў дзень плацяжу. Банкі лічаць па-рознаму (па днях, іншыя правілы датэрміновага пагашэння): звярайце з графікам банка.",
-    ],
   "в месяц": ["a month", "у месяц"],
   "до ": ["until ", "да "],
   "мес.": ["mo.", "мес."],
@@ -2001,13 +1992,49 @@ export const DICT: Record<string, [string, string]> = {
       "Savings goals: amount, date, how much to save a month, a forecast; money on an account is shared between goals without counting it twice",
       "Мэты назапашванняў: сума, тэрмін, колькі адкладваць у месяц, прагноз; грошы на рахунку дзеляцца паміж мэтамі без падвойнага ліку",
     ],
-  "Кредиты: график платежей, аннуитет и дифференцированный, сверка с фактическими платежами": [
-    "Loans: payment schedule, annuity and differentiated, checking against actual payments",
-    "Крэдыты: графік плацяжоў, ануітэт і дыферэнцаваны, зверка з фактычнымі плацяжамі",
-  ],
+  "Кредиты: график платежей, аннуитет и дифференцированный, плавающая ставка, сверка с фактическими платежами":
+    [
+      "Loans: payment schedule, annuity and differentiated, floating rate, checking against actual payments",
+      "Крэдыты: графік плацяжоў, ануітэт і дыферэнцаваны, плаваючая стаўка, зверка з фактычнымі плацяжамі",
+    ],
   "Досрочное погашение: регулярные и разовые доплаты, сравнение сценариев и сэкономленных процентов":
     [
       "Early repayment: regular and one-off extra payments, comparing scenarios and the interest saved",
       "Датэрміновае пагашэнне: рэгулярныя і разовыя даплаты, параўнанне сцэнарыяў і зэканомленых працэнтаў",
     ],
+  /* screens/loans: floating rate */
+  "Добавьте доплату или изменение ставки": [
+    "Add an extra payment or a rate change",
+    "Дадайце даплату або змену стаўкі",
+  ],
+  "Если изменится ставка": ["If the rate changes", "Калі зменіцца стаўка"],
+  "Если ставка вырастет на 2 п.п.": [
+    "If the rate rises by 2 points",
+    "Калі стаўка вырасце на 2 п.п.",
+  ],
+  "Если ставка меняется (например, ставка рефинансирования плюс маржа), добавьте известные изменения: с какой даты и какая ставка. Будущие изменения можно проверить в сценариях.":
+    [
+      "If the rate floats (for example, the refinancing rate plus a margin), add the known changes: from which date and what rate. Future changes can be tried in scenarios.",
+      "Калі стаўка мяняецца (напрыклад, стаўка рэфінансавання плюс маржа), дадайце вядомыя змены: з якой даты і якая стаўка. Будучыя змены можна праверыць у сцэнарыях.",
+    ],
+  "Плавающая ставка": ["Floating rate", "Плаваючая стаўка"],
+  "Проверьте изменения ставки": ["Check the rate changes", "Праверце змены стаўкі"],
+  "С даты": ["From date", "З даты"],
+  "Ставка +2 п.п.": ["Rate +2 points", "Стаўка +2 п.п."],
+  "Ставка периода": ["Rate of the period", "Стаўка перыяду"],
+  "Ставка, %": ["Rate, %", "Стаўка, %"],
+  "Что будет, если ставка станет другой с выбранного месяца: известные изменения после него не учитываются.":
+    [
+      "What happens if the rate becomes different from the chosen month: known changes after it are ignored.",
+      "Што будзе, калі стаўка стане іншай з выбранага месяца: вядомыя змены пасля яго не ўлічваюцца.",
+    ],
+  "Это оценка, а не график банка. Проценты за месяц: остаток × ставка ÷ 12, округление до копейки; последний платёж закрывает долг. Доплата идёт в погашение тела в день платежа. Плавающая ставка: новая ставка действует с процентного периода, который начинается в день изменения или позже; аннуитетный платёж тогда пересчитывается на оставшийся срок, а после последнего известного изменения ставка считается неизменной. Банки считают по-разному (по дням, другие правила досрочного погашения): сверяйте с графиком банка.":
+    [
+      "This is an estimate, not the bank's schedule. Interest per month: balance × rate ÷ 12, rounded to a cent; the last payment closes the loan. An extra payment repays principal on the payment date. Floating rate: a new rate applies from the interest period that starts on the change date or later; an annuity payment is then worked out again over the remaining term, and after the last known change the rate is assumed to stay. Banks differ (daily interest, other early-repayment rules): compare with your bank's schedule.",
+      "Гэта ацэнка, а не графік банка. Працэнты за месяц: астатак × стаўка ÷ 12, акругленне да капейкі; апошні плацёж закрывае доўг. Даплата ідзе ў пагашэнне цела ў дзень плацяжу. Плаваючая стаўка: новая стаўка дзейнічае з працэнтнага перыяду, які пачынаецца ў дзень змены або пазней; ануітэтны плацёж тады пералічваецца на тэрмін, што застаўся, а пасля апошняй вядомай змены стаўка лічыцца нязменнай. Банкі лічаць па-рознаму (па днях, іншыя правілы датэрміновага пагашэння): звярайце з графікам банка.",
+    ],
+  "плав.": ["float.", "плав."],
+  плавающая: ["floating", "плаваючая"],
+  "сейчас ": ["now ", "зараз "],
+  "＋ Изменение ставки": ["＋ Rate change", "＋ Змена стаўкі"],
 };

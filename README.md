@@ -166,7 +166,11 @@ the rate in basis points. Model, shown in the app with every schedule:
 - extra payments repay principal on a payment date; after one either the payment is worked out again over the
   remaining payments ("lower payment") or the payment stays and the loan ends sooner ("shorter term");
 - a fee with every payment and a one-off fee at the start are added to the totals;
-- not modelled: grace periods, payment holidays, daily interest, floating rates, insurance.
+- a floating rate is a list of known changes by date: a new rate applies to every interest period that starts on or
+  after its date; an annuity payment is then worked out again over the payments left (a differentiated loan keeps its
+  principal part); after the last known change the rate is assumed to stay. Scenarios can assume other future rates
+  ("what if it rises by 2 points"): known changes after a scenario's first change give way to it;
+- not modelled: grace periods, payment holidays, daily interest, insurance.
 
 Scenarios (regular extra payments from a month that can change or stop later, one-off payments by month, a strategy)
 are compared with the plan without extra payments: payment, interest, payoff date, payments saved, interest saved,
