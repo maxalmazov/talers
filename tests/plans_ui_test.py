@@ -199,7 +199,7 @@ def loans_ui(b):
     g.click("text=＋ Сценарий")
     sheet_fill(g, {"Название": "Премия"})
     choose(g, 0, "Уменьшить платёж")
-    g.locator("#sheet .scenario-line .link").first.click()  # no regular payment
+    g.locator("#sheet .scenario-line .line-x").first.click()  # no regular payment
     g.click("text=＋ Разовая доплата")
     g.locator("#sheet .scenario-line input[type=month]").first.fill("2027-03")
     g.locator("#sheet .scenario-line input[aria-label='Сумма']").first.fill("10000")
@@ -208,12 +208,12 @@ def loans_ui(b):
     assert [sc["strategy"], sc["once"], sc["regular"]] == ["payment", [{"month": "2027-03", "amount": 1000000}], []], sc
     cmp = g.evaluate("loanComparison(db.loans[0]).map(c=>[c.payments,c.schedule.interest])")
     assert cmp[2] == [12, 611191], cmp  # the reference value of tests/plan_test.mjs
-    assert g.locator("main .plan-table").nth(1).locator("tr").count() == 4
+    assert g.locator("main .plan-table:not(.paid-table)").nth(1).locator("tr").count() == 4
     assert "На 1 доплаты" in g.inner_text("main")
     # a "what if the rate rises" scenario: 12 % becomes 18 % from June (reference of tests/plan_test.mjs)
     g.click("text=＋ Сценарий")
     sheet_fill(g, {"Название": "Рост ставки"})
-    g.locator("#sheet .scenario-line .link").first.click()
+    g.locator("#sheet .scenario-line .line-x").first.click()
     g.click("#sheet >> text=＋ Изменение ставки")
     g.locator("#sheet .rate-line input[type=month]").fill("2027-06")
     g.locator("#sheet .rate-line input[aria-label='Ставка, %']").fill("18")
@@ -254,7 +254,7 @@ def loans_ui(b):
     assert g.evaluate("db.loans[0].rates") == [{"from": "2027-06-15", "rateBp": 1800}]
     rates = g.evaluate("loanState(db.loans[0]).plan.rows.map(r=>r.rateBp)")
     assert rates[:6] == [1200] * 6 and set(rates[6:]) == {1800}, rates
-    assert "плавающая" in g.inner_text("main") and "18 %" in g.inner_text("main .plan-table")
+    assert "плавающая" in g.inner_text("main") and "18 %" in g.inner_text("main .plan-table:not(.paid-table)")
     g.click("main >> text=Изменить")
     g.locator("#sheet .rate-line input[aria-label='Ставка, %']").fill("abc")
     g.click("#sheet .main")

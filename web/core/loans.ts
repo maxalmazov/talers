@@ -78,6 +78,19 @@ export interface Loan {
   recon: Reconciliation[];
   scenarios: Scenario[];
   created: string;
+  /** what the user said about transfers to the account, by record id */
+  marks: Record<string, PayMark>;
+  /** what an early repayment shortens: the term (default) or the payment */
+  earlyStrategy?: Strategy;
+}
+
+/**
+ * A transfer to the loan account, as the user marked it: "own" — a payment of this loan;
+ * "early" — of this loan, `early` of it (all of it when missing) repays early; "not" — not this loan.
+ */
+export interface PayMark {
+  as: "own" | "early" | "not";
+  early?: number;
 }
 
 /** The loans, made usable whatever was stored; nothing is dropped. */
@@ -88,6 +101,7 @@ export function loans(): Loan[] {
     if (!Array.isArray(l.recon)) l.recon = [];
     if (!Array.isArray(l.scenarios)) l.scenarios = [];
     if (!Array.isArray(l.rates)) l.rates = [];
+    if (!l.marks || typeof l.marks !== "object" || Array.isArray(l.marks)) l.marks = {};
     for (const s of l.scenarios) {
       if (!Array.isArray(s.regular)) s.regular = [];
       if (!Array.isArray(s.once)) s.once = [];
@@ -118,17 +132,7 @@ export function paymentsBy(l: Loan, date: string): number {
  */
 export function currentTerms(l: Loan): LoanTerms | null {
   const r = l.recon[l.recon.length - 1];
-  const base: LoanTerms = {
-    principal: l.principal,
-    rateBp: l.rateBp,
-    payments: l.term,
-    kind: l.kind,
-    first: l.first,
-    day: l.day,
-    fee: l.fee,
-    initialFee: l.initialFee,
-    rateChanges: [...l.rates].sort((a, b) => a.from.localeCompare(b.from)),
-  };
+  const base = contractTerms(l);
   if (!r) return base;
   const done = paymentsBy(l, r.date);
   if (r.balance <= 0 || done >= l.term) return null; // repaid
@@ -138,6 +142,21 @@ export function currentTerms(l: Loan): LoanTerms | null {
     payments: l.term - done,
     first: paymentDate(l.first, done, l.day),
     initialFee: 0,
+  };
+}
+
+/** The terms of the contract as signed, whatever was checked since. */
+export function contractTerms(l: Loan): LoanTerms {
+  return {
+    principal: l.principal,
+    rateBp: l.rateBp,
+    payments: l.term,
+    kind: l.kind,
+    first: l.first,
+    day: l.day,
+    fee: l.fee,
+    initialFee: l.initialFee,
+    rateChanges: [...l.rates].sort((a, b) => a.from.localeCompare(b.from)),
   };
 }
 
@@ -157,31 +176,220 @@ export function scenarioExtra(s: Scenario, t: LoanTerms): Extra {
   };
 }
 
+/* ===== Actual payments: transfers to the loan account, shared out between the loans on it ===== */
+
+export interface LoanPayment {
+  tx: Tx;
+  /** in the loan's currency, minor units */
+  amount: number;
+  /** the part that repays early */
+  early: number;
+  /** how it came to this loan: marked by the user, the only loan on the account, or matched */
+  how: "mark" | "only" | "auto";
+}
+export interface LoanBook {
+  by: Map<string, LoanPayment[]>;
+  /** transfers to a loan account that no loan takes (several loans, none fits, or all said "not") */
+  loose: Tx[];
+}
+
+const dayNo = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+const contractDates = (l: Loan) =>
+  Array.from({ length: l.term }, (_, k) => paymentDate(l.first, k, l.day));
+/** The contract payment a date belongs to: the nearest payment date (the earlier one on a tie). */
+function nearest(dates: string[], date: string): number {
+  const d = dayNo(date);
+  let best = 0;
+  dates.forEach((x, k) => {
+    if (Math.abs(dayNo(x) - d) < Math.abs(dayNo(dates[best]) - d)) best = k;
+  });
+  return best;
+}
+function contractRows(l: Loan): Installment[] {
+  try {
+    return schedule(contractTerms(l)).rows;
+  } catch {
+    return [];
+  }
+}
+/** A transfer in the loan's currency: what reached the account, or its value at today's rate. */
+export function paidIn(l: Loan, x: Tx): number {
+  if (l.acc && A[l.acc] && A[l.acc].cur === l.cur) return x.toAmt ?? x.amt;
+  return Math.round(x.byn / ((db.rates[l.cur] || 1) as number));
+}
+/** The loan's own period: from the start to a month and a half after its last payment. */
+const during = (l: Loan, date: string) => date >= l.start && dayNo(date) <= dayNo(maturity(l)) + 45;
+
+/**
+ * Who each transfer to a loan account belongs to. A loan the user marked takes it; otherwise the
+ * only loan on the account in its period; with several, the one whose contract payment is nearest
+ * in date and amount (days ÷ 30 + relative difference from the planned principal). Records are
+ * never changed; marks live in the loans.
+ */
+export function loanBook(all: Loan[] = loans()): LoanBook {
+  const by = new Map<string, LoanPayment[]>(all.map(l => [l.id, []])),
+    loose: Tx[] = [],
+    accs = new Set(all.filter(l => l.acc && A[l.acc]).map(l => l.acc)),
+    rows = new Map<string, Installment[]>(),
+    dates = new Map<string, string[]>();
+  const score = (l: Loan, x: Tx) => {
+    if (!dates.has(l.id)) dates.set(l.id, contractDates(l));
+    if (!rows.has(l.id)) rows.set(l.id, contractRows(l));
+    const ds = dates.get(l.id)!,
+      k = nearest(ds, x.date),
+      planned = rows.get(l.id)![k]?.principal || 0;
+    return (
+      Math.abs(dayNo(ds[k]) - dayNo(x.date)) / 30 +
+      Math.abs(paidIn(l, x) - planned) / Math.max(planned, 1)
+    );
+  };
+  for (const x of db.tx) {
+    if (x.type !== TRF || !x.to || !accs.has(x.to) || x.acc === x.to) continue;
+    const here = all.filter(l => l.acc === x.to);
+    let owner = here.find(l => l.marks[x.id] && l.marks[x.id].as !== "not"),
+      how: LoanPayment["how"] = "mark";
+    if (!owner) {
+      const free = here.filter(l => l.marks[x.id]?.as !== "not" && during(l, x.date));
+      if (free.length === 1) [owner, how] = [free[0], "only"];
+      else if (free.length > 1) {
+        owner = free.map(l => [l, score(l, x)] as const).sort((a, b) => a[1] - b[1])[0][0];
+        how = "auto";
+      }
+    }
+    if (!owner) {
+      loose.push(x);
+      continue;
+    }
+    const m = owner.marks[x.id],
+      amount = paidIn(owner, x),
+      early = m?.as === "early" ? Math.max(0, Math.min(amount, m.early ?? amount)) : 0;
+    by.get(owner.id)!.push({ tx: x, amount, early, how });
+  }
+  return { by, loose };
+}
+
+/** Early repayments of the records, as extra payments of the current schedule. */
+export function actualExtra(l: Loan, book: LoanBook = loanBook()): Extra | undefined {
+  const t = currentTerms(l);
+  if (!t) return undefined;
+  const r = l.recon[l.recon.length - 1],
+    done = r ? paymentsBy(l, r.date) : 0,
+    ds = contractDates(l),
+    once: { n: number; amount: number }[] = [];
+  for (const p of book.by.get(l.id) || []) {
+    if (!p.early || (r && p.tx.date <= r.date)) continue;
+    const k = nearest(ds, p.tx.date);
+    if (k >= done) once.push({ n: k - done + 1, amount: p.early });
+  }
+  return once.length ? { strategy: l.earlyStrategy || "term", once } : undefined;
+}
+
+export interface PaidInstallment {
+  /** contract payment number, from 1 */
+  n: number;
+  date: string;
+  /** regular principal expected */
+  planned: number;
+  /** regular principal paid: the transfers less their early parts */
+  paid: number;
+  early: number;
+  payments: LoanPayment[];
+  status: "ok" | "less" | "more" | "missed" | "ahead";
+}
+
+/**
+ * The schedule next to the records: for each contract payment, the transfers nearest to it, from
+ * the first recorded payment (or the last check) on, up to the next payment.
+ */
+export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallment[] {
+  const mine = book.by.get(l.id) || [];
+  if (!mine.length) return [];
+  const ds = contractDates(l),
+    base = contractRows(l),
+    plan = loanState(l, balances(), book).plan,
+    planned = new Map((plan?.rows || []).map(r => [r.date, r.principal])),
+    buckets = ds.map(() => [] as LoanPayment[]),
+    r = l.recon[l.recon.length - 1];
+  for (const p of mine) buckets[nearest(ds, p.tx.date)].push(p);
+  const firstPaid = buckets.findIndex(b => b.length),
+    from = Math.max(firstPaid, r ? paymentsBy(l, r.date) : 0),
+    next = ds.findIndex(d => d >= today),
+    to = next < 0 ? ds.length - 1 : next;
+  const out: PaidInstallment[] = [];
+  for (let k = from; k <= to; k++) {
+    const pays = buckets[k],
+      early = pays.reduce((a, p) => a + p.early, 0),
+      paid = pays.reduce((a, p) => a + p.amount, 0) - early,
+      want = planned.get(ds[k]) ?? base[k]?.principal ?? 0,
+      tol = Math.max(100, Math.round(want / 100)),
+      status: PaidInstallment["status"] = !pays.length
+        ? ds[k] < today
+          ? "missed"
+          : "ahead"
+        : paid < want - tol
+          ? "less"
+          : paid > want + tol
+            ? "more"
+            : "ok";
+    out.push({ n: k + 1, date: ds[k], planned: want, paid, early, payments: pays, status });
+  }
+  return out;
+}
+
+/** Marks a transfer: this loan's payment, an early repayment (of `early`, all when missing) or another loan's. */
+export function markPayment(l: Loan, txId: string, as: PayMark["as"] | "", early?: number) {
+  for (const o of loans())
+    if (o !== l && o.acc === l.acc && as && as !== "not") delete o.marks[txId];
+  if (!as) delete l.marks[txId];
+  else l.marks[txId] = early != null && as === "early" ? { as, early } : { as };
+}
+
 export interface LoanState {
   terms: LoanTerms | null;
   plan: Schedule | null;
   /** principal owed today: the account balance when linked, otherwise the plan's */
   owed: number;
-  owedFrom: "account" | "plan" | "repaid";
+  owedFrom: "account" | "plan" | "repaid" | "records";
   next: Installment | null;
   error: string;
 }
 
-/** The plan and where it stands today. */
-export function loanState(l: Loan, bal: Record<string, number> = balances()): LoanState {
+/** The plan (with the early repayments of the records) and where it stands today. */
+export function loanState(
+  l: Loan,
+  bal: Record<string, number> = balances(),
+  book?: LoanBook
+): LoanState {
   let terms: LoanTerms | null = null,
     plan: Schedule | null = null,
     error = "";
   try {
     terms = currentTerms(l);
-    plan = terms ? schedule(terms) : null;
+    plan = terms ? schedule(terms, l.acc ? actualExtra(l, book || loanBook()) : undefined) : null;
   } catch (e) {
     error = e instanceof LoanError ? e.message : String(e);
   }
   const next = plan?.rows.find(r => r.date >= today) || null,
-    acc = l.acc && A[l.acc] && A[l.acc].cur === l.cur ? l.acc : "";
-  if (acc)
+    acc = l.acc && A[l.acc] && A[l.acc].cur === l.cur ? l.acc : "",
+    shared = !!acc && loans().filter(x => x.acc === acc).length > 1;
+  if (acc && !shared)
     return { terms, plan, owed: Math.max(0, -(bal[acc] || 0)), owedFrom: "account", next, error };
+  if (shared) {
+    /* several loans on one account: what this one started from less what was paid to it since */
+    const r = l.recon[l.recon.length - 1],
+      since = r ? r.date : "",
+      paid = ((book || loanBook()).by.get(l.id) || [])
+        .filter(p => !since || p.tx.date > since)
+        .reduce((a, p) => a + p.amount, 0);
+    return {
+      terms,
+      plan,
+      owed: Math.max(0, (r ? r.balance : l.principal) - paid),
+      owedFrom: "records",
+      next,
+      error,
+    };
+  }
   if (!plan) return { terms, plan, owed: 0, owedFrom: "repaid", next, error };
   const past = plan.rows.filter(r => r.date < today);
   return {
@@ -208,16 +416,20 @@ export function scenarioRates(l: Loan, s: Scenario): RateChange[] | undefined {
 }
 
 /** Every scenario of the loan against the plan without extra payments. */
-export function loanComparison(l: Loan) {
+export function loanComparison(l: Loan, book?: LoanBook) {
   const t = currentTerms(l);
   if (!t) return [];
+  const done = l.acc ? actualExtra(l, book || loanBook()) : undefined;
   return compare(t, [
-    { name: "" },
-    ...l.scenarios.map(s => ({
-      name: s.name,
-      extra: scenarioExtra(s, t),
-      rateChanges: scenarioRates(l, s),
-    })),
+    { name: "", extra: done },
+    ...l.scenarios.map(s => {
+      const x = scenarioExtra(s, t);
+      return {
+        name: s.name,
+        extra: { ...x, once: [...(x.once || []), ...(done?.once || [])] },
+        rateChanges: scenarioRates(l, s),
+      };
+    }),
   ]);
 }
 
@@ -239,13 +451,16 @@ export function actualIn(l: Loan, month: string): { principal: number; interest:
   const rate = (db.rates[l.cur] || 1) as number;
   let principal = 0,
     interest = 0;
-  for (const x of db.tx) {
-    if (monthOf(x.date) !== month) continue;
-    if (x.type === TRF && x.to === l.acc && x.acc !== l.acc)
-      principal += A[l.acc].cur === l.cur ? (x.toAmt ?? x.amt) : Math.round(x.byn / rate);
-    else if (l.cat && x.type === EXP && (x.cat === l.cat || root(x.cat) === l.cat))
+  for (const p of loanBook().by.get(l.id) || [])
+    if (monthOf(p.tx.date) === month) principal += p.amount;
+  for (const x of db.tx)
+    if (
+      monthOf(x.date) === month &&
+      l.cat &&
+      x.type === EXP &&
+      (x.cat === l.cat || root(x.cat) === l.cat)
+    )
       interest += Math.round(x.byn / rate);
-  }
   return { principal, interest };
 }
 
@@ -275,6 +490,7 @@ export interface LoanInput {
   initialFee: number;
   acc: string;
   cat: string;
+  earlyStrategy?: Strategy;
 }
 
 /** What is wrong with a loan as typed, as texts to translate. */
@@ -312,7 +528,7 @@ export function saveLoan(x: LoanInput, id?: string): Loan {
   const fields = { ...x, name: x.name.trim() };
   const l = id ? loanById(id) : undefined;
   if (l) return Object.assign(l, fields);
-  const made: Loan = { id: uid(), recon: [], scenarios: [], created: today, ...fields };
+  const made: Loan = { id: uid(), recon: [], scenarios: [], marks: {}, created: today, ...fields };
   loans().push(made);
   return made;
 }

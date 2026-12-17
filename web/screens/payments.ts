@@ -623,8 +623,8 @@ function ruleForm(r?: Rule, from?: Occurrence) {
       min: 0,
       max: 60,
       value: "",
-      placeholder: T("За сколько дней"),
-      ariaLabel: T("За сколько дней"),
+      placeholder: T("Своё: за сколько дней"),
+      ariaLabel: T("Своё: за сколько дней"),
     }),
   };
   let nth = base?.repeat.day?.kind === "weekday" ? base.repeat.day.nth : 1,
@@ -680,7 +680,7 @@ function ruleForm(r?: Rule, from?: Occurrence) {
   };
   const render = () => {
     const wds = WD.map((n, i) => [String(i), n]);
-    body.replaceChildren(
+    const parts = [
       el(
         "div",
         { class: "seg" },
@@ -729,7 +729,7 @@ function ruleForm(r?: Rule, from?: Occurrence) {
       freq === "custom"
         ? el(
             "div",
-            { class: "row scenario-line" },
+            { class: "pay-inline" },
             el("span", {}, T("Каждые")),
             f.every,
             select(
@@ -770,7 +770,7 @@ function ruleForm(r?: Rule, from?: Occurrence) {
             dayKind === "weekday"
               ? el(
                   "div",
-                  { class: "row scenario-line" },
+                  { class: "form-two" },
                   select(
                     String(nth),
                     [
@@ -787,35 +787,47 @@ function ruleForm(r?: Rule, from?: Occurrence) {
               : null
           )
         : null,
-      el("small", {}, T("Начало")),
-      f.start,
-      el("small", {}, T("Окончание (необязательно)")),
-      f.end,
+      el(
+        "div",
+        { class: "form-two" },
+        el("label", {}, el("small", {}, T("Начало")), f.start),
+        el("label", {}, el("small", {}, T("Окончание (необязательно)")), f.end)
+      ),
       f.count,
       summary,
       el("b", {}, T("Напоминания")),
       el(
         "div",
-        { class: "goal-actions" },
-        ...[0, 1, 3, 7].map(d =>
-          el(
-            "button",
-            {
-              type: "button",
-              class: "sec pay-toggle" + (remind.includes(d) ? " on" : ""),
-              ariaPressed: String(remind.includes(d)),
-              onclick: () => {
-                remind = remind.includes(d) ? remind.filter(x => x !== d) : [...remind, d];
-                render();
+        { class: "pay-chips" },
+        ...[...new Set([0, 1, 3, 7, ...remind])]
+          .sort((a, b) => a - b)
+          .map(d =>
+            el(
+              "button",
+              {
+                type: "button",
+                class: "chip" + (remind.includes(d) ? " on" : ""),
+                ariaPressed: String(remind.includes(d)),
+                onclick: () => {
+                  remind = remind.includes(d) ? remind.filter(x => x !== d) : [...remind, d];
+                  render();
+                },
               },
-            },
-            d ? T("за {n} дн.", { n: d }) : T("в день платежа")
+              d === 0
+                ? T("В день платежа")
+                : d === 1
+                  ? T("За 1 день")
+                  : d === 3
+                    ? T("За 3 дня")
+                    : d === 7
+                      ? T("За 7 дней")
+                      : T("за {n} дн.", { n: d })
+            )
           )
-        )
       ),
       el(
         "div",
-        { class: "row scenario-line" },
+        { class: "pay-add" },
         f.remindDays,
         el(
           "button",
@@ -830,29 +842,19 @@ function ruleForm(r?: Rule, from?: Occurrence) {
               render();
             },
           },
-          T("＋ Своё")
+          T("Добавить")
         )
       ),
-      remind.filter(d => ![0, 1, 3, 7].includes(d)).length
-        ? el(
-            "small",
-            {},
-            T("Ещё") +
-              ": " +
-              remind
-                .filter(d => ![0, 1, 3, 7].includes(d))
-                .map(d => T("за {n} дн.", { n: d }))
-                .join(", ")
-          )
-        : null,
       el(
         "small",
         { class: "plan-note" },
         window.PC
           ? T("На компьютере напоминания показываются, когда приложение открыто.")
           : T("Напоминание придёт уведомлением на телефон, если уведомления разрешены.")
-      )
-    );
+      ),
+    ];
+    /* replaceChildren would turn the nulls of conditional parts into the text "null" */
+    body.replaceChildren(...parts.filter((x): x is HTMLElement => !!x));
     showSummary();
   };
   for (const k of ["every", "start", "end", "count", "day"]) f[k].oninput = showSummary;

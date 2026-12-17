@@ -171,8 +171,16 @@ export function syncDrawerTab() {
     document.body.append(tab);
   }
   tab.hidden = db.drawerTab === false;
-  tab.classList.toggle("hint", !db.drawerSeen);
+  /* the bubble shows for a while after each start, until the menu has been opened once */
+  tab.classList.toggle("hint", !db.drawerSeen && !bubbleDone);
+  if (!db.drawerSeen && !bubbleTimer)
+    bubbleTimer = window.setTimeout(() => {
+      bubbleDone = true;
+      tab?.classList.remove("hint");
+    }, 8000);
 }
+let bubbleDone = false,
+  bubbleTimer = 0;
 
 export function openDrawer() {
   if (!db.drawerSeen) {

@@ -37,6 +37,8 @@ jobs:
         run: python3 tests/payments_ui_test.py
       - name: "side menu and reordering by drag"
         run: python3 tests/nav_test.py
+      - name: "loans on one account, early repayments, windows pulled down, forms"
+        run: python3 tests/loan_pay_test.py
       - name: Money Manager round trips (SQLite)
         run: python3 tests/mm_test.py
       - name: computer connection (WebServer and FinanceDb on the JVM, a browser)

@@ -72,7 +72,7 @@ with sync_playwright() as p:
     choose(g, 3, "Последний день месяца")
     g.fill("#sheet input[aria-label='Начало']", "2027-01-10"); g.dispatch_event("#sheet input[aria-label='Начало']", "input")
     assert "Каждый месяц в последний день, с 10.01.2027" in g.inner_text("#sheet"), g.inner_text("#sheet p.plan-note")
-    g.click("#sheet >> text=за 3 дн.")
+    g.click("#sheet .chip:has-text('За 3 дня')")
     g.click("#sheet .main"); g.wait_for_timeout(200)
     r = g.evaluate("db.recurring[0]")
     assert [r["name"], r["amount"], r["type"], r["cat"], r["repeat"]["day"], r["remind"]] == ["Аренда", 50000, 1, "rent", {"kind": "last"}, [3]], r

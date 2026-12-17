@@ -6,6 +6,7 @@ import * as m3 from "./core/period";
 import * as m4 from "./core/categories";
 import * as m5 from "./ui/dom";
 import * as m5s from "./ui/sortable";
+import * as m5w from "./ui/swipedown";
 import * as m6 from "./ui/widgets";
 import * as m7 from "./ui/notes";
 import * as m8 from "./ui/calc";
@@ -82,6 +83,7 @@ const modules: Record<string, any>[] = [
   m4,
   m5,
   m5s,
+  m5w,
   m6,
   m7,
   m8,

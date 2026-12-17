@@ -117,5 +117,6 @@ interface AppState {
   loan?: string;
   /** loans tab: the whole schedule instead of the next payments */
   loanAll?: boolean;
+  loanPaidAll?: boolean;
   [key: string]: any;
 }

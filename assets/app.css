@@ -4098,3 +4098,215 @@ body.sorting {
 body.pc #drawer-tab {
   display: none;
 }
+/* the recurring payment form */
+.pay-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.pay-inline > span {
+  flex: none;
+  color: var(--mute);
+}
+.pay-inline > input {
+  flex: 0 0 84px;
+  width: 84px;
+  margin: 0;
+  text-align: center;
+}
+.pay-inline > .pick {
+  flex: 1;
+}
+.form-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+.form-two > label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.form-two input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.pay-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.pay-chips .chip {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pay-chips .chip.on {
+  background: var(--accent);
+  color: #fff;
+}
+.pay-add {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+.pay-add > input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.pay-add > button.sec {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0 18px;
+}
+/* lines of inputs with a remove button (loan rate changes, extra payments) */
+.scenario-line {
+  display: flex;
+  align-items: center;
+}
+.scenario-line > input,
+.scenario-line > .pick {
+  flex: 1 1 0;
+}
+.line-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--mute);
+  font-size: 15px;
+}
+/* a labelled field of a form */
+label.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+label.field > input {
+  width: 100%;
+  min-width: 0;
+}
+.form-two > label.field > input {
+  margin: 0;
+}
+/* headings in a row sit on its middle line; cards end without the last button's gap */
+.row > h2 {
+  margin-bottom: 0;
+}
+.row:has(> h2) {
+  margin-bottom: 10px;
+}
+.card > .main:last-child,
+.card > .sec:last-child,
+.card > .goal-actions:last-child,
+.card > .plan-links:last-child {
+  margin-bottom: 0;
+}
+.card > .goal-actions:first-child {
+  margin-top: 0;
+}
+/* loan: transfers next to the schedule */
+.paid-sum {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.paid-tile {
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 8px 4px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.paid-tile small {
+  font-size: 11px;
+  color: var(--mute);
+  line-height: 1.2;
+}
+.paid-tile.st-less b,
+.paid-tile.st-missed b,
+.paid-table tr.st-missed .paid-sig,
+.paid-table tr.st-less .paid-sig {
+  color: var(--out);
+}
+.paid-tile.st-ok b,
+.paid-table tr.st-ok .paid-sig {
+  color: var(--in);
+}
+.paid-tile.st-more b,
+.paid-table tr.st-more .paid-sig {
+  color: var(--accent);
+}
+.paid-sig {
+  font-weight: 700;
+  text-align: center !important;
+}
+.paid-x {
+  display: block;
+  color: var(--accent);
+  font-size: 11px;
+}
+.paid-early {
+  color: var(--accent);
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.paid-tx {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 4px;
+}
+.paid-tx .row small {
+  display: block;
+  color: var(--mute);
+}
+.paid-tx .goal-actions > button {
+  height: 42px;
+  font-size: 13px;
+}
+/* a sheet can be pulled down: the grip says so */
+#sheet::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--mute);
+  opacity: 0.35;
+  margin: -8px auto 12px;
+}
+body.pc #sheet::before {
+  display: none;
+}
+.scenario-line {
+  margin-bottom: 10px;
+}
+.scenario-line > input {
+  margin: 0;
+}
+.scenario-line > input[type="month"],
+.scenario-line > input[type="date"] {
+  flex: 1.5 1 0;
+}
+.scenario-line > .line-x {
+  height: 50px;
+}
+.goal-icon.big {
+  margin-right: 0;
+}

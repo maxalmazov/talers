@@ -543,9 +543,12 @@ function goalForm(g?: Goal) {
     g ? T("Изменить цель") : T("Новая цель"),
     el("div", { class: "row" }, emoji, name),
     desc,
-    target,
-    el("small", {}, T("Срок (необязательно)")),
-    date,
+    el(
+      "div",
+      { class: "form-two" },
+      el("label", { class: "field" }, el("small", {}, T("Сумма цели")), target),
+      el("label", { class: "field" }, el("small", {}, T("Срок (необязательно)")), date)
+    ),
     el("small", {}, T("Где лежат деньги")),
     select(acc, accounts, x => {
       acc = x;

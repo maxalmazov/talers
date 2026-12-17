@@ -6,7 +6,10 @@ import { catsOf } from "../core/categories";
 import { type Installment, type Schedule } from "../core/loancalc";
 import {
   type Loan,
+  type LoanBook,
   type LoanInput,
+  type LoanPayment,
+  type PaidInstallment,
   type Scenario,
   type ScenarioInput,
   actualIn,
@@ -14,8 +17,11 @@ import {
   checkScenario,
   deleteLoan,
   interestPaid,
+  loanBook,
   loanById,
   loanComparison,
+  markPayment,
+  paidSchedule,
   loanState,
   loans,
   rateOn,
@@ -52,6 +58,9 @@ export const dropLoanCharts = () => {
   charts.forEach(c => c.destroy());
   charts = [];
 };
+/** An input with its name above it, so a filled form still says what each number is. */
+const field = (name: string, input: HTMLElement) =>
+  el("label", { class: "field" }, el("small", {}, name), input);
 const kv = (rows: [string, string][]) =>
   el(
     "table",
@@ -86,7 +95,7 @@ function rateLines(type: "date" | "month", list: { from: string; rateBp: number 
       }),
       el(
         "button",
-        { type: "button", class: "link", ariaLabel: T("Удалить"), onclick: () => row.remove() },
+        { type: "button", class: "line-x", ariaLabel: T("Удалить"), onclick: () => row.remove() },
         "✕"
       )
     );
@@ -221,7 +230,8 @@ export function loansScreen(v: HTMLElement) {
 
 function loanScreen(v: HTMLElement, l: Loan) {
   const bal = balances(),
-    st = loanState(l, bal),
+    book = loanBook(),
+    st = loanState(l, bal, book),
     plan = st.plan,
     year = today.slice(0, 4),
     paid = interestPaid(l, year);
@@ -237,7 +247,11 @@ function loanScreen(v: HTMLElement, l: Loan) {
     ],
     [T("Срок по договору"), l.term + " " + T("мес.") + " · " + T("до ") + ru(maturity(l))],
     [
-      st.owedFrom === "account" ? T("Долг по счёту сейчас") : T("Долг по плану сейчас"),
+      st.owedFrom === "account"
+        ? T("Долг по счёту сейчас")
+        : st.owedFrom === "records"
+          ? T("Долг по записям сейчас")
+          : T("Долг по плану сейчас"),
       money(st.owed, l.cur),
     ],
   ];
@@ -320,9 +334,283 @@ function loanScreen(v: HTMLElement, l: Loan) {
       )
     )
   );
+  if (l.acc) paidSection(v, l, book);
   if (!plan) return;
   v.append(section(T("График платежей")), card(scheduleChart(plan, l.cur), scheduleTable(l, plan)));
   scenariosSection(v, l);
+}
+
+const PAID_SIGN: Record<PaidInstallment["status"], [string, string]> = {
+  ok: ["✓", N("По графику")],
+  less: ["↓", N("Меньше графика")],
+  more: ["↑", N("Больше графика")],
+  missed: ["!", N("Платежа нет")],
+  ahead: ["○", N("Впереди")],
+};
+
+/** Transfers to the loan account next to the schedule: what was paid, what is missing, what repaid early. */
+function paidSection(v: HTMLElement, l: Loan, book: LoanBook) {
+  const rows = paidSchedule(l, book),
+    shared = loans().filter(x => x.acc === l.acc).length > 1,
+    loose = book.loose.filter(x => x.to === l.acc),
+    all = !!S.loanPaidAll,
+    shown = all ? rows : rows.slice(-8),
+    count = (st: PaidInstallment["status"]) => rows.filter(r => r.status === st).length,
+    early = rows.reduce((a, r) => a + r.early, 0);
+  v.append(section(T("Платежи по записям")));
+  const box = card(
+    el(
+      "small",
+      { class: "plan-note" },
+      T(
+        "Переводы на счёт «{acc}» сверяются с графиком: тело долга по плану и что пришло. Проценты — расходы в категории кредита.",
+        { acc: aname(l.acc!) }
+      ) +
+        (shared
+          ? " " +
+            T(
+              "На этом счёте несколько кредитов: перевод относится к тому, чей платёж ближе по дате и сумме; это можно поменять."
+            )
+          : "")
+    )
+  );
+  if (!rows.length) {
+    box.append(el("small", {}, T("Переводов на этот счёт после выдачи кредита нет.")));
+  } else {
+    box.append(
+      ...[
+        el(
+          "div",
+          { class: "paid-sum" },
+          ...(
+            [
+              ["ok", count("ok")],
+              ["less", count("less")],
+              ["more", count("more")],
+              ["missed", count("missed")],
+            ] as const
+          ).map(([st, n]) =>
+            el(
+              "div",
+              { class: "paid-tile st-" + st },
+              el("b", {}, PAID_SIGN[st][0] + " " + n),
+              el("small", {}, T(PAID_SIGN[st][1]))
+            )
+          )
+        ),
+        early
+          ? el(
+              "p",
+              { class: "paid-early" },
+              "⚡ " + T("Досрочно погашено: {sum}", { sum: money(early, l.cur) })
+            )
+          : null,
+        el(
+          "div",
+          { class: "table-scroll" },
+          el(
+            "table",
+            { class: "plan-table paid-table" },
+            el(
+              "tr",
+              {},
+              ...[T("№"), T("Дата"), T("План"), T("Факт"), ""].map(h => el("th", {}, h))
+            ),
+            ...shown.map(r =>
+              el(
+                "tr",
+                { class: "tap st-" + r.status, onclick: () => paidSheet(l, r) },
+                el("td", {}, String(r.n)),
+                el("td", {}, ru(r.date)),
+                el("td", {}, money(r.planned, l.cur)),
+                el(
+                  "td",
+                  {},
+                  r.payments.length ? money(r.paid, l.cur) : "—",
+                  r.early ? el("small", { class: "paid-x" }, "⚡ +" + money(r.early, l.cur)) : null
+                ),
+                el(
+                  "td",
+                  {
+                    class: "paid-sig",
+                    title: T(PAID_SIGN[r.status][1]),
+                    ariaLabel: T(PAID_SIGN[r.status][1]),
+                  },
+                  PAID_SIGN[r.status][0]
+                )
+              )
+            )
+          )
+        ),
+        rows.length > 8
+          ? el(
+              "button",
+              {
+                class: "sec",
+                onclick: () => {
+                  S.loanPaidAll = !all;
+                  late.draw();
+                },
+              },
+              all ? T("Последние 8") : T("Все платежи") + " · " + rows.length
+            )
+          : null,
+      ].filter((x): x is HTMLElement => !!x)
+    );
+  }
+  if (loose.length)
+    box.append(
+      el("b", {}, T("Переводы без кредита")),
+      el(
+        "small",
+        { class: "plan-note" },
+        T("Ни один кредит этого счёта их не взял. Выберите, к какому относится каждый.")
+      ),
+      ...loose.map(x => txLine(l, x, null))
+    );
+  v.append(box);
+}
+
+/** One transfer with what can be said about it. */
+function txLine(l: Loan, x: Tx, p: LoanPayment | null, done?: () => void) {
+  const others = loans().filter(o => o.acc === l.acc && o !== l),
+    redo = () => {
+      save();
+      done ? done() : closeSheet();
+      late.draw();
+    },
+    act = (name: string, fn: () => void, cls = "sec") =>
+      el("button", { type: "button", class: cls, onclick: fn }, name);
+  return el(
+    "div",
+    { class: "paid-tx" },
+    el(
+      "div",
+      { class: "row" },
+      el(
+        "div",
+        { class: "grow" },
+        el("b", {}, ru(x.date)),
+        el("small", {}, T("со счёта ") + aname(x.acc) + (x.note ? " · " + x.note : ""))
+      ),
+      el("b", {}, money(p ? p.amount : (x.toAmt ?? x.amt), l.cur))
+    ),
+    p?.early
+      ? el(
+          "small",
+          { class: "paid-x" },
+          "⚡ " + T("досрочное погашение: {sum}", { sum: money(p.early, l.cur) })
+        )
+      : null,
+    el(
+      "div",
+      { class: "goal-actions" },
+      !p
+        ? act(T("Это платёж «{name}»", { name: l.name }), () => {
+            markPayment(l, x.id, "own");
+            redo();
+          })
+        : p.early
+          ? act(T("Обычный платёж"), () => {
+              markPayment(l, x.id, "own");
+              redo();
+            })
+          : act(T("Всё — досрочно"), () => {
+              markPayment(l, x.id, "early");
+              redo();
+            }),
+      ...others.map(o =>
+        act(T("Это «{name}»", { name: o.name }), () => {
+          markPayment(o, x.id, "own");
+          markPayment(l, x.id, "not");
+          redo();
+        })
+      ),
+      p
+        ? act(
+            others.length ? T("Не этот кредит") : T("Не платёж по кредиту"),
+            () => {
+              markPayment(l, x.id, "not");
+              redo();
+            },
+            "sec out"
+          )
+        : null,
+      act(
+        T("Открыть запись"),
+        () => {
+          closeSheet();
+          late.openEntry(x);
+        },
+        "sec"
+      )
+    )
+  );
+}
+
+/** One payment of the schedule: the transfers that made it and what to do about a difference. */
+function paidSheet(l: Loan, r: PaidInstallment) {
+  const excess = r.paid - r.planned,
+    biggest = [...r.payments].sort((a, b) => b.amount - a.amount)[0];
+  sheet(
+    T("Платёж №{n}", { n: r.n }) + " · " + ru(r.date),
+    el(
+      "span",
+      { class: "plan-tag st-" + r.status },
+      PAID_SIGN[r.status][0] + " " + T(PAID_SIGN[r.status][1])
+    ),
+    kv([
+      [T("Тело долга по графику"), money(r.planned, l.cur)],
+      [T("Пришло на счёт"), money(r.paid + r.early, l.cur)],
+      ...(r.early ? ([[T("Из них досрочно"), money(r.early, l.cur)]] as [string, string][]) : []),
+      [T("Разница с графиком"), (excess > 0 ? "+" : "") + money(excess, l.cur)],
+    ]),
+    r.status === "more" && biggest
+      ? el(
+          "button",
+          {
+            class: "main",
+            onclick: () => {
+              markPayment(
+                l,
+                biggest.tx.id,
+                "early",
+                Math.min(biggest.amount, biggest.early + excess)
+              );
+              save();
+              closeSheet();
+              late.draw();
+            },
+          },
+          T("Отметить {sum} как досрочное погашение", { sum: money(excess, l.cur) })
+        )
+      : null,
+    r.status === "more"
+      ? el(
+          "small",
+          { class: "plan-note" },
+          T(
+            "Досрочное погашение уменьшает долг сверх графика; график дальше пересчитывается: {how}.",
+            {
+              how:
+                (l.earlyStrategy || "term") === "payment"
+                  ? T("уменьшается платёж")
+                  : T("сокращается срок"),
+            }
+          )
+        )
+      : null,
+    r.status === "missed"
+      ? el(
+          "small",
+          { class: "plan-note" },
+          T(
+            "Перевода около этой даты нет. Если платёж был, но записан на другой счёт или ещё не внесён, добавьте запись."
+          )
+        )
+      : null,
+    ...r.payments.map(p => txLine(l, p.tx, p))
+  );
 }
 
 function scheduleTable(l: Loan, plan: Schedule) {
@@ -450,6 +738,9 @@ function reconcileForm(l: Loan, fromAccount: number | null) {
       ? el("small", {}, T("По счёту долга сейчас: ") + money(fromAccount, l.cur))
       : null,
     st.owedFrom === "plan" ? el("small", {}, T("По плану сейчас: ") + money(st.owed, l.cur)) : null,
+    st.owedFrom === "records"
+      ? el("small", {}, T("По записям сейчас: ") + money(st.owed, l.cur))
+      : null,
     owed,
     date,
     error,
@@ -693,7 +984,7 @@ function scenarioForm(l: Loan, s?: Scenario) {
       a,
       el(
         "button",
-        { type: "button", class: "link", ariaLabel: T("Удалить"), onclick: () => row.remove() },
+        { type: "button", class: "line-x", ariaLabel: T("Удалить"), onclick: () => row.remove() },
         "✕"
       )
     );
@@ -836,13 +1127,13 @@ function loanForm(l?: Loan) {
       ariaLabel: T("День платежа"),
     }),
     fee: el("input", {
-      placeholder: T("Комиссия с каждого платежа"),
+      placeholder: "0",
       inputMode: "decimal",
       value: l?.fee ? String(l.fee / 100) : "",
       ariaLabel: T("Комиссия с каждого платежа"),
     }),
     initialFee: el("input", {
-      placeholder: T("Разовая комиссия при выдаче"),
+      placeholder: "0",
       inputMode: "decimal",
       value: l?.initialFee ? String(l.initialFee / 100) : "",
       ariaLabel: T("Разовая комиссия при выдаче"),
@@ -850,6 +1141,7 @@ function loanForm(l?: Loan) {
   };
   const end = el("small", { class: "plan-note" }),
     changes = rateLines("date", l?.rates || []);
+  let early: "term" | "payment" = l?.earlyStrategy === "payment" ? "payment" : "term";
   let kind = l?.kind || "annuity",
     cur = l?.cur || "BYN",
     acc = l?.acc ?? (debt.accs && debt.accs[0]) ?? "",
@@ -868,9 +1160,14 @@ function loanForm(l?: Loan) {
   const error = el("p", { class: "out", hidden: true, role: "alert" });
   sheet(
     l ? T("Изменить кредит") : T("Новый кредит"),
-    f.name,
-    f.principal,
-    f.rate,
+    field(T("Название"), f.name),
+    el(
+      "div",
+      { class: "form-two" },
+      field(T("Сумма кредита"), f.principal),
+      field(T("Ставка, % годовых"), f.rate)
+    ),
+    el("small", {}, T("Вид платежа")),
     select(
       kind,
       [
@@ -879,12 +1176,18 @@ function loanForm(l?: Loan) {
       ],
       x => (kind = x === "diff" ? "diff" : "annuity")
     ),
-    f.term,
-    el("small", {}, T("Дата выдачи")),
-    f.start,
-    el("small", {}, T("Первый платёж")),
-    f.first,
-    f.day,
+    el(
+      "div",
+      { class: "form-two" },
+      field(T("Срок, месяцев"), f.term),
+      field(T("День платежа"), f.day)
+    ),
+    el(
+      "div",
+      { class: "form-two" },
+      field(T("Дата выдачи"), f.start),
+      field(T("Первый платёж"), f.first)
+    ),
     end,
     el("small", {}, T("Валюта")),
     select(
@@ -892,8 +1195,12 @@ function loanForm(l?: Loan) {
       Object.keys(db.cur || { BYN: 1 }).map(c => [c, c]),
       x => (cur = x)
     ),
-    f.fee,
-    f.initialFee,
+    el(
+      "div",
+      { class: "form-two" },
+      field(T("Комиссия с платежа"), f.fee),
+      field(T("Комиссия при выдаче"), f.initialFee)
+    ),
     el("b", {}, T("Плавающая ставка")),
     el(
       "small",
@@ -921,6 +1228,15 @@ function loanForm(l?: Loan) {
     ),
     el("small", {}, T("Категория процентов")),
     catSelect(cat, catsOf(EXP), T("Категория процентов"), x => (cat = x)),
+    el("small", {}, T("После досрочного погашения")),
+    select(
+      early,
+      [
+        ["term", T("Сокращается срок, платёж прежний")],
+        ["payment", T("Уменьшается платёж, срок прежний")],
+      ],
+      x => (early = x === "payment" ? "payment" : "term")
+    ),
     el(
       "small",
       { class: "plan-note" },
@@ -948,6 +1264,7 @@ function loanForm(l?: Loan) {
               initialFee: f.initialFee.value.trim() ? parseAmount(f.initialFee.value) : 0,
               acc,
               cat,
+              earlyStrategy: early,
             },
             problems = f.rate.value.trim()
               ? checkLoan(input)

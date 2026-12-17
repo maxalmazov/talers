@@ -183,6 +183,19 @@ schedule then restarts from it over the contract's remaining payments. Earlier c
 Installments are labelled planned or past; the actual payments of a month are shown next to the planned ones, never
 split into principal and interest by guessing.
 
+**Payments in the records (v53).** Transfers to the loan account from another account are the loan's payments. Several
+loans can share one account: a transfer belongs to the loan the user marked, otherwise to the only loan whose period
+(start to a month and a half after the last payment) holds it, otherwise to the loan whose contract payment is nearest
+(days ÷ 30 + relative difference from the planned principal). Each loan keeps the user's marks by record id
+(`marks`: its payment / early repayment of an amount / not this loan); records are never changed. Transfers no loan
+takes are listed for the user to assign. Each transfer belongs to the contract payment with the nearest date; the
+schedule then shows, per payment, the planned principal and what arrived: as scheduled (within 1 % or one unit),
+below, above, missing, ahead. An amount above the schedule can be marked as an early repayment (by default it is not:
+some people transfer the whole payment); marked early repayments become extra payments of the plan on that payment,
+with the loan's choice of a shorter term (default) or a smaller payment, and scenarios are compared on top of them.
+With one loan on the account its balance is the debt; with several, each loan's debt is its starting principal (or
+the last check) less what was paid to it since.
+
 Tests: `node tests/plan_test.mjs` (reference values computed independently with Python's `decimal`, invariants on
 400 random loans and 300 random account allocations), `python3 tests/plans_ui_test.py` (screens, validation,
 linked goals, persistence, JSON backup, Money Manager import), `tests/pc_test.py` (both on the computer).
@@ -237,6 +250,12 @@ is shown by the system, the app still shows overdue and due payments; on the com
 Tests: `node tests/recur_test.mjs` (date rules), `python3 tests/payments_ui_test.py` (form, paying, duplicates, failed
 save, bulk, edit scopes, deleted records, pause, forecast, reminders, persistence, backups), the reminder queue in
 `tests/drive_test.py`. Not done: reminders at a time of day, rules shared with Money Manager, exchange-rate forecasts.
+
+## Windows
+
+Sheets and dialogs follow a swipe down and close when pulled far enough (`web/ui/swipedown.ts`); the pull only
+starts when what is under the finger is scrolled to its top. The side menu opens from the left edge; rows of the
+order settings can be held and dragged (`web/ui/sortable.ts`).
 
 ## Texts and languages
 

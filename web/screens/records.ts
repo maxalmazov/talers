@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { $, ADJ, EXP, INC, MS, TRF, WD, parseD } from "../core/util";
+import { ADJ, EXP, INC, MS, TRF, WD, parseD } from "../core/util";
 import { A, C, S, aname, cname, db, group, money, num, today } from "../core/model";
 import { inPeriod, range, shiftAnchor, sum } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
@@ -275,84 +275,3 @@ export function marksScreen(v) {
   const l = db.tx.filter(x => x.mark).sort((a, b) => b.date.localeCompare(a.date));
   v.append(card(...(l.length ? l.map(record) : [el("small", {}, T("Закладок нет"))])));
 }
-/* in the day window: the sheet follows a swipe down and slides away; a swipe sideways moves a day back or forward */
-(() => {
-  const sh = $("sheet"),
-    shade = $("shade");
-  let s = null,
-    drag = false;
-  const reset = () => {
-    sh.style.transition = sh.style.transform = shade.style.background = "";
-  };
-  sh.addEventListener(
-    "touchstart",
-    e => {
-      const p = e.touches[0],
-        l = e.target.closest(".day-list");
-      drag = false;
-      s =
-        sh.dataset.day && !shade.hidden
-          ? [
-              p.clientX,
-              p.clientY,
-              !!e.target.closest(".item"),
-              sh.scrollTop + (l ? l.scrollTop : 0),
-            ]
-          : null;
-    },
-    { passive: true }
-  );
-  sh.addEventListener(
-    "touchmove",
-    e => {
-      if (!s) return;
-      const p = e.touches[0],
-        dx = p.clientX - s[0],
-        dy = p.clientY - s[1];
-      if (!drag && dy > 14 && dy > Math.abs(dx) * 1.5 && s[3] <= 0) drag = true;
-      if (drag) {
-        sh.style.transition = "none";
-        sh.style.transform = "translateY(" + Math.max(0, dy) + "px)";
-        shade.style.background = "rgba(15,16,30," + Math.max(0.05, 0.4 - dy / 900) + ")";
-      }
-    },
-    { passive: true }
-  );
-  sh.addEventListener(
-    "touchend",
-    e => {
-      if (!s) return;
-      const p = e.changedTouches[0],
-        dy = p.clientY - s[1];
-      s = null;
-      if (drag) {
-        drag = false;
-        if (dy > 90) {
-          sh.style.transition = "transform .22s ease-in";
-          sh.style.transform = "translateY(110%)";
-          shade.style.transition = "background .22s";
-          shade.style.background = "rgba(15,16,30,0)";
-          setTimeout(() => {
-            closeSheet();
-            reset();
-            shade.style.transition = "";
-          }, 220);
-        } else {
-          sh.style.transition = "transform .3s cubic-bezier(.2,.8,.2,1)";
-          sh.style.transform = "";
-          shade.style.background = "";
-          setTimeout(reset, 320);
-        }
-        return;
-      }
-    },
-    { passive: true }
-  );
-  sh.addEventListener("touchcancel", () => {
-    if (drag) {
-      drag = false;
-      reset();
-    }
-    s = null;
-  });
-})();
