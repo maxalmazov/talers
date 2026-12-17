@@ -4,6 +4,7 @@ import { EXP, INC } from "../core/util";
 import { C, S, aname, cname, db, today } from "../core/model";
 import { accIds } from "../core/period";
 import { card, closeSheet, confirmBox, dateField, el, sheet } from "../ui/dom";
+import { moved, sortRows } from "../ui/sortable";
 import { save } from "../data/storage";
 import { filters } from "./records";
 import { setDrill } from "./stats-history";
@@ -259,15 +260,27 @@ export function favSettings(v) {
     v.append(
       card(
         el("h2", {}, T("Выбранные")),
-        ...db.favs.map((id, i) =>
-          row(id, [
-            el("button", { class: "move", disabled: i === 0, onclick: () => move(i, -1) }, "↑"),
-            el(
-              "button",
-              { class: "move", disabled: i === db.favs.length - 1, onclick: () => move(i, 1) },
-              "↓"
-            ),
-          ])
+        el(
+          "small",
+          { class: "plan-note" },
+          T("Удерживайте строку и перетащите её или нажимайте стрелки.")
+        ),
+        ...sortRows(
+          db.favs.map((id, i) =>
+            row(id, [
+              el("button", { class: "move", disabled: i === 0, onclick: () => move(i, -1) }, "↑"),
+              el(
+                "button",
+                { class: "move", disabled: i === db.favs.length - 1, onclick: () => move(i, 1) },
+                "↓"
+              ),
+            ])
+          ),
+          (from, to) => {
+            db.favs = moved(db.favs, from, to);
+            save();
+            late.draw();
+          }
         )
       )
     );

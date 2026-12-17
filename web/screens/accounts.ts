@@ -33,6 +33,7 @@ export function accountsScreen(v) {
         ...[
           ["goals", "🎯", T("Цели")],
           ["loans", "🏦", T("Кредиты")],
+          ["payments", "📅", T("Платежи")],
         ].map(([tab, pic, name]) =>
           el(
             "button",

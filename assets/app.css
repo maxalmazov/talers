@@ -3937,6 +3937,108 @@ label.check input {
   white-space: normal;
 }
 .pay-fc small {
-  color: var(--muted);
+  color: var(--mute);
   font-size: 11px;
+}
+.plan-links > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+/* reordering by press and hold */
+.sortable {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.sortable.shifting {
+  transition: transform 0.18s ease;
+}
+.sortable.dragging {
+  position: relative;
+  z-index: 5;
+  background: var(--card);
+  box-shadow: 0 10px 28px rgba(30, 30, 70, 0.22);
+  border-radius: 14px;
+  transform-origin: center;
+  transition: box-shadow 0.15s;
+  cursor: grabbing;
+}
+body.sorting {
+  cursor: grabbing;
+}
+/* the side menu */
+#drawer-shade {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 30, 0.38);
+  z-index: 20;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+#drawer-shade.open {
+  opacity: 1;
+}
+#drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 82vw);
+  z-index: 21;
+  background: var(--card);
+  border-radius: 0 24px 24px 0;
+  box-shadow: 6px 0 30px rgba(30, 30, 70, 0.18);
+  padding: 22px 14px calc(22px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  transform: translateX(-105%);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+#drawer.open {
+  transform: translateX(0);
+}
+#drawer h2 {
+  margin: 4px 8px 12px;
+}
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 8px 11px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.drawer-item svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  flex: none;
+}
+.drawer-item.sel {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.drawer-pin {
+  background: none;
+  border: 0;
+  font-size: 20px;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  color: var(--mute);
+}
+.drawer-pin.on {
+  color: var(--accent);
+}
+.drawer-pin:disabled {
+  opacity: 0.45;
+}
+#drawer .sec {
+  width: 100%;
+  margin-top: 6px;
 }

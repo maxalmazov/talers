@@ -5,6 +5,7 @@ import * as m2 from "./core/model";
 import * as m3 from "./core/period";
 import * as m4 from "./core/categories";
 import * as m5 from "./ui/dom";
+import * as m5s from "./ui/sortable";
 import * as m6 from "./ui/widgets";
 import * as m7 from "./ui/notes";
 import * as m8 from "./ui/calc";
@@ -43,6 +44,7 @@ import * as m40 from "./screens/reset";
 import * as m41 from "./ui/lock";
 import * as m42 from "./ui/pclink";
 import * as m43 from "./ui/nav";
+import * as m43d from "./ui/drawer";
 import * as mg1 from "./core/goalcalc";
 import * as mg2 from "./core/goals";
 import * as mg3 from "./screens/goals";
@@ -79,6 +81,7 @@ const modules: Record<string, any>[] = [
   m3,
   m4,
   m5,
+  m5s,
   m6,
   m7,
   m8,
@@ -117,6 +120,7 @@ const modules: Record<string, any>[] = [
   m41,
   m42,
   m43,
+  m43d,
   m44,
   m45,
   m46,

@@ -2,6 +2,7 @@ import { late, provide } from "../late";
 import { T } from "../i18n";
 import { S, db } from "../core/model";
 import { card, el } from "../ui/dom";
+import { moved, sortRows } from "../ui/sortable";
 import { designSettings } from "../ui/theme";
 import { currencySettings } from "../core/currency";
 import { save } from "../data/storage";
@@ -158,39 +159,50 @@ export function settings(v) {
   v.append(
     ...[
       card(
-        ...l.map((b, i) =>
-          el(
-            "div",
-            { class: "row item" },
-            el("button", {
-              class: "switch" + (b.on ? " on" : ""),
-              disabled: b.locked,
-              style: b.locked ? "opacity:.35" : "",
-              onclick: () => {
-                b.on = !b.on;
-                setLayout(S.edited, l);
-                late.draw();
-              },
-            }),
-            el("div", { class: "grow" }, b.name),
-            S.edited === "home"
-              ? el(
-                  "button",
-                  {
-                    class: "gear",
-                    ariaLabel: T("Настройки виджета") + ": " + b.name,
-                    onclick: () => widgetSheet(b.id),
-                  },
-                  "⚙"
-                )
-              : null,
-            el("button", { class: "move", disabled: i === 0, onclick: () => move(i, -1) }, "↑"),
+        el(
+          "small",
+          { class: "plan-note" },
+          T("Удерживайте строку и перетащите её или нажимайте стрелки.")
+        ),
+        ...sortRows(
+          l.map((b, i) =>
             el(
-              "button",
-              { class: "move", disabled: i === l.length - 1, onclick: () => move(i, 1) },
-              "↓"
+              "div",
+              { class: "row item" },
+              el("button", {
+                class: "switch" + (b.on ? " on" : ""),
+                disabled: b.locked,
+                style: b.locked ? "opacity:.35" : "",
+                onclick: () => {
+                  b.on = !b.on;
+                  setLayout(S.edited, l);
+                  late.draw();
+                },
+              }),
+              el("div", { class: "grow" }, b.name),
+              S.edited === "home"
+                ? el(
+                    "button",
+                    {
+                      class: "gear",
+                      ariaLabel: T("Настройки виджета") + ": " + b.name,
+                      onclick: () => widgetSheet(b.id),
+                    },
+                    "⚙"
+                  )
+                : null,
+              el("button", { class: "move", disabled: i === 0, onclick: () => move(i, -1) }, "↑"),
+              el(
+                "button",
+                { class: "move", disabled: i === l.length - 1, onclick: () => move(i, 1) },
+                "↓"
+              )
             )
-          )
+          ),
+          (from, to) => {
+            setLayout(S.edited, moved(l, from, to));
+            late.draw();
+          }
         )
       ),
       S.edited === "home"

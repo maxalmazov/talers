@@ -12,6 +12,7 @@ import {
   ordered,
 } from "../core/categories";
 import { card, closeSheet, el, picker, select, sheet, toast } from "../ui/dom";
+import { moved, sortable } from "../ui/sortable";
 import { catSelect } from "../ui/widgets";
 import { save } from "../data/storage";
 import { setDrill } from "./stats-history";
@@ -100,10 +101,11 @@ export function manageCategories(v) {
     save();
     late.draw();
   };
+  const groups = new Map<string, HTMLElement[]>();
   const line = (c, sub?) => {
     const list = arrange ? siblings(c.parent || "") : [],
       i = list.indexOf(c);
-    return el(
+    const row = el(
       "div",
       {
         class: "row item" + (arrange ? "" : " tap"),
@@ -145,6 +147,8 @@ export function manageCategories(v) {
           )
         : [el("small", {}, "✎")])
     );
+    if (arrange) groups.set(c.parent || "", [...(groups.get(c.parent || "") || []), row]);
+    return row;
   };
   const open = (S.openCats ??= new Set());
   const tree = list =>
@@ -171,7 +175,23 @@ export function manageCategories(v) {
       return [row, ...(shown ? kids.map(c => line(c, true)) : [])];
     });
   const list = card(...tree(siblings("")));
-  if (arrange) list.classList.add("arranging");
+  if (arrange) {
+    list.classList.add("arranging");
+    list.prepend(
+      el(
+        "small",
+        { class: "plan-note" },
+        T("Удерживайте строку и перетащите её или нажимайте стрелки.")
+      )
+    );
+    groups.forEach((rows, parent) =>
+      sortable(rows, (from, to) => {
+        moved(siblings(parent), from, to).forEach((x, k) => (x.ord = k));
+        save();
+        late.draw();
+      })
+    );
+  }
   v.append(list);
   if (arrange)
     return v.append(

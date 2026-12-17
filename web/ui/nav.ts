@@ -4,6 +4,7 @@ import { $ } from "../core/util";
 import { S, db } from "../core/model";
 import { card, el, icon, switchRow, toast } from "./dom";
 import { save } from "../data/storage";
+import { moved, sortable } from "./sortable";
 import { openEntry } from "../screens/records";
 
 provide({
@@ -180,6 +181,36 @@ export function navSettings(v) {
     [l[i], l[i + d]] = [l[i + d], l[i]];
     set(l);
   };
+  const rows = on.map((k, i) =>
+    el(
+      "div",
+      { class: "row item" },
+      el("div", { class: "grow" }, NAV[k][0]),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "plus-btn up",
+          ariaLabel: T("Выше"),
+          disabled: !i,
+          onclick: () => move(i, -1),
+        },
+        "↑"
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "plus-btn down",
+          ariaLabel: T("Ниже"),
+          disabled: i === on.length - 1,
+          onclick: () => move(i, 1),
+        },
+        "↓"
+      )
+    )
+  );
+  sortable(rows, (from, to) => set(moved(on, from, to)));
   v.append(
     card(
       el(
@@ -189,34 +220,16 @@ export function navSettings(v) {
           "До четырёх пунктов, кнопка ＋ всегда посередине. «Главная» остаётся: с неё открываются настройки."
         )
       ),
-      ...on.map((k, i) =>
-        el(
-          "div",
-          { class: "row item" },
-          el("div", { class: "grow" }, NAV[k][0]),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "plus-btn up",
-              ariaLabel: T("Выше"),
-              disabled: !i,
-              onclick: () => move(i, -1),
-            },
-            "↑"
-          ),
-          el(
-            "button",
-            {
-              type: "button",
-              class: "plus-btn down",
-              ariaLabel: T("Ниже"),
-              disabled: i === on.length - 1,
-              onclick: () => move(i, 1),
-            },
-            "↓"
-          )
-        )
+      el(
+        "small",
+        { class: "plan-note" },
+        T("Удерживайте строку и перетащите её или нажимайте стрелки.")
+      ),
+      ...rows,
+      el(
+        "small",
+        { class: "plan-note" },
+        T("Все разделы есть в боковом меню: проведите пальцем от левого края экрана.")
       )
     ),
     card(

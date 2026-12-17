@@ -2287,4 +2287,22 @@ export const DICT: Record<string, [string, string]> = {
     "Account balance forecast for 7, 30, 90 days or to a date, with a warning before going negative",
     "Прагноз балансаў па рахунках на 7, 30, 90 дзён або да даты з папярэджаннем пра мінус",
   ],
+  /* ui/drawer */
+  "Удерживайте строку и перетащите её или нажимайте стрелки.": [
+    "Hold a row and drag it, or use the arrows.",
+    "Утрымлівайце радок і перацягніце яго або націскайце стрэлкі.",
+  ],
+  Разделы: ["Sections", "Раздзелы"],
+  "Убрать из нижнего меню": ["Remove from the bottom menu", "Прыбраць з ніжняга меню"],
+  "Добавить в нижнее меню": ["Add to the bottom menu", "Дадаць у ніжняе меню"],
+  "В нижнем меню": ["In the bottom menu", "У ніжнім меню"],
+  "★ — в нижнем меню, до четырёх пунктов. «Главная» есть всегда.": [
+    "★ — in the bottom menu, up to four items. “Home” is always there.",
+    "★ — у ніжнім меню, да чатырох пунктаў. «Галоўная» ёсць заўсёды.",
+  ],
+  "Настроить нижнее меню": ["Set up the bottom menu", "Наладзіць ніжняе меню"],
+  "Все разделы есть в боковом меню: проведите пальцем от левого края экрана.": [
+    "Every section is in the side menu: swipe from the left edge of the screen.",
+    "Усе раздзелы ёсць у бакавым меню: правядзіце пальцам ад левага краю экрана.",
+  ],
 };

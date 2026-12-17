@@ -291,6 +291,7 @@ export function track() {
     HIST.push({ ...prev, y: window.scrollY });
 }
 export function goBack() {
+  if (late.closeDrawer()) return true;
   if (!$("lock").hidden) {
     if (["pc", "unlock", "recover"].includes($("lock").dataset.mode)) return false;
     closeLock();

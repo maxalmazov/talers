@@ -4,6 +4,7 @@
  * page) look the function up here at call time. The types are taken from the providing modules.
  */
 export interface Late {
+  closeDrawer: typeof import("./ui/drawer").closeDrawer;
   computerReminder: typeof import("./screens/payments").computerReminder;
   paymentsScreen: typeof import("./screens/payments").paymentsScreen;
   syncReminders: typeof import("./screens/payments").syncReminders;

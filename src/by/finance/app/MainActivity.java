@@ -62,6 +62,29 @@ public class MainActivity extends Activity {
         hideFromRecents(locked);
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
+        web.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int bottom, int ol, int ot, int or, int ob) {
+                keepLeftEdge(v);
+            }
+        });
+    }
+
+    /**
+     * With gesture navigation a swipe from the left edge is "back". Android lets an app keep a band of
+     * at most 200 dp of each edge for itself: the middle of the left edge opens the side menu there.
+     * Called by reflection: the method is API 29 and the build compiles against an older android.jar.
+     */
+    private static void keepLeftEdge(View v) {
+        if (Build.VERSION.SDK_INT < 29 || v.getHeight() == 0) return;
+        float dp = v.getResources().getDisplayMetrics().density;
+        int band = (int) (200 * dp), top = Math.max(0, (v.getHeight() - band) / 2);
+        try {
+            View.class.getMethod("setSystemGestureExclusionRects", java.util.List.class).invoke(v,
+                java.util.Collections.singletonList(new android.graphics.Rect(0, top, (int) (28 * dp), top + band)));
+        } catch (Exception e) {
+            // older or unusual systems: the edge stays the system's
+        }
     }
 
     /** The phone's address on Wi-Fi or its own hotspot; never the mobile network. */
