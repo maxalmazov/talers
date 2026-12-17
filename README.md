@@ -45,11 +45,21 @@ Keep the keystore: an update must be signed with the same key as the installed a
 ## Test
 
     pip install playwright && playwright install chromium
-    apt-get install libandroid-json-java libxerial-sqlite-jdbc-java
-    python3 tests/test_app.py
+    apt-get install libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java
+    npm test
 
-The browser uses `tests/stub.js` instead of the Java bridge; `FinanceDb.java` is also run for real on
-the JVM (`tests/jvm/`). Nothing here replaces a run on a phone.
+- `tests/test_app.py`: the app in a browser with `tests/stub.js` for the Java bridge; `FinanceDb.java` also runs for
+  real on the JVM (`tests/jvm/`). Includes the migration check, Drive staging failures and the window functions the
+  Android shell calls.
+- `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
+  exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/pc_test.py`: the computer connection with the real `WebServer.java` (`PC_DATA=file.json` for own data).
+- `tests/drive_test.py`: `Drive.java` and `Staging.java` against a fake Drive: generations, failures, checksums,
+  pagination, pruning, staging during uploads.
+
+CI (`.github/workflows/check.yml`) runs all of them and builds the APK with a throwaway key. Not covered anywhere
+but on a phone: the WebView itself, the Android keystore, AccountManager, JobScheduler, biometrics, the camera, the real
+Google Drive and the Claude API.
 
 ## Tags, description, photos (v22)
 
@@ -60,6 +70,15 @@ Photos are private JPEG files (`files/photos`, `Photos.java`); `PhotoProvider` o
 
 `DriveSync.java` signs in with the phone's Google account (`AccountManager`, scope `drive.file`: only files the app created)
 and uploads to a `Talers` folder, manually or by a `JobScheduler` job (daily/weekly). The last 30 copies are kept.
+
+`Staging.java` holds what waits for upload as generations in `files/cloud`: `gen-ID/` with `data.json`, `data.mmbak`
+when one is wanted, and `manifest.json` (ID, time, format, size and SHA-256 of each file); `current` names the newest
+complete one. A generation is written to `tmp-ID/`, read back and checked, renamed and only then made current, so the
+JSON and the .mmbak always come from one snapshot and a failure keeps the previous copy. If the Money Manager file
+cannot be built, nothing is staged and the error is shown; the records stay marked as changed. Uploads pin the
+generation they read, check that Drive reports the same MD5 and size, and only then trash copies beyond the newest 30
+(only files named `Talers-YYYY-MM-DD.json/.mmbak`, every page of the listing). Copies staged by older versions are
+adopted as the first generation. Test: `python3 tests/drive_test.py` (fake Drive server).
 No client id is in the code; the Google Cloud project needs the Drive API and an _Android_ OAuth client with the
 package name `by.finance.app` and the SHA-1 of your signing key.
 
@@ -72,13 +91,43 @@ package name `by.finance.app` and the SHA-1 of your signing key.
 
 Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address while that screen is open. The browser gets
 the same `assets/` with `js/pc.js` and `assets/pc/` (bridge over HTTP, styles). Access needs the 6-digit code shown on the
-phone (five wrong tries stop the server); `PcApi.java` lists what the computer may call. Plain HTTP: home networks only.
+phone (five wrong tries stop the server); `PcApi.java` lists what the computer may call. Plain HTTP: home networks only
+(see "Data protection").
 Test: `python3 tests/pc_test.py`.
 
 ### Computer interface (v38)
 
 `web/pc/`: `filters` (settings in `db.pc`, shared filters), `board` (overview and own charts), `table` (records table),
 `desktop` (menu, layout, computer settings). None of it is in the phone bundle.
+
+## Data protection
+
+What protects what, honestly:
+
+- **Entry PIN** (`Lock.java`): a salted PBKDF2 hash; it locks the interface, it does not encrypt anything. Anyone
+  with the phone's files (root, a debugging connection) can read `finance.db`.
+- **Database**: plain SQLite in the app's private folder, protected by Android's app sandbox and the phone's own
+  storage encryption. Not encrypted by the app: that would need SQLCipher (a native library), a migration of the
+  existing file with a recovery path, and a key in the Android keystore that is lost with the phone. Worth doing only
+  if the threat is a rooted or forensically read phone; not done yet.
+- **API key** (`Secret.java`): AES-GCM with a non-exportable Android keystore key.
+- **Android backup** (`res/xml/backup_rules.xml`): Auto Backup to the user's Google account keeps the records,
+  settings, PIN hash, Money Manager file and photos; it leaves out the Drive staging copies, the encrypted API key
+  (undecryptable elsewhere) and the Drive account and schedule. On Android 9+ the backup is end-to-end encrypted with
+  the phone's screen lock. Device-to-device transfer on Android 12+ copies everything (the rules for it,
+  `dataExtractionRules`, need a newer build tool than the android-23 `aapt` this project uses).
+- **Computer connection** (`WebServer.java`): 6-digit code, five tries; a 192-bit random session token in an
+  `HttpOnly; SameSite=Strict` cookie, valid 12 hours, replaced by every new login and gone when the connection is
+  stopped; `Host` and `Origin` checked on every request, a custom header required on every POST (no cross-site
+  requests), a strict Content-Security-Policy, no token in URLs or logs. **The connection is plain HTTP**: anyone on
+  the same network who can capture traffic sees the code, the cookie and the records. None of the checks above
+  encrypt anything. Use it on a home network you trust.
+
+  HTTPS follow-up design: a self-signed certificate generated on the phone (key in the Android keystore), its SHA-256
+  fingerprint shown on the phone next to the code; the user compares it with the one the browser shows when accepting
+  the certificate. The server would need an `SSLServerSocket` and the login page an explanation of the browser
+  warning. Not done because without that comparison step a certificate warning teaches clicking through it, which
+  would be no safer than HTTP.
 
 ## Texts and languages
 

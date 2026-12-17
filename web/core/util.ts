@@ -8,7 +8,10 @@ export const INC = 0,
   TRF = 2,
   ADJ = 3;
 export const $ = id => document.getElementById(id);
-export const native = window.Store;
+/** The Java side (types/bridge.d.ts); undefined in a plain browser. */
+export const native: Store | undefined = window.Store;
+/** The message of anything thrown. */
+export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 export const cents = v => Math.round(parseFloat(v || 0) * 100);
 export const uid = () => "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const pad = n => String(n).padStart(2, "0");

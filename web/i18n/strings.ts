@@ -1655,4 +1655,9 @@ export const DICT: Record<string, [string, string]> = {
   ],
   "Сбросить настройки компьютера": ["Reset computer settings", "Скінуць налады камп'ютара"],
   Средние: ["Averages", "Сярэднія"],
+  "Изменено и там, и здесь: {n}. Взята версия Money Manager, удалённое там, но изменённое здесь, оставлено.":
+    [
+      "Changed in both: {n}. The Money Manager version was taken; records deleted there but changed here were kept.",
+      "Зменена і там, і тут: {n}. Узята версія Money Manager, выдаленае там, але змененае тут, пакінута.",
+    ],
 };

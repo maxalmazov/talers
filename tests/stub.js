@@ -159,8 +159,10 @@ window.Store = (() => {
       s.drive.every = n;
       put();
     },
-    driveStage(j, o) {
-      window.__staged = [JSON.parse(j).tx.length, o.length > 0];
+    driveStage(j, o, withMmbak) {
+      if (window.__stageError) return window.__stageError;
+      window.__staged = [JSON.parse(j).tx.length, withMmbak];
+      return "";
     },
     driveNow() {
       window.__uploads = (window.__uploads || 0) + 1;

@@ -1,5 +1,5 @@
 # The computer connection end to end: the real WebServer and FinanceDb, a real browser.
-import json, subprocess, tempfile, http.client, os, sys
+import time, json, subprocess, tempfile, http.client, os, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
@@ -23,7 +23,9 @@ def req(method, path, body=None, headers={}):
     return r.status, r.read(), dict(r.getheaders())
 
 try:
-    assert "Введите код" in req("GET", "/")[1].decode()
+    status, page, headers = req("GET", "/")
+    assert "Введите код" in page.decode() and "script-src 'self'" in headers["Content-Security-Policy"]
+    assert req("GET", "/pc/login.js")[0] == 200 and req("GET", "/pc/pc.css")[0] == 401
     assert req("GET", "/js/app.js")[0] == 401
     assert req("POST", "/api", '{"m":"dbLoad","a":[]}', {"X-Talers": "1"})[0] == 401
     assert req("GET", "/", headers={"Host": "evil.example"})[0] == 403
@@ -32,10 +34,16 @@ try:
         g = p.chromium.launch().new_page(viewport={"width": 1440, "height": 900}, accept_downloads=True)
         errors = []
         g.on("pageerror", lambda e: errors.append(str(e)))
+        # the Content-Security-Policy must not block anything the app does
+        g.on("console", lambda m: "Content Security Policy" in m.text and errors.append(m.text))
+        g.goto(f"http://{host}/wrong")
+        g.goto(f"http://{host}/?wrong"); assert g.locator("#bad").is_visible(), "login page script blocked"
         g.goto(f"http://{host}/")
         g.fill("input[name=code]", code); g.click("button"); g.wait_for_timeout(1500)
         assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 11], errors
-        cookie = "talers=" + g.context.cookies()[0]["value"]
+        jar = g.context.cookies()[0]
+        cookie = "talers=" + jar["value"]
+        assert jar["httpOnly"] and jar["sameSite"] == "Strict" and 0 < jar["expires"] - time.time() <= 12 * 3600 + 60
         assert req("GET", "/../AndroidManifest.xml", headers={"Cookie": cookie})[0] == 404
         assert req("GET", "/js/..%2f..%2fx.js", headers={"Cookie": cookie})[0] == 404
         assert req("POST", "/api", '{"m":"dbLoad","a":[]}', {"Cookie": cookie})[0] == 403          # no X-Talers
@@ -50,6 +58,9 @@ try:
             ns = {"__file__": str(APP / "tests/test_app.py")}
             exec((APP / "tests/test_app.py").read_text().split("with sync_playwright()")[0], ns)
             d = ns["synthetic"](300)
+            # a parent with two subcategories, so choosing one of them does not stand for the parent
+            kid = next(c for c in d["cats"] if c.get("parent"))
+            d["cats"].append(dict(kid, id="kid2", name="Сок"))
         g.evaluate("d=>{db=d;db.budgets??={};db.favs??=['donut','flow','balance'];db.custom??=[];db.cur??={};index();ensureCurrencies();save()}", d)
         g.reload(); g.wait_for_timeout(1500)
         assert g.evaluate("db.tx.length") == len(d["tx"]) and g.locator(".board canvas").count() == 7, errors

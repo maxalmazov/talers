@@ -9,20 +9,41 @@ import { backupOps } from "./moneymanager";
 /* Backup to a "Talers" folder on Google Drive. The copies are prepared here, DriveSync.java
    uploads them: on a schedule or on request. */
 export const drive = () => (native && native.driveStatus ? JSON.parse(native.driveStatus()) : null);
-export function stageCloud(force) {
+
+/** staged: a new copy is ready to upload; skipped: nothing to stage; failed: see the notice. */
+export type StageResult = "staged" | "skipped" | "failed";
+
+/**
+ * Hands the records to DriveSync.java as the next copy to upload, with a Money Manager file when
+ * one can be built. The copy staged before stays until this one is complete, and the records stay
+ * marked as changed until staging succeeded.
+ */
+export function stageCloud(force?: boolean): StageResult {
   const d = drive();
   /* an empty database (just reset) must not become the newest copy */
-  if (!d || !d.account || storageBroken || !db.tx.length || !(force || cloudDirty)) return false;
-  let ops = "";
-  try {
-    if (!needsBase()) ops = JSON.stringify(backupOps());
-  } catch {
-    // ignore: best effort
+  if (!d || !d.account || storageBroken || !db.tx.length || !(force || cloudDirty))
+    return "skipped";
+  /* without the last imported Money Manager file a correct one cannot be built: none is wanted */
+  const withMmbak = !needsBase();
+  let ops = "[]";
+  if (withMmbak) {
+    try {
+      ops = JSON.stringify(backupOps());
+    } catch (e) {
+      notify(driveMessage("Money Manager: " + (e instanceof Error ? e.message : String(e))));
+      return "failed";
+    }
   }
-  native.driveStage(JSON.stringify(db), ops);
+  const error: string = native.driveStage(JSON.stringify(db), ops, withMmbak);
+  if (error) {
+    notify(driveMessage(error));
+    return "failed";
+  }
   setCloudDirty(false);
-  return true;
+  return "staged";
 }
+/* the Android shell stages a copy whenever the app goes to the background */
+window.stageCloud = stageCloud;
 export const redrawDrive = () => {
   if (S.tab === "settings" && (!S.edited || S.edited === "drive")) late.draw();
 };
@@ -32,8 +53,7 @@ window.onDrive = () => {
   if (d && d.error) notify(driveMessage(d.error));
 };
 window.onDriveConnected = () => {
-  stageCloud(true);
-  native.driveNow();
+  if (stageCloud(true) !== "failed") native.driveNow();
   redrawDrive();
   toast(T("Google Диск подключён"));
 };
@@ -123,7 +143,9 @@ export function driveSection(v) {
             {
               class: "main",
               onclick: () => {
-                if (!stageCloud(true)) return toast(T("Записей нет"));
+                const staged = stageCloud(true);
+                if (staged === "failed") return;
+                if (staged === "skipped") return toast(T("Записей нет"));
                 toast(T("Отправляю…"));
                 native.driveNow();
               },

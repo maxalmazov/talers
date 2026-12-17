@@ -8,7 +8,7 @@ provide({
   },
 });
 
-export const APPVER = "46.0";
+export const APPVER = "47.0";
 /* what the app can do: [group, [lines]], each text as [ru, en, be] */
 /** Group title in ru/en/be and its lines (each in ru/en/be). */
 /** Feature groups for the About screen: title and lines, in Russian; translations in i18n. */

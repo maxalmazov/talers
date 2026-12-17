@@ -47,9 +47,15 @@ final class Photos {
             else if (turn == ExifInterface.ORIENTATION_ROTATE_270) m.postRotate(270);
             b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
             String name = UUID.randomUUID() + ".jpg";
-            FileOutputStream out = new FileOutputStream(new File(dir(c), name));
-            boolean ok = b.compress(Bitmap.CompressFormat.JPEG, 82, out);
-            out.close();
+            File file = new File(dir(c), name);
+            FileOutputStream out = new FileOutputStream(file);
+            boolean ok;
+            try {
+                ok = b.compress(Bitmap.CompressFormat.JPEG, 82, out);
+            } finally {
+                out.close();
+            }
+            if (!ok) file.delete();
             return ok ? name : "";
         } catch (Exception | OutOfMemoryError e) {
             return "";

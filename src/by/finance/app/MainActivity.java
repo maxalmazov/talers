@@ -197,8 +197,15 @@ public class MainActivity extends Activity {
         locked = true;
         // nothing is shown until the lock screen is up
         web.setVisibility(View.INVISIBLE);
-        web.evaluateJavascript("window.showLock && showLock(false)", new ValueCallback<String>() {
-            public void onReceiveValue(String done) { web.setVisibility(View.VISIBLE); }
+        web.evaluateJavascript("window.showLock ? (showLock(false), 'up') : 'missing'", new ValueCallback<String>() {
+            public void onReceiveValue(String done) {
+                // fail closed: without the lock screen the page starts again, and start-up locks it
+                if ("\"up\"".equals(done)) web.setVisibility(View.VISIBLE);
+                else {
+                    web.reload();
+                    web.postDelayed(new Runnable() { public void run() { lock(); } }, 1500);
+                }
+            }
         });
     }
 

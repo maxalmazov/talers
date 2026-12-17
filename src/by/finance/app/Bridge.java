@@ -276,12 +276,20 @@ final class Bridge {
         DriveSync.schedule(app, days);
     }
 
-    /** ops is empty while there is no Money Manager file to build on. */
-    @JavascriptInterface public void driveStage(String json, String ops) {
+    /**
+     * Stages the next copy for Google Drive: the records as JSON and, when withMmbak, a Money
+     * Manager file built from ops. Returns "" when the copy is staged, otherwise the reason; then
+     * nothing changes and the copy staged before stays.
+     */
+    @JavascriptInterface public String driveStage(String json, String ops, boolean withMmbak) {
         try {
-            DriveSync.stage(app, json.getBytes("UTF-8"), ops.length() == 0 ? null : backup.build(new JSONArray(ops)));
+            byte[] mmbak = withMmbak ? backup.build(new JSONArray(ops)) : null;
+            DriveSync.stage(app, json.getBytes("UTF-8"), mmbak);
+            return "";
         } catch (Exception e) {
-            DriveSync.prefs(app).edit().putString("error", String.valueOf(e.getMessage())).commit();
+            String why = e.getMessage() != null && e.getMessage().length() > 0 ? e.getMessage() : e.getClass().getSimpleName();
+            DriveSync.prefs(app).edit().putString("error", why).commit();
+            return why;
         }
     }
 

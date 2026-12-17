@@ -1,11 +1,48 @@
 name: check
 on: [push, pull_request]
+
+# Everything runs on stand-ins: a fake Google Drive server, the JVM with SQLite for FinanceDb and
+# WebServer, a browser with tests/stub.js for the Java bridge. No external service is needed.
+# Not run here: anything that needs a phone (WebView, Android keystore, AccountManager, JobScheduler,
+# biometrics, the camera), the real Google Drive and the Claude API.
 jobs:
-  lint:
-    runs-on: ubuntu-latest
+  static:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
+      # Prettier, i18n check, tsc, ESLint and the esbuild bundles
       - run: npm run check
+
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java
+      - run: pip install playwright && python3 -m playwright install --with-deps chromium
+      - name: web app (browser, stub bridge, FinanceDb on the JVM)
+        run: python3 tests/test_app.py
+      - name: Money Manager round trips (SQLite)
+        run: python3 tests/mm_test.py
+      - name: computer connection (WebServer and FinanceDb on the JVM, a browser)
+        run: python3 tests/pc_test.py
+      - name: Google Drive backup (Drive, Staging against a fake server)
+        run: python3 tests/drive_test.py
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner
+      # a throwaway key: CI only proves that the APK builds; releases are signed with the real one
+      - run: keytool -genkeypair -keystore ci.jks -storepass ci-only -keypass ci-only -alias ci -keyalg RSA -keysize 2048 -validity 1 -dname CN=CI
+      - run: KEYSTORE=ci.jks KEYSTORE_PASS=ci-only ./build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: out/*.apk }

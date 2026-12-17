@@ -25,12 +25,19 @@ final class WebServer {
     }
 
     private static final int MAX_BODY = 40 * 1024 * 1024, TRIES = 5;
+    /** A login lasts 12 hours, then the code is asked again. */
+    static final long TOKEN_LIFE = 12 * 3600 * 1000L;
+    /* only the app's own files run; inline styles are used by the interface, inline scripts never */
+    private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            + "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
+            + "form-action 'self'; frame-ancestors 'none'";
     private final Api api;
     private final ServerSocket socket;
     private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private final SecureRandom random = new SecureRandom();
     final String host, code;
     private volatile String token, page = "";
+    private volatile long since;
     private int fails;
 
     WebServer(Api api, InetAddress address, int port) throws IOException {
@@ -98,7 +105,8 @@ final class WebServer {
             send(out, "403 Forbidden", "text/plain", new byte[0], "");
             return;
         }
-        boolean in_ = token != null && same("talers=" + token, cookie(head.get("cookie")));
+        boolean in_ = token != null && System.currentTimeMillis() - since < TOKEN_LIFE
+                && same("talers=" + token, cookie(head.get("cookie")));
         int length = head.containsKey("content-length") ? Integer.parseInt(head.get("content-length")) : 0;
         if (length < 0 || length > (in_ ? MAX_BODY : 1000)) {
             send(out, "413 Too Large", "text/plain", new byte[0], "");
@@ -111,6 +119,7 @@ final class WebServer {
             login(new String(body, "UTF-8"), out);
         } else if (!in_) {
             if (method.equals("GET") && path.equals("/")) file(out, "pc/login.html");
+            else if (method.equals("GET") && path.equals("/pc/login.js")) file(out, "pc/login.js");
             else send(out, "401 Unauthorized", "text/plain", new byte[0], "");
         } else if (method.equals("GET")) {
             String name = path.equals("/") ? "index.html" : path.substring(1);
@@ -157,9 +166,10 @@ final class WebServer {
             StringBuilder t = new StringBuilder();
             for (byte x : b) t.append(String.format("%02x", x & 255));
             token = t.toString();
+            since = System.currentTimeMillis();
             fails = 0;
             send(out, "303 See Other", "text/plain", new byte[0],
-                    "Location: /\r\nSet-Cookie: talers=" + token + "; HttpOnly; SameSite=Strict; Path=/\r\n");
+                    "Location: /\r\nSet-Cookie: talers=" + token + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + TOKEN_LIFE / 1000 + "\r\n");
         } else {
             fails++;
             send(out, "303 See Other", "text/plain", new byte[0], "Location: /?wrong\r\n");
@@ -188,7 +198,7 @@ final class WebServer {
     private void send(OutputStream out, String status, String type, byte[] body, String extra) throws IOException {
         out.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + body.length
                 + "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n"
-                + "Referrer-Policy: no-referrer\r\n" + extra + "\r\n").getBytes("UTF-8"));
+                + "Referrer-Policy: no-referrer\r\nContent-Security-Policy: " + CSP + "\r\n" + extra + "\r\n").getBytes("UTF-8"));
         out.write(body);
         out.flush();
     }

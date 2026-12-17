@@ -34,22 +34,23 @@ final class MmBackup {
 
     private static JSONArray query(SQLiteDatabase db, String sql) {
         Cursor c = db.rawQuery(sql, null);
-        JSONArray rows = new JSONArray();
-        while (c.moveToNext()) {
-            JSONArray r = new JSONArray();
-            for (int i = 0; i < c.getColumnCount(); i++) r.put(c.isNull(i) ? "" : c.getString(i));
-            rows.put(r);
+        try {
+            JSONArray rows = new JSONArray();
+            while (c.moveToNext()) {
+                JSONArray r = new JSONArray();
+                for (int i = 0; i < c.getColumnCount(); i++) r.put(c.isNull(i) ? "" : c.getString(i));
+                rows.put(r);
+            }
+            return rows;
+        } finally {
+            c.close();
         }
-        c.close();
-        return rows;
     }
 
     /** Reads a Money Manager backup; the SQL lives in data/moneymanager.js so both sides stay in step. */
     String read(byte[] bytes, JSONObject sql) throws Exception {
         File f = new File(context.getCacheDir(), "import.db");
-        FileOutputStream o = new FileOutputStream(f);
-        o.write(bytes);
-        o.close();
+        Io.write(f, bytes);
         SQLiteDatabase db = SQLiteDatabase.openDatabase(f.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
         try {
             JSONObject res = new JSONObject();
@@ -70,9 +71,22 @@ final class MmBackup {
         }
     }
 
+    /**
+     * A copy of the base file with ops applied in one transaction. Any failing statement throws,
+     * nothing is returned, and the temporary file goes.
+     */
     byte[] build(JSONArray ops) throws Exception {
         File f = new File(context.getCacheDir(), "export.db");
-        Io.write(f, base());
+        try {
+            Io.write(f, base());
+            apply(f, ops);
+            return Io.readAll(new FileInputStream(f));
+        } finally {
+            f.delete();
+        }
+    }
+
+    private static void apply(File f, JSONArray ops) throws Exception {
         SQLiteDatabase db = SQLiteDatabase.openDatabase(f.getPath(), null,
                 SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.NO_LOCALIZED_COLLATORS);
         try {
@@ -92,8 +106,5 @@ final class MmBackup {
         } finally {
             db.close();
         }
-        byte[] out = Io.readAll(new FileInputStream(f));
-        f.delete();
-        return out;
     }
 }

@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { ADJ, EXP, TRF, cents, iso, native, pad, uid } from "../core/util";
+import { ADJ, EXP, TRF, cents, errorText, iso, native, pad, uid } from "../core/util";
 import { A, C, S, db, index, setDb, today } from "../core/model";
 import { pkey } from "../core/period";
 import { closePop, confirmBox, dialog, el, notify, popup } from "../ui/dom";
@@ -122,54 +122,177 @@ export const FIELDS = {
   accounts: ["name", "group", "cur", "gone", "hidden"],
   cats: ["name", "type", "parent", "gone"],
 };
-export const same = (a, b, f) => f.every(k => String(a[k] || "") === String(b[k] || ""));
+/* How each field compared between Talers and Money Manager is normalised. Text: absent, null and
+   "" are the same (Money Manager has no "absent" text). Numbers: absent and null are the same, 0 is
+   a number like any other. Flags: absent, null and false are the same. Lists: absent is empty.
+   A value of another type than its field's is kept as it is, so it never equals a proper one. */
+type Kind = "text" | "number" | "flag" | "list";
+const KIND: Record<string, Kind> = {
+  date: "text",
+  acc: "text",
+  cat: "text",
+  to: "text",
+  note: "text",
+  desc: "text",
+  name: "text",
+  group: "text",
+  cur: "text",
+  parent: "text",
+  t: "number",
+  byn: "number",
+  amt: "number",
+  toAmt: "number",
+  type: "number",
+  gone: "flag",
+  hidden: "flag",
+  tags: "list",
+};
+export function norm(k: string, v: unknown): unknown {
+  const kind = KIND[k];
+  if (v === undefined || v === null)
+    return kind === "text" ? "" : kind === "flag" ? false : kind === "list" ? [] : null;
+  if (kind === "text" && typeof v === "string") return v;
+  if (kind === "number" && typeof v === "number") return v;
+  if (kind === "flag" && typeof v === "boolean") return v;
+  if (kind === "list" && Array.isArray(v)) return v;
+  return { odd: typeof v, v }; // never equal to a value of the right type
+}
+export const same = (
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  f: string[]
+): boolean => f.every(k => JSON.stringify(norm(k, a[k])) === JSON.stringify(norm(k, b[k])));
+
+/**
+ * Three-way merge of a Money Manager file into the app. base: the file imported last time;
+ * theirs: the file being imported; ours: the app's data (db). Policy, per record:
+ * - changed only in Money Manager: their version, keeping the app's own fields (mark, photos,
+ *   unread, excluded, icon, ord, tr and anything else Money Manager does not have);
+ * - changed only in the app, or the same change in both: ours stays;
+ * - changed differently in both: their version, with the app's own fields kept; counted as a
+ *   conflict and reported;
+ * - new in either: kept;
+ * - deleted in the app and unchanged in Money Manager: stays deleted; changed there: comes back;
+ * - deleted in Money Manager (missing or marked deleted) and unchanged in the app: removed;
+ *   changed in the app: kept, and counted as a conflict.
+ * Nothing changes in db until the whole merge has been worked out.
+ */
 export function mergeData(base, theirs, deleted) {
-  const stat = { added: 0, changed: 0, removed: 0 },
-    gone = new Set(deleted);
+  const stat = { added: 0, changed: 0, removed: 0, conflicts: 0 },
+    gone = new Set(deleted),
+    result: Record<string, unknown[]> = {};
   for (const k of ["accounts", "cats", "tx"]) {
     const f = FIELDS[k],
-      B = new Map(base[k].map(x => [x.id, x])),
-      Th = new Map(theirs[k].map(x => [x.id, x])),
-      ours = new Map(db[k].map(x => [x.id, x]));
-    for (const t of theirs[k]) {
-      const o: any = ours.get(t.id),
-        b = B.get(t.id);
+      byId = (l: Record<string, unknown>[]) => new Map(l.map(x => [x.id as string, x])),
+      B = byId(base[k]),
+      Th = byId(theirs[k]),
+      ours = byId(db[k]);
+    for (const t of theirs[k] as Record<string, unknown>[]) {
+      const o = ours.get(t.id as string),
+        b = B.get(t.id as string);
       if (!o) {
         if (b && same(b, t, f)) continue;
-        ours.set(t.id, t);
+        ours.set(t.id as string, t);
         if (k === "tx") stat.added++;
       } else if (!(b && same(b, t, f)) && !same(o, t, f)) {
-        const keep =
-          k === "tx"
-            ? { mark: o.mark, unread: o.unread, photos: o.photos }
-            : k === "accounts"
-              ? { excluded: o.excluded }
-              : { icon: o.icon, ord: o.ord, tr: o.tr };
-        ours.set(t.id, { ...t, ...keep });
+        /* fields only the app has */
+        const own = Object.fromEntries(
+          Object.entries(o).filter(([key]) => key !== "id" && !f.includes(key))
+        );
+        if (b && !same(b, o, f)) stat.conflicts++;
+        ours.set(t.id as string, { ...t, ...own });
         if (k === "tx") stat.changed++;
       }
     }
     if (k === "tx")
       for (const [id, o] of ours) {
-        const b = B.get(id);
-        if (!Th.has(id) && (gone.has(id) || (b && same(b, o, f)))) {
+        if (Th.has(id)) continue;
+        const b = B.get(id),
+          untouched = b && same(b, o, f);
+        if (untouched || (gone.has(id) && !b)) {
           ours.delete(id);
           stat.removed++;
-        }
+        } else if (gone.has(id)) stat.conflicts++;
       }
-    db[k] = [...ours.values()];
+    result[k] = [...ours.values()];
   }
+  Object.assign(db, result);
   mergeTags(theirs.tags);
   for (const c in theirs.rates)
     if (db.rates[c] == null || theirs.rates[c] !== base.rates[c]) db.rates[c] = theirs.rates[c];
   return stat;
 }
+
+/**
+ * Checks rows read from a Money Manager file before anything is taken from it. Returns the
+ * problems; an empty list means the file can be used.
+ */
+export function checkRows(raw): string[] {
+  const out: string[] = [];
+  if (!raw || typeof raw !== "object") return ["no data"];
+  const width = { tx: 12, accounts: 6, groups: 2, cats: 6, cur: 6 };
+  for (const [table, n] of Object.entries(width)) {
+    if (!Array.isArray(raw[table])) out.push(table + ": missing");
+    else if (raw[table].some(r => !Array.isArray(r) || r.length < n))
+      out.push(table + ": wrong columns");
+  }
+  if (out.length) return out;
+  const ids = new Set<string>();
+  for (const x of raw.tx) {
+    const [id, type, date, , byn, amt] = x;
+    if (!id) out.push("a record without id");
+    else if (ids.has(id)) out.push("record repeated: " + id);
+    ids.add(id);
+    if (!["0", "1", "3", "4", "7", "8"].includes(type)) continue; // other kinds are not imported
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) out.push("bad date: " + id);
+    if (!isFinite(parseFloat(byn)) || !isFinite(parseFloat(amt))) out.push("bad amount: " + id);
+    if (out.length > 5) break;
+  }
+  for (const table of ["accounts", "cats"]) {
+    const seen = new Set<string>();
+    for (const r of raw[table]) {
+      if (!r[0] || seen.has(r[0])) out.push(table + ": id missing or repeated: " + r[0]);
+      seen.add(r[0]);
+    }
+  }
+  return out.slice(0, 6);
+}
+
+/** Checks a Talers JSON backup the same way: lists present, every id there once. */
+export function checkData(d): string[] {
+  const out: string[] = [];
+  if (
+    !d ||
+    d.v !== 2 ||
+    !Array.isArray(d.tx) ||
+    !Array.isArray(d.accounts) ||
+    !Array.isArray(d.cats)
+  )
+    return ["not a backup"];
+  if (!d.accounts.length) out.push("no accounts");
+  for (const k of ["tx", "accounts", "cats"]) {
+    const seen = new Set<string>();
+    for (const x of d[k]) {
+      if (!x || typeof x.id !== "string" || !x.id || seen.has(x.id))
+        out.push(k + ": id missing or repeated");
+      else seen.add(x.id);
+    }
+  }
+  for (const x of d.tx)
+    if (x && (typeof x.date !== "string" || typeof x.amt !== "number" || typeof x.byn !== "number"))
+      out.push("record " + x.id + ": date or amount");
+  return [...new Set(out)].slice(0, 6);
+}
 window.onImport = function (sqlite) {
   try {
     const raw = JSON.parse(native.pending()),
-      d = sqlite ? convert(raw) : raw;
-    if (!d || d.v !== 2 || !Array.isArray(d.tx) || !Array.isArray(d.accounts) || !d.accounts.length)
-      throw new Error(T("это не резервная копия"));
+      rawProblems = sqlite ? checkRows(raw) : [];
+    if (rawProblems.length)
+      throw new Error(T("это не резервная копия") + " (" + rawProblems.join("; ") + ")");
+    const d = sqlite ? convert(raw) : raw,
+      problems = checkData(d);
+    if (problems.length)
+      throw new Error(T("это не резервная копия") + " (" + problems.join("; ") + ")");
     const finish = () => {
       ensureCurrencies(sqlite ? raw.cur : null);
       index();
@@ -257,6 +380,8 @@ window.onImport = function (sqlite) {
             class: "main",
             onclick: () => {
               closePop();
+              /* the merge either completes or leaves the data as it was */
+              const before = JSON.stringify(db);
               try {
                 const st = mergeData(
                   readBase().data,
@@ -271,10 +396,19 @@ window.onImport = function (sqlite) {
                     T(", изменено: ") +
                     st.changed +
                     T(", удалено: ") +
-                    st.removed
+                    st.removed +
+                    (st.conflicts
+                      ? ". " +
+                        T(
+                          "Изменено и там, и здесь: {n}. Взята версия Money Manager, удалённое там, но изменённое здесь, оставлено.",
+                          { n: st.conflicts }
+                        )
+                      : "")
                 );
               } catch (e) {
-                notify(T("Не получилось загрузить: ") + e.message);
+                setDb(JSON.parse(before));
+                index();
+                notify(T("Не получилось загрузить: ") + errorText(e));
               }
             },
           },
@@ -300,7 +434,7 @@ window.onImport = function (sqlite) {
       )
     );
   } catch (e) {
-    notify(T("Не получилось загрузить: ") + e.message);
+    notify(T("Не получилось загрузить: ") + errorText(e));
   }
 };
 /* Versions before 22 joined the note and the description into one field and had no tags:
@@ -448,7 +582,7 @@ export function backupOps() {
   for (const o of data.accounts)
     if (!accIds.has(o.id) && !o.gone) update("ASSETS", { ZDATA: "1", A_UTIME: now }, o.id);
   /* categories */
-  const oldCat = new Map(data.cats.map(c => [c.id, c]));
+  const oldCat = new Map<string, Record<string, unknown>>(data.cats.map(c => [c.id, c]));
   for (const c of db.cats) {
     const o = oldCat.get(c.id),
       set = {
@@ -672,6 +806,6 @@ export function exportMm() {
       JSON.stringify(backupOps())
     );
   } catch (e) {
-    notify(T("Не получилось создать бэкап: ") + e.message);
+    notify(T("Не получилось создать бэкап: ") + errorText(e));
   }
 }

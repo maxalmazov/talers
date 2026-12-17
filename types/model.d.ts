@@ -73,7 +73,8 @@ interface Db {
 }
 
 interface Window {
-  Store: any;
+  /** the Java bridge; absent in a plain browser */
+  Store?: Store;
   PC?: any;
   pcResume?: () => void;
   onPc?: (url: string, code: string) => void;

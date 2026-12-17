@@ -62,29 +62,81 @@ export function readDb() {
   };
   return d;
 }
-export const totals_ = d =>
-  [
-    d.tx.length,
-    d.accounts.length,
-    d.cats.length,
-    d.tx.reduce((s, x) => s + x.amt, 0),
-    d.tx.reduce((s, x) => s + x.byn, 0),
-  ].join();
+/** A value with object keys in a fixed order and undefined dropped, as JSON text. */
+export function canonical(v: unknown): string {
+  return JSON.stringify(v, (k, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(
+          Object.keys(x)
+            .sort()
+            .map(key => [key, x[key]])
+        )
+      : x
+  );
+}
+const LIST_KEYS = new Set(LISTS);
+/**
+ * How `back` (read from the database) differs from `d` (what was written): every field of every
+ * record, accounts and categories in order, and every setting. Records are matched by id, so the
+ * order they come back in does not matter but a missing, extra, repeated or changed one does.
+ * Sums are never used as proof. Returns the first differences found, empty when equal.
+ */
+export function differences(d: Db, back: Db, limit = 5): string[] {
+  const out: string[] = [],
+    add = (s: string) => out.length < limit && out.push(s);
+  if (!back) return ["nothing read back"];
+  for (const k of LISTS)
+    if (!Array.isArray(d[k]) || !Array.isArray(back[k])) add(k + ": not a list");
+  if (out.length) return out;
+  const ids = (l: Tx[]) => {
+    const m = new Map<string, string>();
+    for (const x of l) {
+      if (typeof x?.id !== "string") add("tx without id");
+      else if (m.has(x.id)) add("tx repeated: " + x.id);
+      else m.set(x.id, canonical(x));
+    }
+    return m;
+  };
+  const a = ids(d.tx),
+    b = ids(back.tx);
+  for (const [id, x] of a) {
+    if (!b.has(id)) add("tx missing: " + id);
+    else if (b.get(id) !== x) add("tx changed: " + id);
+  }
+  for (const id of b.keys()) if (!a.has(id)) add("tx extra: " + id);
+  for (const k of ["accounts", "cats"])
+    if (canonical(d[k]) !== canonical(back[k])) {
+      if (d[k].length !== back[k].length)
+        add(k + ": " + d[k].length + " written, " + back[k].length + " read");
+      else
+        d[k].forEach(
+          (x, i) => canonical(x) !== canonical(back[k][i]) && add(k + " changed: " + (x?.id ?? i))
+        );
+    }
+  const meta = (o: Db) => Object.keys(o).filter(k => !LIST_KEYS.has(k) && o[k] !== undefined);
+  for (const k of new Set([...meta(d), ...meta(back)]))
+    if (canonical(d[k]) !== canonical(back[k]))
+      add("setting " + (k in back ? "changed" : "missing") + ": " + k);
+  return out;
+}
 /* Move data.json of earlier versions into SQLite. The file is only set aside after the
-   database has been read back and matches; otherwise the app keeps using the file. */
+   database has been read back and every record, account, category and setting matches;
+   otherwise the database is emptied again and the app keeps using the file. */
 export function migrate(old) {
   const d = JSON.parse(old);
   d.fromMm = true;
   try {
     if (writeDb(d)) {
-      const back = readDb();
-      if (back && totals_(back) === totals_(d)) {
+      const back = readDb(),
+        diff = differences(d, back);
+      if (!diff.length) {
         native.oldDataDone();
         return back;
       }
+      console.warn("migration check failed", diff);
     }
-  } catch {
-    // ignore: best effort
+  } catch (e) {
+    console.warn("migration failed", e);
   }
   native.dbReset();
   saved = { tx: new Map(), accounts: "", cats: "", meta: {} };

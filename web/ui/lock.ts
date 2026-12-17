@@ -111,6 +111,8 @@ export function showLock(prompt) {
   if (s.bio && prompt) ask();
 }
 /* called when the app comes back to the screen */
+/* the Android shell calls this when the app comes back from the background */
+window.showLock = showLock;
 window.lockResume = () => {
   if (lockPromptDue && $("lock").dataset.mode === "unlock") {
     lockPromptDue = false;
@@ -162,6 +164,7 @@ export const withPin = then =>
       if (r !== "ok") return wrongPin(r);
       closeLock();
       then(pin);
+      return undefined;
     },
     { cancel: true }
   );

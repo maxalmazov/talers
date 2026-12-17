@@ -1,6 +1,6 @@
 import { late } from "../late";
 import { LANG_IN_ENGLISH, T } from "../i18n";
-import { EXP, INC, TRF, native } from "../core/util";
+import { EXP, INC, TRF, errorText, native } from "../core/util";
 import { A, C, S, aname, balances, cname, db, full, root, today } from "../core/model";
 import { pbounds, pkey } from "../core/period";
 import { catName } from "../core/categories";
@@ -237,7 +237,7 @@ window.onClaude = (id, status, body) => {
             out =
               c.name === "query_records" ? queryRecords(c.input || {}) : { error: "unknown tool" };
           } catch (e) {
-            out = { error: e.message };
+            out = { error: errorText(e) };
           }
           return {
             type: "tool_result",

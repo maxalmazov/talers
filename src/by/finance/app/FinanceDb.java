@@ -32,8 +32,11 @@ final class FinanceDb {
     String load() throws JSONException {
         JSONObject meta = new JSONObject();
         Cursor c = db.rawQuery("select key, value from meta", null);
-        while (c.moveToNext()) meta.put(c.getString(0), c.getString(1));
-        c.close();
+        try {
+            while (c.moveToNext()) meta.put(c.getString(0), c.getString(1));
+        } finally {
+            c.close();
+        }
         if (meta.length() == 0) return "";
         return new JSONObject().put("meta", meta).put("accounts", list("accounts")).put("cats", list("cats"))
                 .put("tx", operations()).toString();
@@ -42,16 +45,21 @@ final class FinanceDb {
     /** One setting as stored (JSON text), or null. */
     String meta(String key) {
         Cursor c = db.rawQuery("select value from meta where key = ?", new String[]{key});
-        String v = c.moveToNext() ? c.getString(0) : null;
-        c.close();
-        return v;
+        try {
+            return c.moveToNext() ? c.getString(0) : null;
+        } finally {
+            c.close();
+        }
     }
 
     private JSONArray list(String table) throws JSONException {
         JSONArray out = new JSONArray();
         Cursor c = db.rawQuery("select data from " + table + " order by ord", null);
-        while (c.moveToNext()) out.put(new JSONObject(c.getString(0)));
-        c.close();
+        try {
+            while (c.moveToNext()) out.put(new JSONObject(c.getString(0)));
+        } finally {
+            c.close();
+        }
         return out;
     }
 
@@ -59,17 +67,20 @@ final class FinanceDb {
         JSONArray out = new JSONArray();
         Cursor c = db.rawQuery("select id, date, t, type, acc, to_acc, cat, byn, amt, to_amt, note, extra"
                 + " from tx order by date, t, rowid", null);
-        while (c.moveToNext()) {
-            JSONObject x = c.isNull(FIELDS.length) ? new JSONObject() : new JSONObject(c.getString(FIELDS.length));
-            for (int i = 0; i < FIELDS.length; i++) {
-                if (c.isNull(i)) continue;
-                if (!NUMERIC[i]) x.put(FIELDS[i], c.getString(i));
-                else if (c.getType(i) == Cursor.FIELD_TYPE_FLOAT) x.put(FIELDS[i], c.getDouble(i));
-                else x.put(FIELDS[i], c.getLong(i));
+        try {
+            while (c.moveToNext()) {
+                JSONObject x = c.isNull(FIELDS.length) ? new JSONObject() : new JSONObject(c.getString(FIELDS.length));
+                for (int i = 0; i < FIELDS.length; i++) {
+                    if (c.isNull(i)) continue;
+                    if (!NUMERIC[i]) x.put(FIELDS[i], c.getString(i));
+                    else if (c.getType(i) == Cursor.FIELD_TYPE_FLOAT) x.put(FIELDS[i], c.getDouble(i));
+                    else x.put(FIELDS[i], c.getLong(i));
+                }
+                out.put(x);
             }
-            out.put(x);
+        } finally {
+            c.close();
         }
-        c.close();
         return out;
     }
 

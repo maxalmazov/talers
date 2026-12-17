@@ -21,7 +21,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["assets/pc/bridge.js", "*.mjs", "eslint.config.js"],
+    files: ["assets/pc/bridge.js", "assets/pc/login.js", "*.mjs", "eslint.config.js"],
     languageOptions: { sourceType: "script", globals: { ...globals.browser, ...globals.node } },
   },
   { files: ["*.mjs", "eslint.config.js"], languageOptions: { sourceType: "module" } }

@@ -1,5 +1,5 @@
 """Smoke and storage tests on synthetic data. Run: python3 tests/test_app.py  (needs playwright; see README)."""
-import json, os, random, subprocess, sys
+import json, re, os, random, subprocess, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
@@ -41,6 +41,9 @@ def page(browser, old=None):
     g.goto(URL); g.wait_for_timeout(500)
     return g
 
+def canonical_tx(l):
+    return sorted(json.dumps(x, sort_keys=True) for x in l)
+
 def same_data(a, b):
     key = lambda d: (sorted(d["tx"], key=lambda x: x["id"]), d["accounts"], d["cats"], d["rates"], d["budgets"])
     assert key(a) == key(b)
@@ -74,6 +77,15 @@ with sync_playwright() as p:
 
     # upgrade from data.json, then the same changes replayed through the real database class
     old = synthetic()
+    # every function the Android shell calls by name must exist on window: the bundle hides the rest
+    java = "".join(p.read_text() for p in (ROOT / "src/by/finance/app").glob("*.java"))
+    called = set(re.findall(r"window\.(\w+)", java)) | set(re.findall(r'"(goBack|onImport)\(', java))
+    g = page(b, synthetic(5))
+    missing = g.evaluate("names => names.filter(n => typeof window[n] !== 'function')", sorted(called - {"onSaved", "Store"}))  # Store: Java adds it; onSaved: optional hook
+    assert missing == [], missing
+    g.close()
+    print("functions for the Android shell: ok")
+
     g = page(b, old)
     now = g.evaluate("db"); same_data(old, now)
     assert g.evaluate("JSON.parse(window.name).oldDone") is True
@@ -89,8 +101,34 @@ with sync_playwright() as p:
     r = json.loads(real.call("load"))
     stored = {k: json.loads(v) for k, v in r["meta"].items()} | {k: r[k] for k in ("accounts", "cats", "tx")}
     same_data(g.evaluate("db"), stored)
+    # the full check of a migration accepts what the real FinanceDb gives back
+    assert g.evaluate("s => differences(db, s)", stored) == []
     assert g.errors == [], g.errors; g.close()
     print("upgrade and SQLite round trip: ok")
+
+    # migration: the old file is only set aside when every field came back; sums are no proof
+    small = synthetic(40)
+    tampered = {
+        "an id differs, same count": "r.tx[0].id='other'",
+        "a date differs, same sums": "r.tx[1].date='1999-01-01'",
+        "an account field differs": "r.accounts[0]=Object.assign({},r.accounts[0],{name:r.accounts[0].name+'x'})",
+        "a setting is missing": "delete r.meta.rates",
+        "a field corrupted, sums unchanged": "r.tx[2].note=(r.tx[2].note||'')+'x'",
+        "a type changed": "r.tx[3].type=String(r.tx[3].type)",
+        "a record repeated": "r.tx[4]=r.tx[5]",
+    }
+    for what, mut in tampered.items():
+        g = b.new_page()
+        g.add_init_script("window.__OLD=%s;\n" % json.dumps(json.dumps(small, separators=(',', ':'))) + STUB
+                          + ";{const L=Store.dbLoad;Store.dbLoad=()=>{const t=L();if(!t)return t;const r=JSON.parse(t);(r=>{%s})(r);return JSON.stringify(r)}}" % mut)
+        g.goto(URL); g.wait_for_timeout(400)
+        state = g.evaluate("[db.tx.length,JSON.parse(window.name).oldDone,legacyJson,JSON.parse(window.name).db]")
+        assert state == [len(small["tx"]), False, True, None], (what, state[:3])
+        assert canonical_tx(g.evaluate("db.tx")) == canonical_tx(small["tx"]), what
+        g.close()
+    g = page(b, small)
+    assert g.evaluate("[JSON.parse(window.name).oldDone,legacyJson]") == [True, False]; g.close()
+    print("migration check: ok")
 
     # if the database cannot be written the old file stays in charge
     g = b.new_page(); g.add_init_script("window.__failWrite=true;window.__OLD=%s;\n" % json.dumps(json.dumps(old, separators=(',', ':'))) + STUB)
@@ -151,7 +189,18 @@ with sync_playwright() as p:
     g.click("text=Сохранить на Диск сейчас"); assert g.evaluate("__uploads") == 2
     g.evaluate("window.onDriveList(JSON.stringify([{id:'f1',name:'Talers-2026-12-13.json'}]))"); g.click(".drive-file")
     assert g.evaluate("__restored") == "f1"
-    g.evaluate("db.tx=[];__staged=null"); assert g.evaluate("[stageCloud(true),__staged]") == [False, None]
+    # a copy that could not be staged is reported, keeps the records marked as changed, is not uploaded
+    g.evaluate("__staged=null;setCloudDirty(true);__stageError='backup: cannot commit'")
+    g.click("text=Сохранить на Диск сейчас")
+    assert g.evaluate("[__uploads,__staged,cloudDirty]") == [2, None, True]
+    assert "cannot commit" in g.inner_text("body")
+    assert g.evaluate("stageCloud()") == "failed" and g.evaluate("cloudDirty")
+    # a Money Manager file that cannot be built: nothing reaches Java, the earlier copy stays
+    g.evaluate("__stageError='';__staged=null;Store.keepBase()"); assert not g.evaluate("needsBase()")
+    r = g.evaluate("(()=>{const r=Store.baseRows;Store.baseRows=()=>'{broken';try{return stageCloud(true)}finally{Store.baseRows=r}})()"); assert r == "failed"
+    assert g.evaluate("[__staged,cloudDirty]") == [None, True]
+    assert g.evaluate("stageCloud(true)") == "staged" and g.evaluate("[__staged[1],cloudDirty]") == [True, False]
+    g.evaluate("db.tx=[];__staged=null"); assert g.evaluate("[stageCloud(true),__staged]") == ["skipped", None]
     assert g.errors == []; g.close()
     print("drive screen: ok")
 
