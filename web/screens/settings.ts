@@ -44,6 +44,7 @@ export const LAYOUTS: Record<string, [string, any[]]> = {
       ["topcats", T("Главные категории месяца")],
       ["recent", T("Последние записи")],
       ["accounts", T("Мои счета"), false],
+      ["upcoming", T("Ближайшие платежи")],
       ["goals", T("Цели"), false],
       ["loans", T("Кредиты"), false],
     ],

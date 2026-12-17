@@ -49,10 +49,18 @@ import * as mg3 from "./screens/goals";
 import * as ml1 from "./core/loancalc";
 import * as ml2 from "./core/loans";
 import * as ml3 from "./screens/loans";
+import * as mr1 from "./core/recurcalc";
+import * as mr2 from "./core/record";
+import * as mr3 from "./core/recurring";
+import * as mr4 from "./screens/payments";
 import * as m44 from "./main";
 
 /* For tests and debugging in the browser console: every export by name, setters for writable state. */
 const modules: Record<string, any>[] = [
+  mr1,
+  mr2,
+  mr3,
+  mr4,
   mg1,
   mg2,
   mg3,

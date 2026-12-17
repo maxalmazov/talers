@@ -159,6 +159,14 @@ window.Store = (() => {
       s.drive.every = n;
       put();
     },
+    remindersSet(json) {
+      window.__reminders = JSON.parse(json);
+      return "";
+    },
+    remindersAllowed(ask) {
+      window.__askedNotifications = (window.__askedNotifications || 0) + (ask ? 1 : 0);
+      return !!window.__notificationsOn;
+    },
     driveStage(j, o, withMmbak) {
       if (window.__stageError) return window.__stageError;
       window.__staged = [JSON.parse(j).tx.length, withMmbak];

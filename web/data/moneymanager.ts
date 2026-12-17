@@ -338,6 +338,7 @@ window.onImport = function (sqlite) {
           "planned",
           "split",
           "goals",
+          "recurring",
           "loans",
         ])
           if (db[k] !== undefined) own[k] = db[k];

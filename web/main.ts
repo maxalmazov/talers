@@ -34,6 +34,7 @@ export const TABS: Record<string, any[]> = {
   add: ["", "plus"],
   stats: [T("Графики"), "chart"],
   accounts: [T("Счета"), "wallet"],
+  payments: [T("Платежи"), "cal"],
   goals: [T("Цели"), "target"],
   loans: [T("Кредиты"), "loan"],
 };
@@ -46,6 +47,7 @@ export const SCREENS: Record<string, (v: HTMLElement) => void> = {
   settings,
   chat: chatScreen,
   marks: marksScreen,
+  payments: v => late.paymentsScreen(v),
   goals: v => late.goalsScreen(v),
   loans: v => late.loansScreen(v),
 };
@@ -344,6 +346,9 @@ draw();
   if (s && s.locked) showLock(true);
 }
 window.pcResume?.();
+/* reminders of recurring payments: notifications on the phone, a notice on the computer */
+late.syncReminders();
+if (window.PC) late.computerReminder();
 /* a value axis would give the hidden amounts away */
 Chart.register({
   id: "hideAmounts",

@@ -40,7 +40,7 @@ try:
         g.goto(f"http://{host}/?wrong"); assert g.locator("#bad").is_visible(), "login page script blocked"
         g.goto(f"http://{host}/")
         g.fill("input[name=code]", code); g.click("button"); g.wait_for_timeout(1500)
-        assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 13], errors
+        assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 14], errors
         jar = g.context.cookies()[0]
         cookie = "talers=" + jar["value"]
         assert jar["httpOnly"] and jar["sameSite"] == "Strict" and 0 < jar["expires"] - time.time() <= 12 * 3600 + 60
@@ -113,7 +113,7 @@ try:
         g.click("nav .plus"); shot("pc_add"); g.evaluate("goBack()")
         g.evaluate("pcGo('home')"); shot("pc_home")
         g.evaluate("pcGo('board')"); shot("pc_board")
-        for tab in ("home", "records", "cal", "stats", "budget", "accounts", "search", "marks", "settings"):
+        for tab in ("home", "records", "cal", "stats", "budget", "accounts", "search", "marks", "settings", "payments"):
             g.evaluate(f"pcGo({tab!r})")
             g.wait_for_timeout(150)
             assert not errors, (tab, errors)

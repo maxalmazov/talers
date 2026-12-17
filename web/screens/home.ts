@@ -246,6 +246,7 @@ export function home(v) {
       );
     },
     week: weekBlock,
+    upcoming: () => late.upcomingBlock(),
     goals: () => late.goalsBlock(),
     loans: () => late.loansBlock(),
     favs: () => {

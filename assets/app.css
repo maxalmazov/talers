@@ -352,6 +352,7 @@ nav button.plus {
   }
 }
 #toast {
+  pointer-events: none;
   position: fixed;
   left: 24px;
   right: 24px;
@@ -3834,4 +3835,108 @@ table.kv td:last-child {
   flex: 1;
   min-width: 0;
   margin: 0;
+}
+
+/* payments */
+.pay-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 0;
+}
+.pay-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+}
+.pay-sig {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  font-weight: 800;
+  flex: none;
+}
+.pay-row.st-overdue .pay-sig {
+  background: var(--out);
+  color: #fff;
+}
+.pay-row.st-completed .pay-sig {
+  background: var(--in);
+  color: #fff;
+}
+.pay-row.st-skipped,
+.pay-row.st-cancelled,
+.pay-row.st-paused {
+  opacity: 0.55;
+}
+.pay-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.pay-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px;
+  margin: 0;
+  background: var(--tint);
+  color: var(--text);
+  border-radius: 14px;
+}
+.pay-tile b {
+  font-size: 20px;
+}
+.pay-tile.out b {
+  color: var(--out);
+}
+.pay-cal > div.late {
+  box-shadow: inset 0 0 0 2px var(--out);
+}
+.pay-marks {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.pay-day {
+  font-weight: 700;
+  margin: 12px 0 2px;
+  color: var(--mute);
+}
+.pay-bar {
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.pay-bar > button {
+  flex: 1;
+  margin: 0;
+}
+label.check {
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 6px 0;
+}
+label.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.plan-table tr.warn td {
+  color: var(--out);
+}
+.pay-toggle.on {
+  background: var(--accent);
+  color: #fff;
+}
+.pay-fc td:first-child {
+  white-space: normal;
+}
+.pay-fc small {
+  color: var(--muted);
+  font-size: 11px;
 }
