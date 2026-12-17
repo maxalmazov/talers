@@ -68,8 +68,15 @@ with sync_playwright() as p:
     g.click(".plan-links button:has-text('Платежи')")
     assert g.evaluate("S.tab") == "payments", g.evaluate("S.tab")
 
-    # ---- the side menu: from the edge, following the finger
+    # ---- the tab on the edge: a bubble until the menu was opened once, a tap opens it
     g.evaluate("goNav('home')")
+    assert g.is_visible("#drawer-tab.hint .drawer-bubble"), "first time: the bubble says what it is"
+    g.click("#drawer-tab"); g.wait_for_timeout(300)
+    assert g.evaluate("drawerOpen()") and g.evaluate("db.drawerSeen") is True
+    assert not g.is_visible("#drawer-tab .drawer-bubble") and g.is_visible("#drawer-tab"), "then only the strip"
+    g.evaluate("closeDrawer()"); g.wait_for_timeout(300)
+
+    # ---- the side menu: from the edge, following the finger
     g.evaluate("__touch('touchstart', 'main', 6, 400)")
     g.evaluate("__touch('touchmove', 'main', 60, 402)")
     shift = g.evaluate("getComputedStyle(document.getElementById('drawer')).transform")
@@ -107,10 +114,17 @@ with sync_playwright() as p:
     assert g.evaluate("drawerOpen()") is False
     g.evaluate("closeSheet()")
 
+    # ---- the tab can be turned off in the bottom menu settings
+    g.evaluate("S.tab='settings';S.edited='navbar';draw()")
+    g.locator("main .row", has_text="Ярлычок бокового меню").locator(".switch").click()
+    assert g.evaluate("db.drawerTab") is False and not g.is_visible("#drawer-tab")
+    g.locator("main .row", has_text="Ярлычок бокового меню").locator(".switch").click()
+    assert g.is_visible("#drawer-tab")
+
     # ---- dragging: the bottom menu by finger
     g.evaluate("S.tab='settings';S.edited='navbar';draw()")
     rows = g.locator("main .card .row.item.sortable")
-    assert rows.count() == 4
+    assert rows.count() == 4, rows.count()
     step = rows.nth(1).bounding_box()["y"] - rows.nth(0).bounding_box()["y"]
     touch_drag(g, rows.nth(1), step * 2.1)
     assert g.evaluate("navItems()") == ["home", "accounts", "payments", "records"], g.evaluate("navItems()")

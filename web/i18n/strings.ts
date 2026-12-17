@@ -2305,4 +2305,14 @@ export const DICT: Record<string, [string, string]> = {
     "Every section is in the side menu: swipe from the left edge of the screen.",
     "Усе раздзелы ёсць у бакавым меню: правядзіце пальцам ад левага краю экрана.",
   ],
+  /* ui/drawer */
+  "Меню разделов: проведите от края или нажмите": [
+    "Sections menu: swipe from the edge or tap",
+    "Меню раздзелаў: правядзіце ад краю або націсніце",
+  ],
+  "Ярлычок бокового меню": ["Side menu tab", "Ярлычок бакавога меню"],
+  "Полоска у левого края: нажмите или проведите вправо, чтобы открыть все разделы": [
+    "A strip at the left edge: tap it or swipe right to open every section",
+    "Палоска ля левага краю: націсніце або правядзіце ўправа, каб адкрыць усе раздзелы",
+  ],
 };

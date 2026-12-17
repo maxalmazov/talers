@@ -9,6 +9,9 @@ provide({
   get closeDrawer() {
     return closeDrawer;
   },
+  get syncDrawerTab() {
+    return syncDrawerTab;
+  },
 });
 
 /*
@@ -152,7 +155,31 @@ function fill() {
   );
 }
 
+/*
+ * A small tab on the left edge, where the swipe works: a tap opens the menu too. Until the menu has
+ * been opened once, a bubble next to it says what it is. It can be turned off in the bottom menu settings.
+ */
+let tab: HTMLElement | null = null;
+export function syncDrawerTab() {
+  if ((window as any).PC) return;
+  if (!tab) {
+    tab = el(
+      "button",
+      { id: "drawer-tab", type: "button", ariaLabel: T("Разделы"), onclick: () => openDrawer() },
+      el("span", { class: "drawer-bubble" }, T("Меню разделов: проведите от края или нажмите"))
+    );
+    document.body.append(tab);
+  }
+  tab.hidden = db.drawerTab === false;
+  tab.classList.toggle("hint", !db.drawerSeen);
+}
+
 export function openDrawer() {
+  if (!db.drawerSeen) {
+    db.drawerSeen = true;
+    save();
+    syncDrawerTab();
+  }
   build();
   fill();
   shade!.hidden = false;

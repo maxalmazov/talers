@@ -168,6 +168,7 @@ export function navBar() {
     )
   );
   $("tabs").replaceChildren(...buttons);
+  late.syncDrawerTab();
 }
 export function navSettings(v) {
   const on = navItems(),
@@ -230,6 +231,18 @@ export function navSettings(v) {
         "small",
         { class: "plan-note" },
         T("Все разделы есть в боковом меню: проведите пальцем от левого края экрана.")
+      )
+    ),
+    card(
+      switchRow(
+        T("Ярлычок бокового меню"),
+        T("Полоска у левого края: нажмите или проведите вправо, чтобы открыть все разделы"),
+        db.drawerTab !== false,
+        on => {
+          db.drawerTab = on;
+          save();
+          late.draw();
+        }
       )
     ),
     card(

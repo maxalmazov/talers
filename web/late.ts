@@ -5,6 +5,7 @@
  */
 export interface Late {
   closeDrawer: typeof import("./ui/drawer").closeDrawer;
+  syncDrawerTab: typeof import("./ui/drawer").syncDrawerTab;
   computerReminder: typeof import("./screens/payments").computerReminder;
   paymentsScreen: typeof import("./screens/payments").paymentsScreen;
   syncReminders: typeof import("./screens/payments").syncReminders;
