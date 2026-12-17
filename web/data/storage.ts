@@ -154,17 +154,22 @@ export function readStored() {
   if (old === "ERROR") throw new Error("data.json");
   return old ? migrate(old) : null;
 }
-export function save() {
-  if (storageBroken) return;
+/** Saves everything that changed; false (and a notice) when it could not be saved. */
+export function persist(): boolean {
+  if (storageBroken) return false;
   cloudDirty = true;
   let ok = true;
   try {
     if (!native) localStorage.setItem("talers", JSON.stringify(db));
     else ok = legacyJson ? native.oldSave(JSON.stringify(db)) : writeDb(db);
-  } catch (e) {
+  } catch {
     ok = false;
   }
   if (!ok) notify(T("Не удалось сохранить данные"));
+  return ok;
+}
+export function save() {
+  persist();
 }
 /* what a new installation starts with */
 export function emptyDb(cash = T("Наличные")) {

@@ -1,7 +1,8 @@
+import { makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, uid } from "../core/util";
-import { A, C, S, db, hasKids, index, money, root, toByn, today } from "../core/model";
+import { A, C, S, db, hasKids, index, money, root, today } from "../core/model";
 import { catName, emoji, ordered } from "../core/categories";
 import { card, confirmBox, dateField, el, toast } from "../ui/dom";
 import { accSelect } from "../ui/widgets";
@@ -183,32 +184,34 @@ export function addScreen(v) {
     if (f.type < TRF && hasKids(f.cat)) return toast(T("Выберите подкатегорию"));
     if (f.type === TRF && f.acc === f.to) return toast(T("Выберите два разных счёта"));
     const same = old && old.amt === amt && old.acc === f.acc;
-    const x: any = {
-      id: old ? old.id : uid(),
-      type: f.type,
-      date: f.date || today,
-      t: old ? old.t : Date.now(),
-      acc: f.acc,
-      amt,
-      byn: same ? old.byn : Math.round(toByn(amt, f.acc)),
-      note: f.note.trim(),
-    };
+    const x: any = makeRecord(
+      {
+        type: f.type,
+        date: f.date,
+        acc: f.acc,
+        amt,
+        to: f.to,
+        toAmt,
+        cat: f.cat,
+        note: f.note,
+        desc: f.desc,
+        tags: f.tags,
+        photos: f.photos,
+      },
+      old ? old.id : uid(),
+      old ? old.t : Date.now()
+    );
+    if (same) x.byn = old.byn;
     if (old) {
       if (old.mark) x.mark = true;
       if (old.unread) x.unread = true;
     }
-    if (f.desc.trim()) x.desc = f.desc.trim();
-    if (f.tags.length) x.tags = [...f.tags].sort();
-    if (f.photos.length) x.photos = [...f.photos];
-    if (f.type === TRF) {
-      x.to = f.to;
-      x.toAmt = toAmt;
-    } else if (f.type === ADJ) {
+    if (f.type === ADJ) {
       if (old.amt < 0) {
         x.amt = -amt;
         x.byn = -x.byn;
       }
-    } else x.cat = f.cat;
+    }
     if (old) db.tx[db.tx.indexOf(old)] = x;
     else db.tx.push(x);
     db.lastAcc = x.acc;

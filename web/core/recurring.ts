@@ -1,0 +1,545 @@
+import { N, T } from "../i18n";
+import { EXP, INC, TRF, uid } from "./util";
+import { A, C, db, index, moves, today } from "./model";
+import { type RecordInput, checkRecord, makeRecord } from "./record";
+import { type Repeat, shiftDays, checkRepeat, dates, nextDate } from "./recurcalc";
+
+/*
+ * Recurring payments. Three things are kept apart:
+ * - a rule (db.recurring): what should happen and when;
+ * - an occurrence: one expected payment of a rule on one date. Occurrences are worked out from the
+ *   rule whenever they are needed and never stored, so asking twice gives the same ones and a month
+ *   without opening the app loses none. Only what the user decided about a date is stored, in the
+ *   rule's `occ` under that date: paid (with the id of the record made), skipped, cancelled, or
+ *   changed for this date only;
+ * - a record (db.tx): the real money. Only confirming an occurrence makes one, with the same code
+ *   as the record form; an expected payment never touches balances, statistics or net worth.
+ * Rules are settings like any other (SQLite "meta", JSON and Drive backups), never in Money
+ * Manager files.
+ */
+
+export type RuleStatus = "active" | "paused" | "archived";
+export type OccStatus =
+  "upcoming" | "due" | "overdue" | "completed" | "skipped" | "cancelled" | "paused";
+
+/** What an occurrence would make: amounts in minor units of the account's currency. */
+export interface Payment {
+  amount: number;
+  acc: string;
+  to?: string;
+  toAmount?: number;
+  cat?: string;
+  note?: string;
+}
+
+/** A decision about one date of a rule. */
+export interface Decision {
+  status?: "completed" | "skipped" | "cancelled";
+  /** the record made when it was paid */
+  tx?: string;
+  /** when it was decided */
+  at?: string;
+  /** what was expected then, so later edits of the rule do not rewrite history */
+  expected?: Payment & { cur: string };
+  /** a change of this date only: other values, or another date */
+  change?: Partial<Payment> & { date?: string };
+}
+
+export interface Rule extends Payment {
+  id: string;
+  name: string;
+  type: number;
+  tags?: string[];
+  repeat: Repeat;
+  status: RuleStatus;
+  /** pauses: no payment is expected from `from` to `to` (open while paused) */
+  pauses: { from: string; to?: string }[];
+  /** days before a payment to remind of it; empty: no reminders */
+  remind: number[];
+  /** optional link to a loan of the loan planner */
+  loan?: string;
+  created: string;
+  updated: string;
+  occ: Record<string, Decision>;
+  /** for "this and following" edits: the rule this one continues */
+  prev?: string;
+}
+
+export interface Occurrence {
+  key: string;
+  rule: Rule;
+  /** the date in the schedule */
+  date: string;
+  /** the date it is expected on (moved for this date only, or the same) */
+  when: string;
+  type: number;
+  status: OccStatus;
+  pay: Payment;
+  cur: string;
+  /** the record made, when paid and still there */
+  tx: Tx | null;
+  /** paid, but its record was deleted since */
+  txMissing: boolean;
+}
+
+/** The rules, made usable whatever was stored; nothing is dropped. */
+export function rules(): Rule[] {
+  if (!Array.isArray(db.recurring)) db.recurring = [];
+  for (const r of db.recurring as Rule[]) {
+    if (!r.id) r.id = uid();
+    if (!r.occ || typeof r.occ !== "object") r.occ = {};
+    if (!Array.isArray(r.pauses)) r.pauses = [];
+    if (!Array.isArray(r.remind)) r.remind = [];
+    if (!["active", "paused", "archived"].includes(r.status)) r.status = "active";
+    if (!r.repeat) r.repeat = { unit: "month", every: 1, start: r.created || today };
+  }
+  return db.recurring;
+}
+export const ruleById = (id: string) => rules().find(r => r.id === id);
+export const curOf = (acc: string) => (A[acc] ? A[acc].cur : "BYN");
+
+const paused = (r: Rule, d: string) => r.pauses.some(p => d >= p.from && (!p.to || d <= p.to));
+const txById = () => new Map(db.tx.map(x => [x.id, x]));
+
+/**
+ * Occurrences expected within [from, to] by their (possibly moved) date, in date order. Archived
+ * rules give none unless asked for; dates in a pause count as paused.
+ */
+export function occurrences(
+  from: string,
+  to: string,
+  opts: { archived?: boolean; rule?: string } = {}
+): Occurrence[] {
+  const out: Occurrence[] = [],
+    tx = txById();
+  for (const r of rules()) {
+    if (opts.rule && r.id !== opts.rule) continue;
+    if (r.status === "archived" && !opts.archived) continue;
+    /* a date can be moved for one occurrence: look a little wider and filter by the moved date */
+    const ds = new Set(dates(r.repeat, shiftDays(from, -62), shiftDays(to, 62)));
+    for (const d of Object.keys(r.occ)) if (r.occ[d].status || r.occ[d].change?.date) ds.add(d);
+    for (const d of ds) {
+      const o = occurrence(r, d, tx);
+      if (o.when >= from && o.when <= to) out.push(o);
+    }
+  }
+  return out.sort((a, b) => a.when.localeCompare(b.when) || a.rule.name.localeCompare(b.rule.name));
+}
+
+/** One occurrence of a rule on a schedule date. */
+export function occurrence(r: Rule, date: string, tx = txById()): Occurrence {
+  const dec = r.occ[date] || {},
+    when = dec.change?.date || date,
+    base: Payment = {
+      amount: r.amount,
+      acc: r.acc,
+      to: r.to,
+      toAmount: r.toAmount,
+      cat: r.cat,
+      note: r.note,
+    },
+    pay: Payment = dec.status ? { ...base, ...dec.expected } : { ...base, ...dec.change };
+  delete (pay as { date?: string }).date;
+  const record = dec.tx ? tx.get(dec.tx) || null : null;
+  let status: OccStatus;
+  if (dec.status === "completed" && !record) status = "overdue";
+  else if (dec.status) status = dec.status;
+  else if (paused(r, when)) status = "paused";
+  else status = when < today ? "overdue" : when === today ? "due" : "upcoming";
+  return {
+    key: r.id + "|" + date,
+    rule: r,
+    date,
+    when,
+    type: r.type,
+    status,
+    pay,
+    cur: dec.expected?.cur || curOf(pay.acc),
+    tx: record,
+    txMissing: dec.status === "completed" && !record,
+  };
+}
+
+/** The next expected payment of a rule from today, or null. */
+export function nextOf(r: Rule): Occurrence | null {
+  if (r.status !== "active") return null;
+  let from = today;
+  for (let k = 0; k < 50; k++) {
+    const d = nextDate(r.repeat, from);
+    if (!d) return null;
+    const o = occurrence(r, d);
+    if (o.status === "upcoming" || o.status === "due") return o;
+    from = shiftDays(d, 1);
+  }
+  return null;
+}
+
+/** Overdue occurrences of every active rule since its start. */
+export const overdue = (): Occurrence[] =>
+  occurrences("1900-01-01", shiftDays(today, -1)).filter(o => o.status === "overdue");
+
+export interface RuleInput extends Payment {
+  name: string;
+  type: number;
+  repeat: Repeat;
+  remind: number[];
+  tags?: string[];
+  loan?: string;
+}
+
+/** What is wrong with a rule as typed, as texts to translate. */
+export function checkRule(x: RuleInput): string[] {
+  const out: string[] = [];
+  if (!x.name.trim()) out.push(N("Введите название"));
+  if (![INC, EXP, TRF].includes(x.type)) out.push(N("Выберите тип"));
+  out.push(
+    ...checkRecord({
+      type: x.type,
+      date: x.repeat.start,
+      acc: x.acc,
+      amt: x.amount,
+      to: x.to,
+      toAmt: x.toAmount,
+      cat: x.cat,
+    })
+  );
+  if (x.cat && C[x.cat] && C[x.cat].type !== x.type) out.push(N("Выберите категорию"));
+  const bad = checkRepeat(x.repeat);
+  if (bad.includes("start")) out.push(N("Неверная дата"));
+  if (bad.includes("end")) out.push(N("Дата окончания раньше начала"));
+  if (bad.includes("every")) out.push(N("Интервал от 1 до 1000"));
+  if (bad.includes("count")) out.push(N("Число платежей должно быть больше нуля"));
+  if (bad.some(b => ["unit", "day", "weekday"].includes(b))) out.push(N("Проверьте повторение"));
+  if (!x.remind.every(d => Number.isInteger(d) && d >= 0 && d <= 60))
+    out.push(N("Напоминание от 0 до 60 дней"));
+  return [...new Set(out)];
+}
+
+const fields = (x: RuleInput) => ({
+  name: x.name.trim(),
+  type: x.type,
+  amount: x.amount,
+  acc: x.acc,
+  to: x.type === TRF ? x.to : undefined,
+  toAmount: x.type === TRF ? (x.toAmount ?? x.amount) : undefined,
+  cat: x.type === TRF ? undefined : x.cat,
+  note: (x.note || "").trim(),
+  tags: x.tags?.length ? [...x.tags] : undefined,
+  repeat: { ...x.repeat, end: x.repeat.end || undefined, count: x.repeat.count || undefined },
+  remind: [...new Set(x.remind)].sort((a, b) => a - b),
+  loan: x.loan || undefined,
+});
+
+/** A new rule. */
+export function addRule(x: RuleInput): Rule {
+  const r: Rule = {
+    id: uid(),
+    status: "active",
+    pauses: [],
+    occ: {},
+    created: today,
+    updated: today,
+    ...fields(x),
+  };
+  rules().push(r);
+  return r;
+}
+
+/**
+ * Changes the whole rule. Paid, skipped and cancelled dates keep what was expected when they were
+ * decided; dates changed one by one keep their change.
+ */
+export function updateRule(r: Rule, x: RuleInput) {
+  Object.assign(r, fields(x), { updated: today });
+}
+
+/**
+ * Changes this and every following date: the rule ends the day before `date`, and a new rule with
+ * the new values starts on it, linked to the old one. Decisions about later dates move with them.
+ */
+export function splitRule(r: Rule, date: string, x: RuleInput): Rule {
+  const before = dates(r.repeat, r.repeat.start, shiftDays(date, -1)).length;
+  const next = addRule({
+    ...x,
+    repeat: {
+      ...x.repeat,
+      start: date,
+      count: r.repeat.count ? Math.max(1, r.repeat.count - before) : x.repeat.count,
+    },
+  });
+  next.prev = r.id;
+  for (const d of Object.keys(r.occ))
+    if (d >= date) {
+      next.occ[d] = r.occ[d];
+      delete r.occ[d];
+    }
+  r.repeat = { ...r.repeat, end: shiftDays(date, -1) };
+  r.updated = today;
+  return next;
+}
+
+/** Changes one date only (amount, accounts, category, or the date itself). */
+export function changeOne(r: Rule, date: string, change: Decision["change"]): string {
+  const dec = r.occ[date] || {};
+  if (dec.status) return N("Этот платёж уже обработан");
+  if (change?.date && !/^\d{4}-\d\d-\d\d$/.test(change.date)) return N("Неверная дата");
+  r.occ[date] = { ...dec, change: { ...dec.change, ...change } };
+  r.updated = today;
+  return "";
+}
+
+/** The rule's values with this date's own changes: what the confirm form starts from. */
+export const expected = (o: Occurrence): Payment & { date: string } => ({ ...o.pay, date: o.when });
+
+/**
+ * Pays an occurrence: makes the record with the record form's code and marks the date paid. Both
+ * are saved together by `persist`; if that fails, both are taken back. A date already paid with
+ * its record still there is refused, so confirming twice never makes two records.
+ */
+export function confirm(
+  o: Occurrence,
+  input: Payment & { date: string },
+  persist: () => boolean
+): { error: string; tx?: Tx } {
+  const r = o.rule,
+    before = r.occ[o.date];
+  if (before?.status === "completed" && before.tx && db.tx.some(x => x.id === before.tx))
+    return { error: N("Этот платёж уже оплачен") };
+  if (before?.status === "skipped" || before?.status === "cancelled")
+    return { error: N("Этот платёж уже обработан") };
+  const rec: RecordInput = {
+    type: r.type,
+    date: input.date,
+    acc: input.acc,
+    amt: input.amount,
+    to: input.to,
+    toAmt: input.toAmount,
+    cat: input.cat,
+    note: input.note ?? r.note,
+    tags: r.tags,
+  };
+  const problems = checkRecord(rec);
+  if (!/^\d{4}-\d\d-\d\d$/.test(input.date)) problems.push(N("Неверная дата"));
+  if (problems.length) return { error: problems[0] };
+  const x = makeRecord(rec);
+  db.tx.push(x);
+  r.occ[o.date] = {
+    status: "completed",
+    tx: x.id,
+    at: today,
+    expected: { ...o.pay, cur: o.cur },
+    ...(before?.change ? { change: before.change } : {}),
+  };
+  index();
+  if (!persist()) {
+    db.tx.splice(db.tx.indexOf(x), 1);
+    if (before) r.occ[o.date] = before;
+    else delete r.occ[o.date];
+    index();
+    return { error: N("Не удалось сохранить данные") };
+  }
+  return { error: "", tx: x };
+}
+
+/** Skips or cancels a date: no record is made. */
+export function decide(o: Occurrence, status: "skipped" | "cancelled"): string {
+  const dec = o.rule.occ[o.date] || {};
+  if (dec.status === "completed" && !o.txMissing) return N("Этот платёж уже оплачен");
+  o.rule.occ[o.date] = {
+    ...dec,
+    status,
+    tx: undefined,
+    at: today,
+    expected: { ...o.pay, cur: o.cur },
+  };
+  return "";
+}
+
+/**
+ * Takes a decision back: the date is expected again. Refused while the record of a paid date
+ * exists: delete or keep the record first, the history must not lose it silently.
+ */
+export function reopen(o: Occurrence): string {
+  const dec = o.rule.occ[o.date];
+  if (!dec?.status) return "";
+  if (dec.status === "completed" && !o.txMissing) return N("Сначала удалите запись этого платежа");
+  const { change } = dec;
+  if (change) o.rule.occ[o.date] = { change };
+  else delete o.rule.occ[o.date];
+  return "";
+}
+
+export function pause(r: Rule) {
+  if (r.status !== "active") return;
+  r.status = "paused";
+  r.pauses.push({ from: today });
+  r.updated = today;
+}
+export function resume(r: Rule) {
+  if (r.status !== "paused") return;
+  r.status = "active";
+  const p = r.pauses[r.pauses.length - 1];
+  if (p && !p.to) p.to = shiftDays(today, -1);
+  if (p && p.to < p.from) r.pauses.pop();
+  r.updated = today;
+}
+/** No payments after today. */
+export function stop(r: Rule) {
+  r.repeat = { ...r.repeat, end: today < r.repeat.start ? r.repeat.start : today };
+  r.updated = today;
+}
+export function archive(r: Rule, on: boolean) {
+  r.status = on ? "archived" : "active";
+  r.updated = today;
+}
+/** Deletes the rule only: records made from it stay. */
+export function deleteRule(r: Rule) {
+  db.recurring = rules().filter(x => x !== r);
+}
+
+/** "Every month on the 5th, from 5 January 2027 …" in the app's language. */
+export function describe(rp: Repeat): string {
+  const wd = [
+      T("понедельник"),
+      T("вторник"),
+      T("среду"),
+      T("четверг"),
+      T("пятницу"),
+      T("субботу"),
+      T("воскресенье"),
+    ],
+    nth = {
+      1: T("первый"),
+      2: T("второй"),
+      3: T("третий"),
+      4: T("четвёртый"),
+      "-1": T("последний"),
+    },
+    ru = (d: string) => d.split("-").reverse().join(".");
+  let s: string;
+  if (rp.unit === "day")
+    s = rp.every === 1 ? T("Каждый день") : T("Каждые {n} дн.", { n: rp.every });
+  else if (rp.unit === "week") {
+    const day = wd[rp.weekday ?? (new Date(rp.start + "T00:00:00Z").getUTCDay() + 6) % 7];
+    s =
+      rp.every === 1
+        ? T("Каждую неделю, в {day}", { day })
+        : T("Каждые {n} нед., в {day}", { n: rp.every, day });
+  } else {
+    const d = rp.day || { kind: "date" as const },
+      on =
+        d.kind === "last"
+          ? T("в последний день")
+          : d.kind === "weekday"
+            ? T("в {nth} день недели «{day}»", { nth: nth[d.nth], day: wd[d.weekday] })
+            : T("{n}-го числа", { n: d.kind === "day" ? d.day : +rp.start.slice(8, 10) });
+    if (rp.unit === "year")
+      s =
+        (rp.every === 1 ? T("Каждый год") : T("Каждые {n} г.", { n: rp.every })) +
+        ", " +
+        (d.kind === "date"
+          ? rp.start.slice(8, 10) + "." + rp.start.slice(5, 7)
+          : T("месяц {m}", { m: rp.start.slice(5, 7) }) + ", " + on);
+    else
+      s = (rp.every === 1 ? T("Каждый месяц") : T("Каждые {n} мес.", { n: rp.every })) + " " + on;
+  }
+  s += ", " + T("с {date}", { date: ru(rp.start) });
+  if (rp.end) s += ", " + T("до {date}", { date: ru(rp.end) });
+  if (rp.count) s += ", " + T("всего {n} раз", { n: rp.count });
+  return s;
+}
+
+/* ---------- forecast ---------- */
+
+/** Balance changes of an expected payment, by account. */
+export function flows(o: Occurrence): [string, number][] {
+  const p = o.pay;
+  if (o.type === INC) return [[p.acc, p.amount]];
+  if (o.type === EXP) return [[p.acc, -p.amount]];
+  return [
+    [p.acc, -p.amount],
+    [p.to, p.toAmount ?? p.amount],
+  ];
+}
+
+export interface Forecast {
+  days: string[];
+  /** account → expected balance at the end of each day */
+  balance: Record<string, number[]>;
+  /** account → first day it would go below zero */
+  negative: Record<string, string>;
+}
+
+/**
+ * Expected balances from today to `to`: today's actual balances (records up to today), then, day
+ * by day, records already entered for later dates and the expected payments. Overdue payments not
+ * paid yet are counted today. Nothing is changed or saved.
+ */
+export function forecast(to: string): Forecast {
+  const start: Record<string, number> = {},
+    by: Record<string, [string, number][]> = {};
+  const add = (d: string, l: [string, number][]) => (by[d] = (by[d] || []).concat(l));
+  for (const x of db.tx) {
+    if (x.date <= today) for (const [a, v] of moves(x)) start[a] = (start[a] || 0) + v;
+    else if (x.date <= to) add(x.date, moves(x) as [string, number][]);
+  }
+  for (const o of [...overdue(), ...occurrences(today, to)])
+    if (o.status === "overdue" || o.status === "due" || o.status === "upcoming")
+      add(o.when < today ? today : o.when, flows(o));
+  const days: string[] = [],
+    balance: Record<string, number[]> = {},
+    negative: Record<string, string> = {},
+    now = { ...start },
+    accs = db.accounts.filter(a => !a.gone).map(a => a.id);
+  for (let d = today; d <= to; d = shiftDays(d, 1)) {
+    for (const [a, v] of by[d] || []) now[a] = (now[a] || 0) + v;
+    days.push(d);
+    for (const a of accs) {
+      (balance[a] ||= []).push(now[a] || 0);
+      if ((now[a] || 0) < 0 && (start[a] || 0) >= 0 && !negative[a]) negative[a] = d;
+    }
+  }
+  return { days, balance, negative };
+}
+
+/** Totals of expected payments by kind and currency. */
+export function expectedTotals(list: Occurrence[]) {
+  const sum: Record<"income" | "expense" | "transfer", Record<string, number>> = {
+    income: {},
+    expense: {},
+    transfer: {},
+  };
+  for (const o of list) {
+    const k = o.type === INC ? "income" : o.type === EXP ? "expense" : "transfer";
+    sum[k][o.cur] = (sum[k][o.cur] || 0) + o.pay.amount;
+  }
+  return sum;
+}
+
+/* ---------- reminders ---------- */
+
+/**
+ * Reminders of the next 60 days for the Android shell: one per expected payment and number of
+ * days before, with an id that never repeats for the same payment.
+ */
+export function reminders(): { id: string; at: string; title: string; text: string }[] {
+  const out: { id: string; at: string; title: string; text: string }[] = [];
+  for (const o of occurrences(today, shiftDays(today, 60)))
+    if (o.rule.status === "active" && (o.status === "upcoming" || o.status === "due"))
+      for (const d of o.rule.remind) {
+        const at = shiftDays(o.when, -d);
+        if (at < today) continue;
+        out.push({
+          id: o.key + "|" + d,
+          at,
+          title: o.rule.name,
+          text:
+            (d === 0 ? T("Сегодня") : T("Через {n} дн.", { n: d })) +
+            " · " +
+            (o.pay.amount / 100).toFixed(2) +
+            " " +
+            o.cur,
+        });
+      }
+  return out;
+}
