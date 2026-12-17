@@ -31,6 +31,10 @@ jobs:
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"
         run: python3 tests/plans_ui_test.py
+      - name: "recurring payments: date rules"
+        run: node tests/recur_test.mjs
+      - name: "recurring payments: calendar, paying, forecast, reminders"
+        run: python3 tests/payments_ui_test.py
       - name: Money Manager round trips (SQLite)
         run: python3 tests/mm_test.py
       - name: computer connection (WebServer and FinanceDb on the JVM, a browser)

@@ -1,4 +1,4 @@
-"""Drive.java and Staging.java against a fake Google Drive: python3 tests/drive_test.py
+"""Drive.java and Staging.java against a fake Google Drive (and ReminderQueue.java): python3 tests/drive_test.py
 
 The fake pages its listings (pageSize, nextPageToken), reports size and md5Checksum like Drive,
 and can be told to fail listings or to report a wrong checksum (POST /__control).
@@ -70,9 +70,13 @@ cp = "/usr/share/java/com.android.json.jar"
 with tempfile.TemporaryDirectory() as out:
     src = ROOT / "src/by/finance/app"
     subprocess.run(["javac", "-encoding", "utf-8", "-cp", cp, "-d", out, src / "Drive.java", src / "Io.java", src / "Staging.java",
-                    ROOT / "tests/jvm/DriveTest.java", ROOT / "tests/jvm/StagingTest.java"], check=True)
+                    src / "ReminderQueue.java", ROOT / "tests/jvm/DriveTest.java", ROOT / "tests/jvm/StagingTest.java",
+                    ROOT / "tests/jvm/ReminderTest.java"], check=True)
     run = lambda cls: subprocess.run(["java", "-Dhttp.proxyHost=", "-cp", f"{out}:{cp}", "by.finance.app." + cls, base],
                                      capture_output=True, text=True)
+    r = run("ReminderTest")
+    print(r.stdout, r.stderr[-2000:])
+    assert r.returncode == 0 and r.stdout.strip().startswith("reminders: ok")
     r = run("DriveTest")
     print(r.stdout)
     assert r.stdout.split("\n")[:3] == ["2 three", "1 Talers-2026-12-13.json", "unauthorized"], r.stderr

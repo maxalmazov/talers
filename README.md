@@ -187,6 +187,57 @@ Tests: `node tests/plan_test.mjs` (reference values computed independently with 
 400 random loans and 300 random account allocations), `python3 tests/plans_ui_test.py` (screens, validation,
 linked goals, persistence, JSON backup, Money Manager import), `tests/pc_test.py` (both on the computer).
 
+## Recurring payments and the payment calendar (v50)
+
+Three things are kept apart: a **rule** (what repeats and how), an **expected payment** (one date of a rule, worked out
+on the fly) and an **actual record** (an ordinary transaction). Expected payments never change balances, totals,
+budgets or charts; only paying one creates a record. Rules are a setting, `db.recurring` (the `meta` table), so JSON
+and Google Drive backups carry them, older backups restore with none, the Money Manager import keeps them, and they are
+never written to Money Manager files. No schema change, no migration. Deleting a rule never deletes its records.
+
+**Rules** (`web/core/recurring.ts`): name, type (expense, income, transfer), amount and currency of the account, account
+(and target account and its amount for a transfer between currencies), category, note, optional loan, status (active,
+paused, archived), pauses, reminders (days before), created/updated, per-date decisions and the rule it continues.
+
+**Dates** (`web/core/recurcalc.ts`, pure, UTC calendar days so time zones and DST never shift a date): every N days,
+weeks, months or years from the start (daily, weekly, every 2 weeks, monthly, every 2/3/6 months, yearly and custom
+are presets of this); for months/years the day is the start's day, a given day, the last day or the nth weekday
+("second Tuesday", "last Friday"). A day past the end of a month falls on its last day (31st → 28/29 Feb, 30 Apr);
+29 Feb in other years is 28 Feb. Limits: end date or number of payments. Dates are always counted from the start, so
+any window gives the same dates (no stored generation, nothing to duplicate, nothing lost if the app was not opened:
+past unpaid dates show as overdue).
+
+**Expected payment**: key `rule|date`, status upcoming, due (today), overdue, paid, skipped, cancelled, paused. Paying
+asks for amount, date, account, category and note, creates one record and marks the date paid in one save: paying a
+date already paid is refused, and if saving fails both the record and the mark are rolled back. The values that were
+expected are kept with the mark. If the record is deleted later the date shows overdue again ("record deleted") and can
+be paid again; a paid date with its record cannot be reopened. Skip and cancel create nothing. Several dates can be
+paid or skipped at once.
+
+**Changes**: "only this payment" stores a change for one date (amount, account, category, note, another date); "this
+and following" ends the rule the day before and starts a new one from that date (with the same counting, the rest of
+a payment limit and the later decisions); "the whole rule" changes it but never what paid dates show. Pause (a range
+of dates with no payments), resume, finish (end today), archive.
+
+**Screen** "Payments": summary (overdue, today, 7 and 30 days, expected income/expense/transfers by currency, planned
+net in BYN, marked as planned), month, week, list (7/30/90 days, filters by type, account, category, rule, status,
+paid shown or hidden), rules (sorting, active/paused/archived), forecast. Loan schedules are shown on their dates
+(🏦). Status is shown by a sign as well as colour. The home screen block "Upcoming payments" can be turned off.
+
+**Forecast**: balances of records up to today, plus records dated later, plus expected payments (overdue ones counted
+today) per day to 7/30/90 days or a date; transfers move money between accounts and never change the total. Accounts
+going below zero are flagged. It is an estimate: rates are today's, unplanned spending is not included.
+
+**Reminders**: per rule on the day and/or 1, 3, 7 or any number of days before. The web part works out the reminders of
+the next 60 days (id `rule|date|days`) and hands them to Android (`Store.remindersSet`), which checks them every few
+hours with JobScheduler and on every list change, shows each once (missed ones up to 3 days late) and forgets those no
+longer in the list, so editing, pausing or deleting a rule updates them. Without the notification permission nothing
+is shown by the system, the app still shows overdue and due payments; on the computer a message is shown on opening.
+
+Tests: `node tests/recur_test.mjs` (date rules), `python3 tests/payments_ui_test.py` (form, paying, duplicates, failed
+save, bulk, edit scopes, deleted records, pause, forecast, reminders, persistence, backups), the reminder queue in
+`tests/drive_test.py`. Not done: reminders at a time of day, rules shared with Money Manager, exchange-rate forecasts.
+
 ## Texts and languages
 
 Every text the user sees is written once, in Russian, inside `T()`; texts kept in data (lists of

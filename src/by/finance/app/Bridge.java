@@ -167,6 +167,27 @@ final class Bridge {
         } });
     }
 
+    /** Payment reminders of the coming weeks; "" when kept, otherwise the reason. */
+    @JavascriptInterface public String remindersSet(String json) {
+        try {
+            Reminders.set(app, json);
+            return "";
+        } catch (Exception e) {
+            return e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+        }
+    }
+
+    /** Asks for the notification permission (Android 13+); true when it is already there. */
+    @JavascriptInterface public boolean remindersAllowed(final boolean ask) {
+        if (android.os.Build.VERSION.SDK_INT < 33) return true;
+        boolean ok = app.checkPermission("android.permission.POST_NOTIFICATIONS", android.os.Process.myPid(),
+                android.os.Process.myUid()) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        if (!ok && ask) app.runOnUiThread(new Runnable() { public void run() {
+            app.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
+        } });
+        return ok;
+    }
+
     @JavascriptInterface public String pcStatus() {
         return PcService.status();
     }

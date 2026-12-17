@@ -52,4 +52,6 @@ interface Store {
   setBars(dark: boolean): void;
   setBack(color: string, dark: boolean): void;
   setZoom(percent: number): void;
+  remindersSet?(json: string): string;
+  remindersAllowed?(ask: boolean): boolean;
 }
