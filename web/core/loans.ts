@@ -586,6 +586,11 @@ export function reconcile(
   return "";
 }
 
+/** Drops a check; the schedule goes back to the one before it, or to the contract without any. */
+export function dropRecon(l: Loan, r: Reconciliation) {
+  l.recon = l.recon.filter(x => x !== r);
+}
+
 export interface ScenarioInput {
   name: string;
   strategy: Strategy;

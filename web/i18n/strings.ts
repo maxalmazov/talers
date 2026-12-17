@@ -1909,7 +1909,6 @@ export const DICT: Record<string, [string, string]> = {
   "Погашение по плану": ["Paid off by plan", "Пагашэнне па плане"],
   "После доплаты": ["After an extra payment", "Пасля даплаты"],
   "Последний платёж: ": ["Last payment: ", "Апошні плацёж: "],
-  "Прежние сверки": ["Earlier checks", "Ранейшыя зверкі"],
   "Привяжите счёт долга, чтобы видеть фактические платежи.": [
     "Link the loan account to see actual payments.",
     "Прывяжыце рахунак доўгу, каб бачыць фактычныя плацяжы.",
@@ -2426,4 +2425,16 @@ export const DICT: Record<string, [string, string]> = {
     "Ёсць запісы, падобныя на чаканыя плацяжы. Праверце і звяжыце іх.",
   ],
   Проверить: ["Check", "Праверыць"],
+  /* screens/loans checks */
+  Сверки: ["Checks", "Звяркі"],
+  "Удалите ошибочную сверку — график пересчитается от предыдущей, а без сверок пойдёт по договору (долг — по счёту кредита).":
+    [
+      "Delete a wrong check: the schedule is worked out from the one before, and without checks it follows the contract (the debt from the loan account).",
+      "Выдаліце памылковую звярку — графік пералічыцца ад папярэдняй, а без звярак пойдзе па дагаворы (доўг — па рахунку крэдыту).",
+    ],
+  действует: ["in force", "дзейнічае"],
+  "по счёту": ["from the account", "па рахунку"],
+  "введено вручную": ["typed in", "уведзена ўручную"],
+  "Удалить сверку": ["Delete the check", "Выдаліць звярку"],
+  "Удалить сверку от {date}?": ["Delete the check of {date}?", "Выдаліць звярку ад {date}?"],
 };

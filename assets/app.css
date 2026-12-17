@@ -4361,3 +4361,17 @@ label.check input {
   flex: none;
   accent-color: var(--accent);
 }
+/* a button right under a row of buttons keeps the same gap */
+.goal-actions + .main,
+.goal-actions + .sec {
+  margin-top: 10px;
+}
+/* the caption under a progress bar */
+.progress + small {
+  display: block;
+  margin-top: 6px;
+}
+.row.item .grow > small {
+  display: block;
+  color: var(--mute);
+}

@@ -179,7 +179,8 @@ cost difference and the interest saved per unit of extra payment. Nothing is rec
 Actual payments are the existing records, read the same way as the "Loan service" chart: transfers to the loan account
 repay principal, expenses in the interest category are interest. A linked account gives the principal really owed.
 "Check against actual" records the principal owed on a date (from the account or typed from a bank statement); the
-schedule then restarts from it over the contract's remaining payments. Earlier checks are kept; records are untouched.
+schedule then restarts from it over the contract's remaining payments. Earlier checks are kept and any of them can be deleted: the schedule then restarts from the one before, or follows
+the contract when none is left (the debt then comes from the loan account). Records are untouched.
 Installments are labelled planned or past; the actual payments of a month are shown next to the planned ones, never
 split into principal and interest by guessing.
 

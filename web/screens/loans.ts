@@ -16,6 +16,7 @@ import {
   checkLoan,
   checkScenario,
   deleteLoan,
+  dropRecon,
   interestPaid,
   loanBook,
   loanById,
@@ -849,18 +850,50 @@ function reconcileForm(l: Loan, fromAccount: number | null) {
     l.recon.length
       ? el(
           "details",
-          {},
-          el("summary", {}, T("Прежние сверки") + " · " + l.recon.length),
-          ...[...l.recon]
-            .reverse()
-            .map(r =>
+          { open: true },
+          el("summary", {}, T("Сверки") + " · " + l.recon.length),
+          el(
+            "small",
+            { class: "plan-note" },
+            T(
+              "Удалите ошибочную сверку — график пересчитается от предыдущей, а без сверок пойдёт по договору (долг — по счёту кредита)."
+            )
+          ),
+          ...[...l.recon].reverse().map((r, i) =>
+            el(
+              "div",
+              { class: "row item" },
               el(
                 "div",
-                { class: "row item" },
-                el("div", { class: "grow" }, ru(r.date)),
-                el("b", {}, money(r.balance, l.cur))
+                { class: "grow" },
+                ru(r.date),
+                el(
+                  "small",
+                  {},
+                  (i === 0 ? T("действует") + " · " : "") +
+                    (r.from === "account" ? T("по счёту") : T("введено вручную"))
+                )
+              ),
+              el("b", {}, money(r.balance, l.cur)),
+              el(
+                "button",
+                {
+                  type: "button",
+                  class: "line-x",
+                  ariaLabel: T("Удалить сверку") + " " + ru(r.date),
+                  onclick: () =>
+                    confirmBox(T("Удалить сверку от {date}?", { date: ru(r.date) }), () => {
+                      dropRecon(l, r);
+                      save();
+                      late.draw();
+                      const st2 = loanState(l);
+                      reconcileForm(l, st2.owedFrom === "account" ? st2.owed : null);
+                    }),
+                },
+                "✕"
               )
             )
+          )
         )
       : null
   );

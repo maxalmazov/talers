@@ -152,6 +152,20 @@ with sync_playwright() as p:
     slot = g.evaluate(f"(() => {{ const l = loanById('{A}'); const r = paidSchedule(l); return r.find(x => x.payments.some(p => p.tx.id==='late')).date }})()")
     assert slot == "2026-07-10", slot
 
+    # checks against the real debt can be deleted: back to the one before, then to the contract
+    car_l = f"loanById('{car}')"
+    g.evaluate(f"reconcile({car_l}, 2500000, '2026-06-01', 'typed'); reconcile({car_l}, 2000000, '2026-10-01', 'typed'); save()")
+    first = lambda: g.evaluate(f"loanState({car_l}).plan.rows[0].begin")
+    assert first() == 2000000
+    g.evaluate(f"S.tab='loans';S.loan='{car}';draw()")
+    g.click("main button:has-text('Сверить с фактом')"); g.wait_for_timeout(200)
+    g.locator("#sheet details .row.item").nth(0).locator(".line-x").click(); g.click("#pop .main"); g.wait_for_timeout(200)
+    assert g.evaluate(f"{car_l}.recon.map(r=>r.date)") == ["2026-06-01"] and first() == 2500000
+    assert g.is_visible("#sheet details .row.item"), "the window stays open with the rest"
+    g.locator("#sheet details .row.item").nth(0).locator(".line-x").click(); g.click("#pop .main"); g.wait_for_timeout(200)
+    assert g.evaluate(f"{car_l}.recon.length") == 0 and first() == 3000000, "the contract again"
+    g.evaluate("closeSheet()")
+
     # one loan on its own account: the account balance is the debt, as before
     assert g.evaluate(f"loanState(loanById('{car}')).owedFrom") == "account"
     # everything survives a restart
