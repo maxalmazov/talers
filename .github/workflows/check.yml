@@ -25,6 +25,8 @@ jobs:
 
   tests:
     runs-on: ubuntu-24.04
+    # the runner's Java does not look where Ubuntu puts the SQLite library
+    env: { JAVA_TOOL_OPTIONS: "-Djava.library.path=/usr/lib/jni:/usr/lib/x86_64-linux-gnu/jni" }
     steps:
       # not actions/checkout: it starts a SHA-1 repository and this one is SHA-256
       - name: checkout
@@ -40,7 +42,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java
       - run: pip install playwright && python3 -m playwright install --with-deps chromium
       - name: the database stand-in starts
-        run: java -version && javac -version && ls -l /usr/share/java/*sqlite* && echo load | tests/jvm/run.sh /tmp/start.db
+        run: echo load | tests/jvm/run.sh /tmp/start.db
       - name: web app (browser, stub bridge, FinanceDb on the JVM)
         run: python3 tests/test_app.py
       - name: "savings goals and loans: calculations"
