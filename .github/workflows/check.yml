@@ -39,6 +39,8 @@ jobs:
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java
       - run: pip install playwright && python3 -m playwright install --with-deps chromium
+      - name: the database stand-in starts
+        run: java -version && javac -version && ls -l /usr/share/java/*sqlite* && echo load | tests/jvm/run.sh /tmp/start.db
       - name: web app (browser, stub bridge, FinanceDb on the JVM)
         run: python3 tests/test_app.py
       - name: "savings goals and loans: calculations"
