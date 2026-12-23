@@ -179,9 +179,10 @@ export interface EntryResult {
 }
 /**
  * Checks a filled form and records it: the only way the phone's form, the computer's panel and
- * changes in the table make or change a record. `id` is the record being changed.
+ * changes in the table make or change a record. `id` is the record being changed; `hold` leaves
+ * index() and save() to the caller, who changes many at once.
  */
-export function saveEntry(f, id?: string | null): EntryResult {
+export function saveEntry(f, id?: string | null, hold = false): EntryResult {
   const old: Tx | undefined = id ? db.tx.find(x => x.id === id) : undefined,
     was: Tx | undefined = f.base || old,
     other = twoCurrencies(f),
@@ -244,8 +245,10 @@ export function saveEntry(f, id?: string | null): EntryResult {
     }
     db.lastAcc = put.acc;
   }
-  index();
-  save();
+  if (!hold) {
+    index();
+    save();
+  }
   if (clash) setTimeout(() => late.showConflicts());
   return { record: put, clash };
 }

@@ -1,11 +1,12 @@
+import { late, provide } from "../late";
 import { T } from "../i18n";
-import { ADJ, COLORS, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
-import { A, C, S, aname, balances, db, full, money, num, root, toByn, today } from "../core/model";
+import { COLORS, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
+import { C, S, aname, balances, db, full, money, num, root, toByn, today } from "../core/model";
 import { pkey } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
 import { card, el } from "../ui/dom";
 import { catSelect, progress } from "../ui/widgets";
-import { digits, sym } from "../core/currency";
+import { digits } from "../core/currency";
 import { home, wc } from "../screens/home";
 import { openEntry } from "../screens/records";
 import { capitalCard, netByMonth } from "../screens/capital";
@@ -15,56 +16,23 @@ import { statsScreen } from "../screens/stats";
 import { builder, openBuilder } from "../screens/builder";
 import { askBudget, baseBudget, budgetFor, planCard } from "../screens/budget";
 import { LAYOUTS } from "../screens/settings";
+import { exchange, goalProgress, goals } from "../core/goals";
+import { loanBook, loanState, loans, rateOn } from "../core/loans";
+import { goalsScreen } from "../screens/goals";
+import { loansScreen } from "../screens/loans";
 import { SCREENS, draw } from "../main";
+import { pcRow, pcSign, pcKind, pcTableOf, pcWhat } from "./bits";
 import { pcBlank } from "./filters";
 import { pcArea, pcCharts, pcConfig, pcCss } from "./board";
 import { pcR, setPcPeriod } from "./table";
 
+provide({
+  get pcOpenAccount() {
+    return pcOpenAccount;
+  },
+});
+
 /* Pages laid out for a wide screen: tables and columns instead of the phone's one long list. */
-export const pcTableOf = (cols, rows, cls = "") =>
-  el(
-    "table",
-    { class: "pc-table " + cls },
-    el("thead", {}, el("tr", {}, ...cols.map(([n, c]) => el("th", { class: c || "" }, n)))),
-    el("tbody", {}, ...rows)
-  );
-export const pcRow = (cells, on?, cls = "") => {
-  const tr = el(
-    "tr",
-    { class: cls },
-    ...cells.map(c =>
-      Array.isArray(c)
-        ? el("td", { class: c[1] }, ...[].concat(c[0]).filter(x => x != null))
-        : el("td", {}, c)
-    )
-  );
-  if (on) {
-    tr.tabIndex = 0;
-    tr.classList.add("go");
-    tr.onclick = on;
-    tr.onkeydown = e => {
-      if (e.key === "Enter") on();
-    };
-  }
-  return tr;
-};
-export const pcSign = x => {
-  const cur = A[x.acc] ? A[x.acc].cur : "BYN";
-  return (
-    (x.type === INC ? "+" : x.type === EXP ? "−" : "") +
-    num(x.amt, digits(cur)) +
-    (cur === "BYN" ? "" : " " + sym(cur))
-  );
-};
-export const pcKind = x => (x.type === INC ? "in" : x.type === EXP ? "out" : "");
-export const pcWhat = x =>
-  x.type === TRF
-    ? aname(x.acc) + " → " + aname(x.to)
-    : x.type === ADJ
-      ? T("Корректировка баланса")
-      : x.cat
-        ? full(x.cat)
-        : "";
 export const pcOpenAccount = id => {
   S.acc = id;
   S.tab = "records";
@@ -288,7 +256,7 @@ export function pcAccounts(v) {
             [cur === "BYN" ? "" : money(toByn(b[a.id] || 0, a.id)), "r"],
             [[edit], "r"],
           ],
-          () => pcOpenAccount(a.id)
+          () => late.accountPanel(a.id)
         )
       );
     }
@@ -441,6 +409,150 @@ export function pcStats(v) {
   side.scrollTop = at;
   statsScreen(main);
 }
+/* loans side by side: what is owed, what each costs, when it ends */
+export function pcLoans(v) {
+  if (S.loan || !loans().length) return loansScreen(v);
+  const bal = balances(),
+    book = loanBook(),
+    rows = loans().map(l => [l, loanState(l, bal, book)] as const),
+    total = rows.reduce((s, [l, st]) => s + exchange(st.owed, l.cur, "BYN"), 0),
+    monthly = rows.reduce(
+      (s, [l, st]) => s + (st.next ? exchange(st.next.total, l.cur, "BYN") : 0),
+      0
+    );
+  v.append(
+    el(
+      "div",
+      { class: "pc-tiles" },
+      card(el("small", {}, T("Долг сейчас")), el("div", { class: "big out" }, money(total))),
+      card(el("small", {}, T("Следующие платежи")), el("div", { class: "big" }, money(monthly))),
+      card(
+        el("small", {}, T("Проценты впереди")),
+        el(
+          "div",
+          { class: "big" },
+          money(
+            rows.reduce(
+              (s, [l, st]) =>
+                s +
+                exchange(
+                  (st.plan?.rows || [])
+                    .filter(r => r.date >= today)
+                    .reduce((a, r) => a + r.interest, 0),
+                  l.cur,
+                  "BYN"
+                ),
+              0
+            )
+          )
+        )
+      )
+    ),
+    el(
+      "div",
+      { class: "card pc-records-wide" },
+      pcTableOf(
+        [
+          [T("Кредит")],
+          [T("Долг сейчас"), "r"],
+          [T("Ставка"), "r"],
+          [T("Следующий платёж"), "r"],
+          [T("Дата"), "r"],
+          [T("Проценты всего"), "r"],
+          [T("Погашение по плану"), "r"],
+          [T("Выплачено"), "bar"],
+        ],
+        rows.map(([l, st]) =>
+          pcRow(
+            [
+              "🏦 " + l.name,
+              [money(st.owed, l.cur), "r"],
+              [String(rateOn(l, today) / 100).replace(".", ",") + " %", "r"],
+              [st.next ? money(st.next.total, l.cur) : "—", "r"],
+              [st.next ? ru(st.next.date) : "—", "r"],
+              [st.plan ? money(st.plan.interest, l.cur) : "—", "r"],
+              [st.plan ? ru(st.plan.last) : "—", "r"],
+              [[share(l.principal ? 1 - st.owed / l.principal : 0)], "bar"],
+            ],
+            () => {
+              S.loan = l.id;
+              draw();
+            }
+          )
+        )
+      )
+    )
+  );
+}
+const share = (part: number, over = false) => {
+  const i = el("i", { class: over ? "over" : part >= 1 ? "done" : "" });
+  i.style.width = Math.max(0, Math.min(100, part * 100)) + "%";
+  return el("div", { class: "progress", title: Math.round(part * 100) + "%" }, i);
+};
+/* goals as a table: how far, how much a month, will it be in time */
+export function pcGoals(v) {
+  if (S.goal || !goals().length) return goalsScreen(v);
+  const bal = balances(),
+    word = {
+      active: T("активна"),
+      paused: T("на паузе"),
+      completed: T("выполнена"),
+      archived: T("в архиве"),
+    };
+  v.append(
+    el(
+      "div",
+      { class: "card pc-records-wide" },
+      pcTableOf(
+        [
+          [T("Цель")],
+          [T("Отложено"), "r"],
+          [T("Сумма цели"), "r"],
+          [T("Осталось"), "r"],
+          [T("Прогресс"), "bar"],
+          [T("Срок"), "r"],
+          [T("Откладывать в месяц"), "r"],
+          [T("Прогноз"), "r"],
+          [T("Состояние")],
+        ],
+        [...goals()]
+          .sort((a, b) => +(a.status !== "active") - +(b.status !== "active"))
+          .map(g => {
+            const p = goalProgress(g, bal);
+            return pcRow(
+              [
+                (g.icon || "🎯") + " " + g.name,
+                [money(p.saved, g.cur), "r"],
+                [money(p.target, g.cur), "r"],
+                [money(p.remaining, g.cur), "r"],
+                [[share(p.percent / 100)], "bar"],
+                [g.date ? ru(g.date) : "—", "r" + (p.overdue ? " out" : "")],
+                [p.perMonth !== null && !p.reached ? money(p.perMonth, g.cur) : "—", "r"],
+                [
+                  p.forecast
+                    ? ru(p.forecast) + (p.onTrack === false ? " · " + T("позже срока") : "")
+                    : "—",
+                  "r",
+                ],
+                word[g.status],
+              ],
+              () => {
+                S.goal = g.id;
+                draw();
+              }
+            );
+          })
+      )
+    ),
+    el(
+      "small",
+      { class: "plan-note" },
+      T(
+        "Цели не добавляют денег к капиталу: они только показывают, на что отложена часть ваших денег."
+      )
+    )
+  );
+}
 /* bookmarks as a table */
 export function pcMarks(v) {
   const l = db.tx.filter(x => x.mark).sort((a, b) => b.date.localeCompare(a.date));
@@ -474,3 +586,5 @@ SCREENS.marks = pcMarks;
 SCREENS.stats = v =>
   S.open === "budget_screen" ? pcBudget(v) : S.open === "builder" ? builder(v) : pcStats(v);
 SCREENS.budget = pcBudget;
+SCREENS.loans = pcLoans;
+SCREENS.goals = pcGoals;

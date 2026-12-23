@@ -28,6 +28,9 @@ export const PC_DEF = {
   board: [],
   widgets: [],
   filters: [],
+  /* the records table: columns not shown, widths the user has set */
+  colsOff: ["type"] as string[],
+  colW: {} as Record<string, number>,
 };
 export const pcs = () => ({ ...PC_DEF, ...db.pc });
 export const pcSet = (k, v) => {
@@ -70,7 +73,7 @@ export function pcMatcher(f) {
     (!f.tags.length || tagNames(x).some(n => f.tags.includes(n))) &&
     (!f.curs.length || f.curs.includes(A[x.acc]?.cur)) &&
     (!f.days.length || f.days.includes(String(WDAY(x.date)))) &&
-    (f.type === "" || x.type === f.type) &&
+    (f.type === "" || String(x.type) === String(f.type)) &&
     (!f.mark || x.mark) &&
     (!q ||
       [x.note, x.desc, x.cat ? full(x.cat) : "", aname(x.acc), ...tagNames(x)]
@@ -87,15 +90,50 @@ export const pcTypes = () => [
   [String(TRF), T("Переводы")],
 ];
 /* the controls for a filter object; changed() is called after each change */
-export function pcControls(f, key, changed, { type = true, search = true } = {}) {
+export function pcControls(
+  f,
+  key,
+  changed: (soft?: boolean) => boolean | void,
+  { type = true, search = true } = {}
+) {
   const set = k => v => {
     f[k] = v;
     changed();
   };
   const used = [...new Set(db.tx.flatMap(x => tagNames(x)))].sort(),
     curs = [...new Set(db.accounts.map(a => a.cur || "BYN"))];
+  const text = search
+    ? pcInput(
+        f.q,
+        {
+          type: "search",
+          placeholder: T("Поиск по тексту"),
+          ariaLabel: T("Поиск по тексту"),
+          title: "/",
+          class: "pc-q",
+        },
+        set("q")
+      )
+    : null;
+  let wait = 0,
+    /* what is on the page already: leaving the field must not draw it again under the next click */
+    applied = f.q;
+  if (text) {
+    text.oninput = () => {
+      clearTimeout(wait);
+      wait = window.setTimeout(() => {
+        f.q = text.value.trim();
+        if (changed(true)) applied = f.q;
+      }, 180);
+    };
+    text.onchange = () => {
+      clearTimeout(wait);
+      f.q = text.value.trim();
+      if (f.q !== applied) changed();
+    };
+  }
   return [
-    search ? pcInput(f.q, { placeholder: T("Поиск по тексту"), class: "pc-q" }, set("q")) : null,
+    text,
     type ? late.pcSel(f.type, pcTypes(), set("type")) : null,
     late.pcMulti(
       key + "a",
@@ -150,76 +188,166 @@ export function pcControls(f, key, changed, { type = true, search = true } = {})
     ),
   ];
 }
-/* the filter bar with the saved sets of filters */
-export function pcFilterBar(f, key, changed, options?) {
+/** What is switched on in a filter, as words with a way to take each off. */
+export function pcChips(f): [string, () => void][] {
+  const out: [string, () => void][] = [],
+    each = (key: string, name: (v: string) => string) =>
+      f[key].forEach(v => out.push([name(v), () => (f[key] = f[key].filter(x => x !== v))]));
+  if (f.q) out.push(["«" + f.q + "»", () => (f.q = "")]);
+  if (f.type !== "")
+    out.push([pcTypes().find(t => t[0] === String(f.type))[1], () => (f.type = "")]);
+  each("accs", aname);
+  each("cats", id => (db.cats.some(c => c.id === id) ? full(id) : "?"));
+  each("tags", n => "#" + n);
+  each("curs", c => c);
+  each("days", d => WD[+d]);
+  if (f.min) out.push([T("от") + " " + f.min, () => (f.min = "")]);
+  if (f.max) out.push([T("до") + " " + f.max, () => (f.max = "")]);
+  if (f.mark) out.push([T("Только закладки"), () => (f.mark = "")]);
+  return out;
+}
+const moreOpen: Record<string, boolean> = {};
+/**
+ * The filter bar: the usual filters, the rest behind "more", then what is on and the saved sets.
+ * changed(true) while text is being typed: the bar itself must stay then; it says whether it did it.
+ */
+export function pcFilterBar(
+  f,
+  key,
+  changed: (soft?: boolean) => boolean | void,
+  { extra, ...options }: { extra?: HTMLElement; type?: boolean; search?: boolean } = {}
+) {
   const saved = pcs().filters,
     apply = s => {
       Object.assign(f, pcBlank(), structuredCopy(s));
       changed();
     };
-  const name = el("input", { placeholder: T("Название фильтра"), maxLength: 30, class: "pc-name" });
-  return el(
-    "div",
-    { class: "card pc-filters" },
-    el("div", { class: "pc-bar" }, ...pcControls(f, key, changed, options)),
-    saved.length || pcActive(f)
-      ? el(
-          "div",
-          { class: "pc-bar saved" },
-          ...saved.map((s, i) =>
-            el(
-              "span",
-              {
-                class:
-                  "pill" +
-                  (JSON.stringify({ ...pcBlank(), ...s.f }) === JSON.stringify(f) ? " on" : ""),
-              },
-              el("button", { type: "button", class: "apply", onclick: () => apply(s.f) }, s.name),
-              el(
-                "button",
-                {
-                  type: "button",
-                  class: "drop-f",
-                  ariaLabel: T("Удалить"),
-                  onclick: () => {
-                    pcSet(
-                      "filters",
-                      saved.filter((x, j) => j !== i)
-                    );
-                    changed();
-                  },
-                },
-                "✕"
-              )
-            )
-          ),
-          pcActive(f)
-            ? el(
-                "button",
-                { type: "button", class: "link", onclick: () => apply(pcBlank()) },
-                T("Сбросить всё")
-              )
-            : null,
-          pcActive(f) ? name : null,
-          pcActive(f)
-            ? el(
-                "button",
-                {
-                  type: "button",
-                  class: "link",
-                  onclick: () => {
-                    const n = name.value.trim();
-                    if (!n) return toast(T("Введите название"));
-                    pcSet("filters", [...saved, { name: n, f: structuredCopy(f) }]);
-                    changed();
-                  },
-                },
-                T("Сохранить фильтр")
-              )
-            : null
+  const name = el("input", {
+      placeholder: T("Название фильтра"),
+      ariaLabel: T("Название фильтра"),
+      maxLength: 30,
+      class: "pc-name",
+    }),
+    below = el("div", { class: "pc-bar saved" }),
+    bar = el("div", { class: "card pc-filters" }),
+    controls = pcControls(
+      f,
+      key,
+      soft => {
+        const done = changed(soft);
+        if (soft) paint();
+        return done;
+      },
+      options
+    ).filter(Boolean),
+    /* text, kind, accounts and categories; everything else is behind the button */
+    main = controls.slice(0, 4),
+    rest = controls.slice(4),
+    hidden =
+      [f.tags, f.curs, f.days].filter(x => x.length).length +
+      [f.min, f.max, f.mark].filter(Boolean).length;
+  const more = el("div", { class: "pc-bar rest", hidden: !(moreOpen[key] || hidden) }, ...rest),
+    toggle = el(
+      "button",
+      {
+        type: "button",
+        class: "pick more-filters" + (hidden ? " set" : ""),
+        onclick: () => {
+          more.hidden = !more.hidden;
+          moreOpen[key] = !more.hidden;
+          toggle.setAttribute("aria-expanded", String(!more.hidden));
+        },
+      },
+      el("span", {}, T("Ещё фильтры") + (hidden ? ": " + hidden : ""))
+    );
+  toggle.setAttribute("aria-expanded", String(!more.hidden));
+  const paint = () => {
+    const chips = pcChips(f);
+    below.replaceChildren(
+      ...chips.map(([label, off]) =>
+        el(
+          "button",
+          {
+            type: "button",
+            class: "chip on",
+            title: T("Убрать фильтр"),
+            onclick: () => {
+              off();
+              changed();
+            },
+          },
+          label + " ✕"
         )
-      : null
+      ),
+      ...(chips.length
+        ? [
+            el(
+              "button",
+              { type: "button", class: "link", onclick: () => apply(pcBlank()) },
+              T("Сбросить всё")
+            ),
+            el("span", { class: "grow" }),
+            name,
+            el(
+              "button",
+              {
+                type: "button",
+                class: "link",
+                onclick: () => {
+                  const n = name.value.trim();
+                  if (!n) return toast(T("Введите название"));
+                  pcSet("filters", [...saved, { name: n, f: structuredCopy(f) }]);
+                  changed();
+                },
+              },
+              T("Сохранить фильтр")
+            ),
+          ]
+        : []),
+      ...(saved.length ? [el("small", {}, T("Сохранённые:"))] : []),
+      ...saved.map((s, i) =>
+        el(
+          "span",
+          {
+            class:
+              "pill" +
+              (JSON.stringify({ ...pcBlank(), ...s.f }) === JSON.stringify(f) ? " on" : ""),
+          },
+          el("button", { type: "button", class: "apply", onclick: () => apply(s.f) }, s.name),
+          el(
+            "button",
+            {
+              type: "button",
+              class: "drop-f",
+              ariaLabel: T("Удалить") + ": " + s.name,
+              onclick: () => {
+                pcSet(
+                  "filters",
+                  saved.filter((x, j) => j !== i)
+                );
+                changed();
+              },
+            },
+            "✕"
+          )
+        )
+      )
+    );
+    below.hidden = !below.children.length;
+  };
+  bar.append(
+    el(
+      "div",
+      { class: "pc-bar" },
+      ...main,
+      toggle,
+      ...(extra ? [el("span", { class: "grow" }), extra] : [])
+    ),
+    more,
+    below
   );
+  paint();
+  return bar;
 }
 
 export function setPcOpen(value: typeof pcOpen) {

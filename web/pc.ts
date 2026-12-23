@@ -63,9 +63,16 @@ import * as m44 from "./main";
 import * as m45 from "./pc/filters";
 import * as m46 from "./pc/drop";
 import * as m45c from "./pc/connection";
+import * as m47b from "./pc/bits";
+import * as m47p from "./pc/panel";
+import * as m47c from "./pc/combo";
+import * as m47e from "./pc/entry-panel";
+import * as m47d from "./pc/details-panel";
 import * as m47 from "./pc/board";
 import * as m48 from "./pc/table";
 import * as m49 from "./pc/pages";
+import * as m49s from "./pc/sections";
+import * as m49p from "./pc/palette";
 import * as m50 from "./pc/desktop";
 
 /* For tests and debugging in the browser console: every export by name, setters for writable state. */
@@ -134,9 +141,16 @@ const modules: Record<string, any>[] = [
   m45,
   m46,
   m45c,
+  m47b,
+  m47p,
+  m47c,
+  m47e,
+  m47d,
   m47,
   m48,
   m49,
+  m49s,
+  m49p,
   m50,
 ];
 const owner = (name: PropertyKey) =>

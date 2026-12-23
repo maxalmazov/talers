@@ -489,7 +489,7 @@ function moveForm(g: Goal, sign: 1 | -1) {
 }
 
 /** Creating or changing a goal. */
-function goalForm(g?: Goal) {
+export function goalForm(g?: Goal) {
   const name = el("input", {
       placeholder: T("Название"),
       value: g?.name || "",

@@ -123,16 +123,23 @@ export function tagSheet(f) {
 /* photos are files on the phone; the record keeps their names */
 export let photoTarget = null;
 export const photoSrc = name => (native && native.photo ? native.photo(name) : "");
-export function takePhoto(f, source) {
+let photoDone: (() => void) | null = null;
+/** Adds a photo to a form's list; `done` draws a form that is not the phone's own screen. */
+export function takePhoto(f, source, done?: () => void) {
   closePop();
   photoTarget = f;
+  photoDone = done || null;
   native.addPhoto(source);
 }
 window.onPhoto = name => {
-  const f = photoTarget;
-  photoTarget = null;
+  const f = photoTarget,
+    done = photoDone;
+  photoTarget = photoDone = null;
   if (!name) return toast(T("Не получилось добавить фото"));
-  if (f && f === S.form && S.tab === "add") {
+  if (f && done) {
+    f.photos.push(name);
+    done();
+  } else if (f && f === S.form && S.tab === "add") {
     f.photos.push(name);
     late.draw();
   }

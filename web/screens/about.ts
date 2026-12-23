@@ -8,7 +8,7 @@ provide({
   },
 });
 
-export const APPVER = "55.0";
+export const APPVER = "56.0";
 /* what the app can do: [group, [lines]], each text as [ru, en, be] */
 /** Group title in ru/en/be and its lines (each in ru/en/be). */
 /** Feature groups for the About screen: title and lines, in Russian; translations in i18n. */
@@ -90,6 +90,10 @@ export const FEATURES: [string, string[]][] = [
       N("Чат с Claude по вашему ключу API, ключ хранится зашифрованным"),
       N("Подключение живёт в фоне, пока вы сами его не отключите"),
       N("Отдельные стиль и настройки только для компьютера"),
+      N(
+        "Телефон и компьютер одновременно: изменения видны на обоих, а спорные версии сохраняются для выбора"
+      ),
+      N("Ввод записей с клавиатуры, правка в таблице, массовые действия и поиск по Ctrl+K"),
     ],
   ],
 ];

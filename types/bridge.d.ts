@@ -50,6 +50,7 @@ interface Store {
   dbSend?(delta: string): Promise<string>;
   dbRevLater?(): Promise<string>;
   dbSinceLater?(rev: string): Promise<string>;
+  photoLater?(name: string): Promise<string>;
   login?(code: string): Promise<boolean>;
   lockNow?(): void;
   lockStatus(): string;

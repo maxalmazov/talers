@@ -14,6 +14,8 @@ import {
   uid,
 } from "../core/util";
 import {
+  C,
+  S,
   amountsHidden,
   aname,
   balances,
@@ -42,6 +44,13 @@ import {
   pcs,
 } from "./filters";
 import { pcSel } from "./drop";
+import { emoji } from "../core/categories";
+import { goalProgress, goals } from "../core/goals";
+import { loanState, loans } from "../core/loans";
+import { occurrences, overdue, rules } from "../core/recurring";
+import { shiftDays } from "../core/recurcalc";
+import { budgetFor } from "../screens/budget";
+import { occSheet } from "../screens/payments";
 
 /* The overview: tiles, ready charts and the user's own ones, in any order and width. */
 export let pcCharts = [],
@@ -350,6 +359,170 @@ export const PC_READY = {
     },
   ],
 };
+/* blocks of the overview that are lists: what is due, budgets, goals and debts */
+const lineRow = (name, value, hint = "", share: number | null = null, over = false, on?) => {
+  const fill = share === null ? null : el("i", { class: over ? "over" : "" });
+  if (fill) fill.style.width = Math.max(0, Math.min(100, share)) + "%";
+  return el(
+    on ? "button" : "div",
+    { class: "line-row", ...(on ? { type: "button", onclick: on } : {}) },
+    el("span", { class: "grow" }, name, hint ? el("small", {}, hint) : null),
+    el("b", {}, value),
+    fill ? el("div", { class: "progress" }, fill) : null
+  );
+};
+const nothingYet = (text, button, on) =>
+  el(
+    "div",
+    { class: "empty" },
+    el("small", {}, text),
+    el("button", { type: "button", class: "sec", onclick: on }, button)
+  );
+const goTab = tab => () => {
+  S.tab = tab;
+  S.open = "";
+  draw();
+};
+export const PC_LISTS: Record<string, [string, number, () => HTMLElement[]]> = {
+  upcoming: [
+    N("Ближайшие платежи"),
+    1,
+    () => {
+      const open = goTab("payments");
+      if (!rules().length && !loans().length)
+        return [
+          nothingYet(
+            T("Аренда, подписки, зарплата: приложение напомнит о каждой дате."),
+            T("Добавить"),
+            open
+          ),
+        ];
+      const late_ = overdue(),
+        soon = occurrences(today, shiftDays(today, 30)).filter(o =>
+          ["due", "upcoming"].includes(o.status)
+        ),
+        debts = loans()
+          .map(l => [l, loanState(l).next] as const)
+          .filter(([, n]) => n);
+      const rows = [
+        ...[...late_, ...soon].map(o => ({
+          date: o.when,
+          node: lineRow(
+            o.rule.name,
+            (o.type === INC ? "+" : o.type === EXP ? "−" : "") + money(o.pay.amount, o.cur),
+            (o.status === "overdue" ? "! " + T("просрочен") + " · " : "") + ru(o.when),
+            null,
+            false,
+            () => occSheet(o)
+          ),
+          late: o.status === "overdue",
+        })),
+        ...debts.map(([l, n]) => ({
+          date: n.date,
+          node: lineRow(
+            "🏦 " + l.name,
+            "−" + money(n.total, l.cur),
+            T("по графику") + " · " + ru(n.date),
+            null,
+            false,
+            () => {
+              S.loan = l.id;
+              goTab("loans")();
+            }
+          ),
+          late: false,
+        })),
+      ].sort((a, b) => a.date.localeCompare(b.date));
+      rows.filter(r => r.late).forEach(r => r.node.classList.add("late"));
+      return rows.length
+        ? rows.slice(0, 7).map(r => r.node)
+        : [el("small", {}, T("В ближайшие 30 дней платежей нет."))];
+    },
+  ],
+  budget: [
+    N("Бюджет месяца"),
+    1,
+    () => {
+      const lim = budgetFor(pcMonth),
+        open = () => {
+          S.anchor = pbounds(pcMonth)[0];
+          S.tab = "stats";
+          S.open = "budget_screen";
+          draw();
+        },
+        list = db.tx.filter(x => x.type === EXP && pkey(x.date) === pcMonth),
+        spent = id =>
+          list.reduce((s, x) => (!id || x.cat === id || root(x.cat) === id ? s + x.byn : s), 0),
+        ids = Object.keys(lim).filter(k => C[k]);
+      if (!lim.total && !ids.length)
+        return [nothingYet(T("Лимит на месяц и по категориям."), T("Задать бюджет"), open)];
+      const row = (name, l, s) =>
+        lineRow(
+          name,
+          money(s),
+          s > l ? T("Перерасход ") + money(s - l) : T("Осталось ") + money(l - s),
+          (s / l) * 100,
+          s > l,
+          open
+        );
+      return [
+        ...(lim.total ? [row(T("Всего"), lim.total, spent(""))] : []),
+        ...ids
+          .map(id => [id, spent(id) / lim[id]] as [string, number])
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, lim.total ? 5 : 6)
+          .map(([id]) => row(emoji(id) + " " + cname(id), lim[id], spent(id))),
+      ];
+    },
+  ],
+  plans: [
+    N("Цели и кредиты"),
+    1,
+    () => {
+      const aims = goals().filter(g => g.status === "active"),
+        debts = loans();
+      if (!aims.length && !debts.length)
+        return [
+          nothingYet(
+            T("Накопления к сроку и кредиты с графиком."),
+            T("Новая цель"),
+            goTab("goals")
+          ),
+        ];
+      const bal = balances();
+      return [
+        ...aims.slice(0, 4).map(g => {
+          const p = goalProgress(g, bal);
+          return lineRow(
+            (g.icon || "🎯") + " " + g.name,
+            Math.round(p.percent) + "%",
+            money(p.saved, g.cur) + T(" из ") + money(p.target, g.cur),
+            p.percent,
+            false,
+            () => {
+              S.goal = g.id;
+              goTab("goals")();
+            }
+          );
+        }),
+        ...debts.slice(0, 4).map(l => {
+          const st = loanState(l, bal);
+          return lineRow(
+            "🏦 " + l.name,
+            money(st.owed, l.cur),
+            st.plan ? T("погашение ") + ru(st.plan.last) : "",
+            l.principal ? (1 - st.owed / l.principal) * 100 : 0,
+            false,
+            () => {
+              S.loan = l.id;
+              goTab("loans")();
+            }
+          );
+        }),
+      ];
+    },
+  ],
+};
 export const PC_PERIODS = () => [
   ["month", T("Выбранный месяц")],
   ["year12", T("12 месяцев до него")],
@@ -487,11 +660,13 @@ export function pcPlot(box, w, d) {
   return new Chart(canvas, config);
 }
 /* the order and width of everything on the overview, saved ones first */
+const FIRST = ["flow", "where", "upcoming", "budget", "plans"];
 export function pcLayout() {
   const s = pcs(),
+    ready = [...FIRST, ...Object.keys(PC_READY).filter(id => !FIRST.includes(id))],
     have = new Map([
-      ...Object.entries(PC_READY).map(([id, x]) => [id, x[1]]),
-      ...s.widgets.map(w => [w.id, w.w]),
+      ...ready.map(id => [id, (PC_READY[id] || PC_LISTS[id])[1]] as [string, number]),
+      ...s.widgets.map(w => [w.id, w.w] as [string, number]),
     ]);
   const list = s.board.filter(x => have.has(x.id)),
     known = new Set(list.map(x => x.id));
@@ -508,18 +683,38 @@ export function pcCard(item, cols, layout, data) {
   const own = pcs().widgets.find(w => w.id === item.id),
     title = own
       ? own.name || DATAS[own.data] + " · " + DIMS[own.group][0].toLowerCase()
-      : T(PC_READY[item.id][0]);
+      : T((PC_READY[item.id] || PC_LISTS[item.id])[0]);
   const update = () => {
     pcSet("board", layout);
     draw();
   };
-  const tool = (label, hint, on) =>
+  const tool = (label, hint, on, now = "") =>
     el(
       "button",
-      { type: "button", class: "tool", title: hint, ariaLabel: hint, onclick: on },
+      {
+        type: "button",
+        class: "tool",
+        title: hint,
+        ariaLabel: hint + (now ? " " + now : "") + ": " + title,
+        onclick: on,
+      },
       label
     );
-  const box = el("div", { class: "box", style: "height:" + pcs().chartH + "px" });
+  const lines = PC_LISTS[item.id],
+    box = el("div", {
+      class: lines ? "box lines" : "box",
+      style: (lines ? "min-height:" : "height:") + pcs().chartH + "px",
+    });
+  /* without a mouse, or to be exact: one place earlier or later */
+  const shift = d => {
+    const seen = layout.filter(x => !x.off),
+      other = seen[seen.indexOf(item) + d];
+    if (!other) return;
+    const [i, j] = [layout.indexOf(item), layout.indexOf(other)];
+    [layout[i], layout[j]] = [layout[j], layout[i]];
+    update();
+    document.querySelector<HTMLElement>(`.pc-widget[data-id="${item.id}"] .tool`)?.focus();
+  };
   const head = el(
     "div",
     { class: "pc-head", draggable: true },
@@ -527,10 +722,17 @@ export function pcCard(item, cols, layout, data) {
     el(
       "span",
       { class: "tools" },
-      tool("⟷", T("Ширина"), () => {
-        item.w = (item.w % Math.min(cols, 4)) + 1;
-        update();
-      }),
+      tool("←", T("Переставить раньше"), () => shift(-1)),
+      tool("→", T("Переставить позже"), () => shift(1)),
+      tool(
+        "⟷",
+        T("Ширина"),
+        () => {
+          item.w = (item.w % Math.min(cols, 4)) + 1;
+          update();
+        },
+        Math.min(item.w, cols) + "/" + cols
+      ),
       own ? tool("✎", T("Изменить"), () => pcEditor(own)) : null,
       tool("✕", own ? T("Удалить") : T("Скрыть"), () => {
         if (!own) {
@@ -553,6 +755,7 @@ export function pcCard(item, cols, layout, data) {
     head,
     box
   );
+  card.dataset.id = item.id;
   head.ondragstart = e => e.dataTransfer.setData("text/plain", item.id);
   card.ondragover = e => {
     e.preventDefault();
@@ -569,7 +772,8 @@ export function pcCard(item, cols, layout, data) {
   };
   /* drawn after the card is on the page, so that the box has its size */
   card.plot = () => {
-    if (own) {
+    if (lines) box.append(...lines[2]());
+    else if (own) {
       const c = pcPlot(box, own, pcWidgetData(own));
       if (c) pcCharts.push(c);
     } else {
@@ -590,57 +794,72 @@ export function pcBoard(v) {
       pcMonth = pcShift(pcMonth, n);
       draw();
     },
-    tile = (name, value, cls = "") =>
+    tile = (name, value, cls = "", hint = "") =>
       el(
         "div",
         { class: "card tile" },
         el("small", {}, name),
-        el("div", { class: "big " + cls }, value)
+        el("div", { class: "big " + cls }, value),
+        el("small", { class: "hint-line" }, hint)
       );
+  const before = sum(d.byKey.get(pcShift(pcMonth, -1)) || [], EXP),
+    days =
+      (parseD(pbounds(pcMonth)[1] < today ? pbounds(pcMonth)[1] : today).getTime() -
+        parseD(pbounds(pcMonth)[0]).getTime()) /
+        864e5 +
+      1,
+    change = before ? Math.round(((exp - before) / before) * 100) : null;
   v.append(
     el(
       "div",
-      { class: "board-head" },
-      el("button", { class: "icon", onclick: () => go(-1) }, "‹"),
-      el("h2", {}, MONTHS[+pcMonth.slice(5) - 1] + " " + pcMonth.slice(0, 4)),
-      el("button", { class: "icon", onclick: () => go(1) }, "›"),
-      el("span", { class: "grow" }),
+      { class: "pc-views" },
       el(
-        "button",
-        { class: "main pc-add", onclick: () => pcEditor() },
-        "＋ " + T("Добавить график")
-      )
+        "div",
+        { class: "stepper" },
+        el("button", { ariaLabel: T("Раньше"), onclick: () => go(-1) }, "‹"),
+        el("b", {}, MONTHS[+pcMonth.slice(5) - 1] + " " + pcMonth.slice(0, 4)),
+        el("button", { ariaLabel: T("Позже"), onclick: () => go(1) }, "›")
+      ),
+      pcMonth !== pkey(today)
+        ? el(
+            "button",
+            {
+              class: "link",
+              onclick: () => {
+                pcMonth = pkey(today);
+                draw();
+              },
+            },
+            T("Текущий месяц")
+          )
+        : null
     ),
-    pcFilterBar(pcF, "b", draw),
+    pcFilterBar(pcF, "b", soft => {
+      /* the charts are drawn once the typing is over */
+      if (!soft) draw();
+    }),
     el(
       "div",
       { class: "pc-tiles" },
-      tile(T("Общий баланс"), money(worth)),
-      tile(T("Доход за месяц"), money(inc), "in"),
-      tile(T("Расход за месяц"), money(exp), "out"),
-      tile(T("Баланс месяца"), money(inc - exp)),
+      tile(T("Общий баланс"), money(worth), worth < 0 ? "out" : "", T("все счета, в рублях")),
+      tile(T("Доход за месяц"), money(inc), "in", T("Записей: ") + d.month.length),
       tile(
-        T("Отложено от дохода"),
-        amountsHidden()
-          ? "•••"
-          : inc >= exp && inc
-            ? Math.round(((inc - exp) / inc) * 100) + "%"
-            : "—"
+        T("Расход за месяц"),
+        money(exp),
+        "out",
+        change === null || amountsHidden()
+          ? ""
+          : (change > 0 ? "+" : "") + change + "% " + T("к прошлому месяцу")
       ),
-      tile(T("Записей за месяц"), String(d.month.length)),
       tile(
-        T("Средний расход в день"),
-        money(
-          exp /
-            Math.max(
-              1,
-              (parseD(pbounds(pcMonth)[1] < today ? pbounds(pcMonth)[1] : today).getTime() -
-                parseD(pbounds(pcMonth)[0]).getTime()) /
-                864e5 +
-                1
-            )
-        )
-      )
+        T("Баланс месяца"),
+        money(inc - exp),
+        inc < exp ? "out" : "",
+        amountsHidden() || !inc || inc < exp
+          ? ""
+          : T("отложено {n}% дохода", { n: Math.round(((inc - exp) / inc) * 100) })
+      ),
+      tile(T("Средний расход в день"), money(exp / Math.max(1, days)), "", "")
     )
   );
   const cols = pcCols(),
@@ -652,7 +871,7 @@ export function pcBoard(v) {
     cards = layout.filter(x => !x.off).map(x => pcCard(x, cols, layout, d));
   board.append(...cards);
   v.append(board);
-  const off = layout.filter(x => x.off && PC_READY[x.id]);
+  const off = layout.filter(x => x.off && (PC_READY[x.id] || PC_LISTS[x.id]));
   if (off.length)
     v.append(
       el(
@@ -670,7 +889,7 @@ export function pcBoard(v) {
                 draw();
               },
             },
-            "＋ " + T(PC_READY[x.id][0])
+            "＋ " + T((PC_READY[x.id] || PC_LISTS[x.id])[0])
           )
         )
       )

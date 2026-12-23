@@ -6,6 +6,6 @@ interface EventTarget {
 }
 interface Element {
   blur(): void;
-  focus(): void;
+  focus(options?: FocusOptions): void;
   click(): void;
 }

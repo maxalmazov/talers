@@ -1200,7 +1200,7 @@ function scenarioForm(l: Loan, s?: Scenario) {
 }
 
 /** Creating or changing a loan. */
-function loanForm(l?: Loan) {
+export function loanForm(l?: Loan) {
   const debt = db.loan || {};
   const f = {
     name: el("input", {

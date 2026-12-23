@@ -62,12 +62,12 @@ export const EMOJI = [
   [/money/, "💵"],
   [/junk|items|thing/, "📦"],
 ];
-export const emoji = id => {
+export const emoji = (id): string => {
   if (C[id] && C[id].icon) return C[id].icon;
   for (const k of [id, root(id)]) {
     const n = (C[k] ? C[k].name : "").toLowerCase(),
       m = EMOJI.find(e => (e[0] as RegExp).test(n));
-    if (m) return m[1];
+    if (m) return m[1] as string;
   }
   return "🏷️";
 };

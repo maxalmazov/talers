@@ -4,6 +4,10 @@
  * page) look the function up here at call time. The types are taken from the providing modules.
  */
 export interface Late {
+  entryPanel: typeof import("./pc/entry-panel").entryPanel;
+  recordPanel: typeof import("./pc/details-panel").recordPanel;
+  accountPanel: typeof import("./pc/details-panel").accountPanel;
+  pcOpenAccount: typeof import("./pc/pages").pcOpenAccount;
   takeChanges: typeof import("./data/sync").takeChanges;
   sendChanges: typeof import("./data/sync").sendChanges;
   restoreUnsent: typeof import("./data/sync").restoreUnsent;

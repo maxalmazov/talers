@@ -46,6 +46,9 @@ export const ICONS = {
   filter: "M4 6h16M7 12h10M10 18h4",
   target:
     "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7a5 5 0 100 10 5 5 0 000-10zM12 11a1 1 0 100 2 1 1 0 000-2z",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  tag: "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01",
+  fold: "M13 6l-6 6 6 6M19 6l-6 6 6 6",
   loan: "M4 10h16M6 10v8M10 10v8M14 10v8M18 10v8M3 20h18M12 3l9 5H3z",
 };
 export function icon(n) {

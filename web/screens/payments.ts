@@ -230,7 +230,7 @@ function occRow(o: Occurrence, pick?: Set<string>) {
   );
 }
 
-function occSheet(o: Occurrence) {
+export function occSheet(o: Occurrence) {
   const r = o.rule,
     open = ["upcoming", "due", "overdue"].includes(o.status) || o.txMissing,
     act = (name: string, f: () => string | void, cls = "sec") =>
@@ -564,7 +564,7 @@ function changeForm(o: Occurrence) {
 }
 
 /* ---------- rules ---------- */
-function ruleSheet(r: Rule) {
+export function ruleSheet(r: Rule) {
   const next = nextOf(r),
     run = (f: () => void) => () => {
       f();
@@ -654,7 +654,7 @@ const FREQ: [string, string, Unit, number][] = [
 ];
 
 /** Creating or changing a rule; with history, asks what the change applies to. */
-function ruleForm(r?: Rule, from?: Occurrence) {
+export function ruleForm(r?: Rule, from?: Occurrence) {
   const base: Rule | undefined = r;
   let type = base?.type ?? EXP,
     acc = base?.acc ?? db.lastAcc ?? db.accounts[0]?.id,

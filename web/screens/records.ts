@@ -72,12 +72,16 @@ export function record(x) {
     x
   );
 }
-export function openEntry(x, preset?) {
+/** Opens the record form; on a computer the panel at the side takes its place (pc/entry-panel.ts). */
+export let openEntry = function (x, preset?) {
   S.from_tab = S.tab === "add" ? S.from_tab : S.tab;
   S.edit = x ? x.id : null;
   S.form = x ? { type: x.type } : { type: EXP, ...preset };
   S.tab = "add";
   late.draw();
+};
+export function setOpenEntry(value: typeof openEntry) {
+  openEntry = value;
 }
 export function dayCards(list, limit) {
   const days = new Map();

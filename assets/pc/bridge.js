@@ -70,6 +70,7 @@ window.PC = true;
       }
       return !r.url.endsWith("?wrong");
     },
+    photoLater: name => later("photo", name),
     prunePhotos() {},
     oldData: () => "",
     oldDataDone() {},

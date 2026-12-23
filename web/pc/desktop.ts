@@ -1,84 +1,168 @@
 import { N, T } from "../i18n";
 import { $ } from "../core/util";
 import { S, db } from "../core/model";
-import { confirmBox, el, icon, setSheet, sheet } from "../ui/dom";
+import { closeSheet, confirmBox, el, icon, setSheet, sheet } from "../ui/dom";
 import { STYLES, applyTheme, setApplyTheme, styleId } from "../ui/theme";
 import { save } from "../data/storage";
 import { openEntry } from "../screens/records";
 import { chartInfo } from "../screens/stats-catalog";
-import { NAV, goNav, navCurrent, setNavBar } from "../ui/nav";
+import { goNav, navCurrent, setNavBar } from "../ui/nav";
+import { goalForm } from "../screens/goals";
+import { loanForm } from "../screens/loans";
+import { ruleForm } from "../screens/payments";
 import { draw, goBack, setDraw } from "../main";
 import { pcField, pcSet, pcs, setPcOpen } from "./filters";
 import { pcOpenDrop, pcSel, setPcOpenDrop } from "./drop";
-import { pcDestroy } from "./board";
-import { setPcPeriod } from "./table";
+import { pcDestroy, pcEditor } from "./board";
+import { setPcPeriod, tableKey } from "./table";
+import { saveMark } from "./connection";
+import { closePanel, panelKey, redrawPanel } from "./panel";
+import { entryPanel } from "./entry-panel";
+import { shownRecord } from "./details-panel";
+import { CTRL, closePalette, openPalette, paletteOpen, setGo, showKeys } from "./palette";
+import { SIDE, sectionIcon, sectionName } from "./sections";
 
-/* A wide screen: the menu at the side, wide pages and the computer's own settings. */
+/* A wide screen: the menu at the side, the bar at the top, wide pages and the computer's own settings. */
 document.body.classList.add("pc");
-export const SIDE = [
-  ["board", N("Обзор"), "chart"],
-  ["home"],
-  ["records"],
-  ["cal"],
-  ["stats"],
-  ["budget"],
-  ["accounts"],
-  ["payments"],
-  ["goals"],
-  ["loans"],
-  ["search"],
-  ["marks"],
-  ["settings"],
-];
+const scale = () => pcs().scale / 100;
+/* names in the menu while there is room for them */
+const narrow = () => innerWidth / scale() < 1100;
+const current = () =>
+  S.tab === "settings"
+    ? S.edited === "cats"
+      ? "cats"
+      : "settings"
+    : S.tab === "board" || S.tab === "marks"
+      ? S.tab
+      : S.tab === "stats" && S.open === "budget_screen"
+        ? "budget"
+        : S.tab === "records" && pcs().table
+          ? S.sub === "days"
+            ? "records"
+            : "cal"
+          : navCurrent();
 
 setNavBar(function () {
-  const current =
-    S.tab === "board"
-      ? "board"
-      : S.tab === "settings"
-        ? "settings"
-        : S.tab === "marks"
-          ? "marks"
-          : navCurrent();
-  const items = SIDE.map(([k, name, glyph]) => {
-    const title = name ? T(name) : k === "settings" ? T("Настройки") : NAV[k][0],
-      pic = glyph || (k === "settings" ? "gear" : NAV[k][1]);
-    return el(
+  const now = current(),
+    icons = document.body.dataset.side === "icons";
+  const item = (k: string) => {
+    const b = el(
       "button",
-      { class: current === k ? "sel" : "", title, onclick: () => pcGo(k) },
-      icon(pic),
-      el("span", {}, title)
+      { class: now === k ? "sel" : "", title: sectionName(k), onclick: () => pcGo(k) },
+      icon(sectionIcon(k)),
+      el("span", {}, sectionName(k))
     );
-  });
-  $("tabs").replaceChildren(
-    el("b", { class: "brand" }, "Talers"),
+    b.dataset.nav = k;
+    if (now === k) b.setAttribute("aria-current", "page");
+    return b;
+  };
+  const nav = $("tabs"),
+    y = nav.scrollTop;
+  nav.setAttribute("aria-label", T("Разделы"));
+  nav.replaceChildren(
+    el("b", { class: "brand" }, el("i", {}, "T"), el("span", {}, "Talers")),
     el(
       "button",
       { class: "plus", title: T("Новая запись") + " (N)", onclick: () => openEntry(null) },
       icon("plus"),
-      el("span", {}, T("Новая запись"))
+      el("span", {}, T("Новая запись")),
+      el("kbd", {}, "N")
     ),
-    ...items
+    ...SIDE.flatMap(([title, l]) => [
+      title ? el("small", { class: "nav-group" }, T(title)) : null,
+      ...l.map(item),
+    ]).filter(Boolean),
+    ...(narrow()
+      ? []
+      : [
+          el(
+            "button",
+            {
+              class: "fold",
+              title: icons ? T("Развернуть меню") : T("Свернуть меню"),
+              onclick: () => {
+                pcSet("side", icons ? "full" : "icons");
+                applyTheme();
+                draw();
+              },
+            },
+            icon("fold"),
+            el("span", {}, T("Свернуть меню"))
+          ),
+        ])
   );
+  nav.scrollTop = y;
+  topBar();
 });
+
+/* the bar at the top: where we are, search, what is saved, the page's main action */
+const search = el(
+    "button",
+    {
+      id: "pc-search",
+      type: "button",
+      title: CTRL + " + K",
+      onclick: () => openPalette(),
+    },
+    icon("search"),
+    el("span", {}, T("Найти или выполнить…")),
+    el("kbd", {}, CTRL + " K")
+  ),
+  act = el("button", { id: "pc-do", type: "button", class: "main" }),
+  help = el(
+    "button",
+    {
+      id: "pc-help",
+      type: "button",
+      class: "icon",
+      title: T("Горячие клавиши") + " (?)",
+      ariaLabel: T("Горячие клавиши"),
+      onclick: () => showKeys(),
+    },
+    "?"
+  );
+$("eye").before(search, saveMark);
+$("gear").after(help, act);
+const ACTIONS: Record<string, [string, () => void]> = {
+  board: [N("Добавить график"), () => pcEditor()],
+  goals: [N("Новая цель"), () => goalForm()],
+  loans: [N("Новый кредит"), () => loanForm()],
+  payments: [N("Регулярный платёж"), () => ruleForm()],
+};
+function topBar() {
+  /* a new record has its button in the menu, on every page */
+  const [name, run] = ACTIONS[current()] || ["", null];
+  act.hidden = !run;
+  act.textContent = name && "＋ " + T(name);
+  act.onclick = run;
+}
 export function pcGo(k) {
+  /* details belong to the page they were opened from; a form that is being filled in stays */
+  if (/^(tx|acc):/.test(panelKey())) closePanel();
   if (k === "board") {
     S.tab = "board";
     S.open = "";
     S.edited = "";
     draw();
-  } else if (k === "settings") {
+  } else if (k === "settings" || k === "cats") {
     S.tab = "settings";
-    S.edited = "";
+    S.edited = k === "cats" ? "cats" : "";
     draw();
   } else if (k === "search" && pcs().table) {
     S.tab = "records";
     S.sub = "days";
     setPcPeriod("all");
     draw();
-    document.querySelector(".pc-q")?.focus();
-  } else goNav(k);
+    document.querySelector<HTMLInputElement>(".pc-q")?.focus();
+  } else {
+    /* the table and the calendar each have their own place in the menu */
+    if (k === "records" && pcs().table) S.sub = "days";
+    if (k === "goals") S.goal = "";
+    if (k === "loans") S.loan = "";
+    goNav(k);
+  }
 }
+setGo(pcGo);
 
 /* the look on this computer: applied over the phone's choice, which stays untouched */
 export const phoneTheme = applyTheme;
@@ -101,8 +185,10 @@ setApplyTheme(function () {
     if (v === undefined) delete db[k];
     else db[k] = v;
   document.documentElement.style.zoom = String(s.scale / 100);
-  document.body.dataset.side = s.side;
+  document.documentElement.style.setProperty("--pcz", String(s.scale / 100));
+  document.body.dataset.side = narrow() ? "icons" : s.side;
   document.body.dataset.width = s.width;
+  document.body.dataset.sums = s.dense;
 });
 export function pcSettingsCard() {
   const s = pcs(),
@@ -232,47 +318,139 @@ setDraw(function () {
   b.dataset.sub = S.tab === "records" ? S.sub : "";
   b.dataset.edited = S.tab === "settings" ? S.edited || "" : "";
   $("tabs").hidden = false;
+  /* the menu is always there: "back" only leads out of something opened inside a section */
+  $("back").hidden = !(
+    (S.tab === "goals" && S.goal) ||
+    (S.tab === "loans" && S.loan) ||
+    S.tab === "chat" ||
+    (S.tab === "settings" && S.edited && S.edited !== "cats") ||
+    (S.tab === "stats" && S.open === "builder")
+  );
   if (S.tab === "board" || (S.tab === "records" && S.sub === "days" && pcs().table))
     $("period").hidden = true;
   if (S.tab === "settings" && !S.edited) {
     pcTrimSettings(v);
     v.prepend(pcSettingsCard());
   }
-  if (S.tab === "add")
-    pcSplit(
-      v,
-      n => n.querySelector(".cats") || n.classList.contains("cats") || n.classList.contains("seg")
-    );
   if (S.tab === "records" && (S.sub === "cal" || S.sub === "months"))
-    pcSplit(v, n => n.matches(".tot-row,.cal,.seg,.pc-views"));
+    pcSplit(v, n => n.matches(".pc-views,.cal,:has(.cal)"));
+  if (S.tab === "payments") paymentColumns(v);
+  if (S.tab === "loans" && S.loan) sectionColumns(v);
+  if (S.tab === "goals" && S.goal) sectionColumns(v);
+  redrawPanel();
 });
+/* payments: the calendar or the list at the left, what it adds up to at the right */
+function paymentColumns(v: HTMLElement) {
+  if (S.payView === "forecast" || S.payView === "rules") return;
+  const seg = v.querySelector(":scope > .seg");
+  pcSplit(v, n => n === seg || n.matches(":has(.pay-cal,.pay-week,.pay-row)"));
+}
+/* a page of titled parts: the first at the left, the tables at the right */
+function sectionColumns(v: HTMLElement) {
+  const parts: HTMLElement[][] = [[]];
+  for (const n of [...v.children] as HTMLElement[]) {
+    if (n.classList.contains("section") && parts.at(-1).length) parts.push([]);
+    parts.at(-1).push(n);
+  }
+  if (parts.length < 2) return;
+  const left = el("div", { class: "pc-col" }, ...parts[0]),
+    right = el("div", { class: "pc-col" });
+  parts.slice(1).forEach(p => {
+    const wide = p.some(n => n.querySelector(".plan-table:not(.paid-table)"));
+    (wide ? right : left).append(...p);
+  });
+  if (!right.children.length) right.append(...parts.slice(1).flat());
+  v.append(el("div", { class: "pc-split even" }, left, right));
+}
+/* windows open at the right edge like the panel; only what needs the room is in the middle */
 export const phoneSheet = sheet;
-setSheet(function (...a) {
-  $("sheet").classList.remove("wide");
-  phoneSheet(...a);
+setSheet(function (title, ...nodes) {
+  const s = $("sheet"),
+    before = $("shade").hidden ? (document.activeElement as HTMLElement) : null;
+  s.classList.remove("wide");
+  closePalette();
+  phoneSheet(title, ...nodes);
+  s.setAttribute("role", "dialog");
+  s.setAttribute("aria-modal", "true");
+  s.setAttribute("aria-label", title);
+  s.querySelector("h2")?.after(
+    el(
+      "button",
+      {
+        type: "button",
+        class: "tool sheet-x",
+        title: T("Закрыть") + " (Esc)",
+        ariaLabel: T("Закрыть"),
+        onclick: () => closeSheet(),
+      },
+      "✕"
+    )
+  );
+  if (before) sheetFrom = before;
+  s.tabIndex = -1;
+  if (!s.contains(document.activeElement)) s.focus({ preventScroll: true });
 });
+let sheetFrom: HTMLElement | null = null;
+new MutationObserver(() => {
+  if (!$("shade").hidden) return;
+  if (sheetFrom?.isConnected) sheetFrom.focus({ preventScroll: true });
+  sheetFrom = null;
+}).observe($("shade"), { attributes: true, attributeFilter: ["hidden"] });
 
-/* the keyboard: N for a new record, / for search, and the amount keypad */
+/*
+ * The keyboard. Single letters only when nothing is being typed and no window is open; the
+ * browser's own combinations are left alone except Ctrl+K and, in the records table, Ctrl+A.
+ */
 document.addEventListener("keydown", e => {
+  const strong = e.ctrlKey || e.metaKey,
+    t = e.target as HTMLElement;
+  if (strong && !e.altKey && !e.shiftKey && e.code === "KeyK") {
+    e.preventDefault();
+    if (!$("lock").hidden) return;
+    return void (closePalette() || openPalette());
+  }
   if (e.key === "Escape") {
+    if (closePalette()) return e.preventDefault();
     if (pcOpenDrop) {
       setPcOpen("");
-      pcOpenDrop.close();
-    } else if (!$("pop").hidden || !$("shade").hidden) goBack();
+      return pcOpenDrop.close();
+    }
+    if (!$("pop").hidden || !$("shade").hidden) return void goBack();
+    if (closePanel()) return;
+    if (t.closest?.("input,textarea")) return t.blur();
+    tableKey(e);
     return;
   }
-  const typing = e.target.closest("input,textarea,.dd"),
-    modal = !$("shade").hidden || !$("pop").hidden || !$("lock").hidden;
-  if (!typing && !modal && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    if (e.code === "KeyN") {
-      e.preventDefault();
-      return openEntry(null);
-    }
-    if (e.key === "/") {
-      e.preventDefault();
-      return pcGo("search");
+  const typing = !!t.closest?.("input:not([type=checkbox]),textarea,.dd,[contenteditable]"),
+    modal = !$("shade").hidden || !$("pop").hidden || !$("lock").hidden || paletteOpen();
+  if (!typing && !modal) {
+    if (t.closest?.("button,a,summary") && (e.key === "Enter" || e.key === " ")) return;
+    if (tableKey(e)) return e.preventDefault();
+    if (!strong && !e.altKey) {
+      if (e.code === "KeyN" && !e.shiftKey) {
+        e.preventDefault();
+        return openEntry(null);
+      }
+      if (e.key === "?" || (e.shiftKey && e.code === "Slash")) {
+        e.preventDefault();
+        return showKeys();
+      }
+      if (e.key === "/" || e.code === "Slash") {
+        e.preventDefault();
+        const q = document.querySelector<HTMLInputElement>(".pc-q");
+        if (S.tab === "records" && q) return q.focus();
+        return pcGo("search");
+      }
+      if (e.code === "KeyE" && shownRecord()) {
+        e.preventDefault();
+        return entryPanel(shownRecord());
+      }
     }
   }
+  keypad(e);
+});
+/* the amount keypad still opens in a few windows: it takes the keyboard's digits */
+function keypad(e: KeyboardEvent) {
   if ($("shade").hidden || !$("sheet").querySelector(".calc")) return;
   const want =
     { "/": "÷", "*": "×", "-": "−", ".": ",", Backspace: "⌫", Delete: "AC" }[e.key] || e.key;
@@ -284,12 +462,14 @@ document.addEventListener("keydown", e => {
     e.preventDefault();
     button.click();
   }
-});
+}
 export let pcResize;
 window.addEventListener("resize", () => {
   clearTimeout(pcResize);
   pcResize = setTimeout(() => {
-    if (S.tab === "board" && $("shade").hidden) draw();
+    const side = document.body.dataset.side;
+    applyTheme();
+    if ((S.tab === "board" || side !== document.body.dataset.side) && $("shade").hidden) draw();
   }, 250);
 });
 applyTheme();
