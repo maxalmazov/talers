@@ -4,6 +4,12 @@
  * page) look the function up here at call time. The types are taken from the providing modules.
  */
 export interface Late {
+  takeChanges: typeof import("./data/sync").takeChanges;
+  sendChanges: typeof import("./data/sync").sendChanges;
+  restoreUnsent: typeof import("./data/sync").restoreUnsent;
+  showConflicts: typeof import("./ui/conflicts").showConflicts;
+  applyTheme: typeof import("./ui/theme").applyTheme;
+  syncShown: typeof import("./ui/pclink").syncShown;
   closeDrawer: typeof import("./ui/drawer").closeDrawer;
   syncDrawerTab: typeof import("./ui/drawer").syncDrawerTab;
   computerReminder: typeof import("./screens/payments").computerReminder;

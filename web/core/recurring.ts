@@ -323,7 +323,9 @@ export function confirm(
   const problems = checkRecord(rec);
   if (!/^\d{4}-\d\d-\d\d$/.test(input.date)) problems.push(N("Неверная дата"));
   if (problems.length) return { error: problems[0] };
-  const x = makeRecord(rec);
+  /* the same id on every device: paying one date on the phone and on a computer gives one record */
+  const own = "p" + r.id + "-" + o.date,
+    x = makeRecord(rec, db.tx.some(t => t.id === own) ? undefined : own);
   db.tx.push(x);
   r.occ[o.date] = {
     status: "completed",

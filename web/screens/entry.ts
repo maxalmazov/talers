@@ -1,7 +1,8 @@
+import { alike, mergeRecord } from "../core/merge";
 import { makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
-import { ADJ, EXP, INC, TRF, uid } from "../core/util";
+import { ADJ, EXP, INC, TRF, structuredCopy, uid } from "../core/util";
 import { A, C, S, aname, db, hasKids, index, money, root, today } from "../core/model";
 import { catName, emoji, ordered } from "../core/categories";
 import { card, confirmBox, dateField, el, select, toast } from "../ui/dom";
@@ -11,6 +12,7 @@ import { calcSheet } from "../ui/calc";
 import { descField } from "../ui/details";
 import { digits, sym } from "../core/currency";
 import { save } from "../data/storage";
+import { keepRecord } from "../data/sync";
 
 /* New record */
 export function catGrid(f) {
@@ -132,9 +134,10 @@ export function catGrid(f) {
     el("div", { class: "cats" }, ...items, shown.length === parents.length ? addTile("") : null)
   );
 }
-export function addScreen(v) {
-  const old = S.edit && db.tx.find(x => x.id === S.edit),
-    f = S.form;
+/** Loans a transfer can pay: those with an account of their own that is still there. */
+export const payableLoans = () => late.loanList().filter(l => l.acc && A[l.acc] && !A[l.acc].gone);
+/** Fills in what a record form does not have yet: from the record being changed, or by habit. */
+export function entryDefaults(f, old?: Tx) {
   f.acc ??= old
     ? old.acc
     : (db.accounts.find(a => a.id === db.lastAcc && !a.gone) || db.accounts.find(a => !a.gone)).id;
@@ -147,6 +150,8 @@ export function addScreen(v) {
   f.photos ??= [...((old && old.photos) || [])];
   f.amt ??= old ? String(Math.abs(old.amt) / 100).replace(".", ",") : "";
   f.toAmt ??= old && old.toAmt ? String(old.toAmt / 100).replace(".", ",") : "";
+  /* what the form was opened on: another device may change the record meanwhile */
+  if (old) f.base ??= structuredCopy(old);
   /* a transfer that pays a loan: which one, and whether it repays early */
   if (f.loan === undefined) {
     const paid = old && old.type === TRF ? late.txLoan(old) : null;
@@ -154,7 +159,108 @@ export function addScreen(v) {
     f.loanEarly = !!paid?.early;
     f.loanWas = f.loan;
   }
-  const loanList = late.loanList().filter(l => l.acc && A[l.acc] && !A[l.acc].gone);
+  return f;
+}
+/** A typed amount in minor units, 0 when it is not one. */
+export const typedAmount = (s): number => {
+  s = String(s).replace(/\s/g, "").replace(",", ".");
+  return /^\d{1,10}(\.\d{1,2})?$/.test(s) && +s > 0 ? Math.round(+s * 100) : 0;
+};
+/** Between accounts in different currencies the received amount is typed too. */
+export const twoCurrencies = f => f.type === TRF && A[f.to] && A[f.acc].cur !== A[f.to].cur;
+
+export interface EntryResult {
+  /** what is wrong, translated, and the field it is about */
+  error?: string;
+  field?: "amt" | "toAmt" | "cat" | "to";
+  record?: Tx;
+  /** changed differently on another device: both versions are kept to choose from */
+  clash?: boolean;
+}
+/**
+ * Checks a filled form and records it: the only way the phone's form, the computer's panel and
+ * changes in the table make or change a record. `id` is the record being changed.
+ */
+export function saveEntry(f, id?: string | null): EntryResult {
+  const old: Tx | undefined = id ? db.tx.find(x => x.id === id) : undefined,
+    was: Tx | undefined = f.base || old,
+    other = twoCurrencies(f),
+    amt = typedAmount(f.amt),
+    toAmt = other ? typedAmount(f.toAmt) : amt;
+  if (!amt) return { error: T("Введите сумму, например 12,50"), field: "amt" };
+  if (f.type === TRF && !toAmt)
+    return { error: T("Введите сумму, например 12,50"), field: "toAmt" };
+  if (f.type < TRF && !f.cat)
+    return {
+      error: T(f.openCat && hasKids(f.openCat) ? "Выберите подкатегорию" : "Выберите категорию"),
+      field: "cat",
+    };
+  if (f.type < TRF && hasKids(f.cat)) return { error: T("Выберите подкатегорию"), field: "cat" };
+  if (f.type === TRF && f.acc === f.to)
+    return { error: T("Выберите два разных счёта"), field: "to" };
+  const x: any = makeRecord(
+    {
+      type: f.type,
+      date: f.date,
+      acc: f.acc,
+      amt,
+      to: f.to,
+      toAmt,
+      cat: f.cat,
+      note: f.note,
+      desc: f.desc,
+      tags: f.tags,
+      photos: f.photos,
+    },
+    was ? was.id : uid(),
+    was ? was.t : Date.now()
+  );
+  /* the same sum in the same currency keeps the value it had on its day */
+  if (was && was.amt === amt && A[was.acc]?.cur === A[f.acc].cur) x.byn = was.byn;
+  if (was) {
+    if (was.mark) x.mark = true;
+    if (was.unread) x.unread = true;
+  }
+  if (f.type === ADJ && was.amt < 0) {
+    x.amt = -amt;
+    x.byn = -x.byn;
+  }
+  let put: Tx | undefined = x,
+    clash = false;
+  if (was && !alike(old, f.base ?? old)) {
+    const r = mergeRecord(f.base, { ...was, ...x, ...lost(was, x) }, old);
+    put = r.value;
+    clash = r.clash;
+    if (clash) keepRecord(was.id, f.base, x, old);
+  }
+  /* deleted on another device and not changed here: it stays deleted */
+  if (!clash && put) {
+    if (old) db.tx[db.tx.indexOf(old)] = put;
+    else db.tx.push(put);
+    if (put.type === TRF && payableLoans().length) {
+      if (f.loan && payableLoans().find(l => l.id === f.loan)?.acc === put.to)
+        late.setTxLoan(put, f.loan, !!f.loanEarly);
+      else if (f.loanWas) late.setTxLoan(put, "", false);
+    }
+    db.lastAcc = put.acc;
+  }
+  index();
+  save();
+  if (clash) setTimeout(() => late.showConflicts());
+  return { record: put, clash };
+}
+/* fields the form cleared: named as undefined, so that they do not come back from the old record */
+const lost = (was: Tx, x: Tx) =>
+  Object.fromEntries(
+    ["to", "toAmt", "cat", "desc", "tags", "photos"]
+      .filter(k => k in was && !(k in x))
+      .map(k => [k, undefined])
+  );
+
+export function addScreen(v) {
+  const old = S.edit && db.tx.find(x => x.id === S.edit),
+    f = entryDefaults(S.form, old || undefined);
+  const loanList = payableLoans();
   if (f.type < TRF && f.cat && C[f.cat]?.type !== f.type) f.cat = "";
   const input = (key, props) => {
     const i = el("input", props);
@@ -162,7 +268,7 @@ export function addScreen(v) {
     i.oninput = () => (f[key] = i.value);
     return i;
   };
-  const other = f.type === TRF && A[f.to] && A[f.acc].cur !== A[f.to].cur;
+  const other = twoCurrencies(f);
   const keypad = (key, title, cur, props) => {
     const i = input(key, { ...props, readOnly: true, inputMode: "none" });
     i.onclick = () =>
@@ -219,60 +325,13 @@ export function addScreen(v) {
     S.tab = S.from_tab || "home";
   };
   const submit = again => {
-    const parse = s => {
-      s = String(s).replace(/\s/g, "").replace(",", ".");
-      return /^\d{1,10}(\.\d{1,2})?$/.test(s) && +s > 0 ? Math.round(+s * 100) : 0;
-    };
-    const amt = parse(f.amt),
-      toAmt = other ? parse(f.toAmt) : amt;
-    if (!amt || (f.type === TRF && !toAmt)) return toast(T("Введите сумму, например 12,50"));
-    if (f.type < TRF && !f.cat)
-      return toast(
-        T(f.openCat && hasKids(f.openCat) ? "Выберите подкатегорию" : "Выберите категорию")
-      );
-    if (f.type < TRF && hasKids(f.cat)) return toast(T("Выберите подкатегорию"));
-    if (f.type === TRF && f.acc === f.to) return toast(T("Выберите два разных счёта"));
-    const same = old && old.amt === amt && old.acc === f.acc;
-    const x: any = makeRecord(
-      {
-        type: f.type,
-        date: f.date,
-        acc: f.acc,
-        amt,
-        to: f.to,
-        toAmt,
-        cat: f.cat,
-        note: f.note,
-        desc: f.desc,
-        tags: f.tags,
-        photos: f.photos,
-      },
-      old ? old.id : uid(),
-      old ? old.t : Date.now()
-    );
-    if (same) x.byn = old.byn;
-    if (old) {
-      if (old.mark) x.mark = true;
-      if (old.unread) x.unread = true;
-    }
-    if (f.type === ADJ) {
-      if (old.amt < 0) {
-        x.amt = -amt;
-        x.byn = -x.byn;
-      }
-    }
-    if (old) db.tx[db.tx.indexOf(old)] = x;
-    else db.tx.push(x);
-    if (x.type === TRF && loanList.length) {
-      if (f.loan && loanList.find(l => l.id === f.loan)?.acc === x.to)
-        late.setTxLoan(x, f.loan, !!f.loanEarly);
-      else if (f.loanWas) late.setTxLoan(x, "", false);
-    }
-    db.lastAcc = x.acc;
-    index();
-    save();
-    toast((old ? T("Сохранено: ") : T("Добавлено: ")) + money(amt, A[x.acc].cur));
-    if (again) S.form = { type: x.type, acc: x.acc, date: x.date };
+    const editing = !!S.edit,
+      r = saveEntry(f, S.edit);
+    if (r.error) return toast(r.error);
+    const x = r.record;
+    if (!r.clash && x)
+      toast((editing ? T("Сохранено: ") : T("Добавлено: ")) + money(Math.abs(x.amt), A[x.acc].cur));
+    if (again) S.form = { type: f.type, acc: f.acc, date: f.date };
     else done();
     late.draw();
   };

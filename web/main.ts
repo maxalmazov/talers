@@ -293,7 +293,7 @@ export function track() {
 export function goBack() {
   if (late.closeDrawer()) return true;
   if (!$("lock").hidden) {
-    if (["pc", "unlock", "recover"].includes($("lock").dataset.mode)) return false;
+    if (["unlock", "recover"].includes($("lock").dataset.mode)) return false;
     closeLock();
     return true;
   }

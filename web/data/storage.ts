@@ -2,6 +2,7 @@ import { late, provide } from "../late";
 import { T } from "../i18n";
 import { EXP, INC, native, uid } from "../core/util";
 import { db, setDb } from "../core/model";
+import { canonical } from "../core/merge";
 import { confirmBox, notify } from "../ui/dom";
 
 provide({
@@ -16,16 +17,44 @@ export const LISTS = ["accounts", "cats", "tx"];
 export let storageBroken = false,
   legacyJson = false,
   cloudDirty = true;
-export let saved = { tx: new Map(), accounts: "", cats: "", meta: {} };
+/** The data as the database had it at `revision`: records and settings as JSON text. */
+export interface Snapshot {
+  tx: Map<string, string>;
+  accounts: string;
+  cats: string;
+  meta: Record<string, string>;
+}
+const blank = (): Snapshot => ({ tx: new Map(), accounts: "", cats: "", meta: {} });
+export let saved = blank();
+/** What the database counts its changes with; 0 before anything was read. See FinanceDb.java. */
+export let revision = 0;
+export function setRevision(value: number) {
+  revision = value;
+}
 
-export function changesSince(d) {
-  const next = {
+export interface Changes {
+  tx: Tx[];
+  del: string[];
+  accounts?: Account[];
+  cats?: Category[];
+  meta: Record<string, string>;
+  delMeta: string[];
+}
+export const nothing = (c: Changes) =>
+  !c.tx.length &&
+  !c.del.length &&
+  !c.accounts &&
+  !c.cats &&
+  !c.delMeta.length &&
+  !Object.keys(c.meta).length;
+export function changesSince(d: Db): { out: Changes; next: Snapshot } {
+  const next: Snapshot = {
     tx: new Map(),
     accounts: JSON.stringify(d.accounts),
     cats: JSON.stringify(d.cats),
     meta: {},
   };
-  const out = { tx: [], del: [], meta: {}, delMeta: [] };
+  const out: Changes = { tx: [], del: [], meta: {}, delMeta: [] };
   for (const x of d.tx) {
     const s = JSON.stringify(x);
     next.tx.set(x.id, s);
@@ -41,11 +70,30 @@ export function changesSince(d) {
   for (const k in saved.meta) if (!(k in next.meta)) out.delMeta.push(k);
   return { out, next };
 }
-export function writeDb(d) {
-  const { out, next } = changesSince(d);
-  if (!native.dbWrite(JSON.stringify(out))) return false;
-  saved = next;
-  return true;
+/** The changes as the database wants them: with the revision they were made on. */
+export const packed = (c: Changes) => JSON.stringify(revision ? { ...c, base: revision } : c);
+/** The database's answer, null when saving failed. */
+export function answer(text: string): { ok: boolean; rev: number } | null {
+  return text ? JSON.parse(text) : null;
+}
+/**
+ * Writes what changed. When another page (the phone or a computer) has written since this one read,
+ * its changes are taken over first (sync.ts) and the write is tried again.
+ */
+export function writeDb(d: Db): boolean {
+  for (let i = 0; i < 5; i++) {
+    const { out, next } = changesSince(d);
+    if (nothing(out)) return true;
+    const a = answer(native.dbWrite(packed(out)));
+    if (!a) return false;
+    if (a.ok) {
+      saved = next;
+      revision = a.rev;
+      return true;
+    }
+    if (d !== db || !late.takeChanges(true)) return false;
+  }
+  return false;
 }
 export function readDb() {
   const text = native.dbLoad();
@@ -60,19 +108,8 @@ export function readDb() {
     cats: JSON.stringify(d.cats),
     meta: r.meta,
   };
+  revision = r.rev || 0;
   return d;
-}
-/** A value with object keys in a fixed order and undefined dropped, as JSON text. */
-export function canonical(v: unknown): string {
-  return JSON.stringify(v, (k, x) =>
-    x && typeof x === "object" && !Array.isArray(x)
-      ? Object.fromEntries(
-          Object.keys(x)
-            .sort()
-            .map(key => [key, x[key]])
-        )
-      : x
-  );
 }
 const LIST_KEYS = new Set(LISTS);
 /**
@@ -139,7 +176,8 @@ export function migrate(old) {
     console.warn("migration failed", e);
   }
   native.dbReset();
-  saved = { tx: new Map(), accounts: "", cats: "", meta: {} };
+  revision = 0;
+  saved = blank();
   legacyJson = true;
   return d;
 }
@@ -154,10 +192,17 @@ export function readStored() {
   if (old === "ERROR") throw new Error("data.json");
   return old ? migrate(old) : null;
 }
-/** Saves everything that changed; false (and a notice) when it could not be saved. */
+/**
+ * Saves everything that changed; false (and a notice) when it could not be saved. On a computer the
+ * changes go into a queue (sync.ts) that keeps trying, so there the answer is always true.
+ */
 export function persist(): boolean {
   if (storageBroken) return false;
   cloudDirty = true;
+  if (native?.dbSend) {
+    late.sendChanges();
+    return true;
+  }
   let ok = true;
   try {
     if (!native) localStorage.setItem("talers", JSON.stringify(db));
@@ -210,6 +255,7 @@ export function load() {
     setDb(emptyDb());
     save();
   }
+  late.restoreUnsent();
 }
 /* phones that never imported a Money Manager file have nothing to build a backup on */
 export const needsBase = () => !!(db.fromMm && native && native.hasBase && !native.hasBase());

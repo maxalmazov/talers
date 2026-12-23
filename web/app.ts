@@ -13,7 +13,10 @@ import * as m8 from "./ui/calc";
 import * as m9 from "./ui/details";
 import * as m10 from "./ui/theme";
 import * as m11 from "./core/currency";
+import * as m11m from "./core/merge";
 import * as m12 from "./data/storage";
+import * as m12s from "./data/sync";
+import * as m12c from "./ui/conflicts";
 import * as m13 from "./data/moneymanager";
 import * as m14 from "./data/rates";
 import * as m15 from "./data/assistant";
@@ -84,7 +87,10 @@ const modules: Record<string, any>[] = [
   m9,
   m10,
   m11,
+  m11m,
   m12,
+  m12s,
+  m12c,
   m13,
   m14,
   m15,

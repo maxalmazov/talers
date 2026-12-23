@@ -19,7 +19,7 @@ import org.json.JSONObject;
 public final class PcService extends Service {
     private static final String STOP = "by.finance.app.PC_STOP", CHANNEL = "pc";
     private static final int ID = 1;
-    private static WebServer server;
+    private static volatile WebServer server;
     private static String title = "Talers", text = "", stopLabel = "Stop";
     /** The screen to tell when the connection ends; null when there is none. */
     static MainActivity screen;
@@ -37,13 +37,17 @@ public final class PcService extends Service {
         c.startService(new Intent(c, PcService.class));
     }
 
-    /** reload: the computer may have changed the data the phone's page holds. */
-    static void stop(Context c, boolean reload) {
+    /** A computer may be connected: the server is on. */
+    static boolean active() {
+        return server != null;
+    }
+
+    static void stop(Context c) {
         if (server == null) return;
         server.stop();
         server = null;
         c.stopService(new Intent(c, PcService.class));
-        if (screen != null) screen.pcStopped(reload);
+        if (screen != null) screen.pcStopped();
     }
 
     /** Address and code while connected, otherwise empty. */
@@ -56,7 +60,7 @@ public final class PcService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && STOP.equals(intent.getAction())) {
-            stop(this, true);
+            stop(this);
             stopSelf();
             return START_NOT_STICKY;
         }

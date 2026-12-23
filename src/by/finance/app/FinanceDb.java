@@ -10,13 +10,37 @@ import java.util.Iterator;
 /**
  * The app's storage. Operations have real columns; accounts, categories and settings are
  * small and stored as JSON. Any field without a column goes to "extra", so nothing is lost.
+ *
+ * The phone's page and pages open on a computer each hold a copy of the data, so every change
+ * gets a revision: "sync" keeps the current one, "changes" the revision that last touched each
+ * record, setting and list. A page says which revision its change is based on; when the database
+ * has moved on, nothing is written and the page is told, so that it can fetch what is new
+ * (since) and merge. One object per process (get), all methods one at a time.
  */
 final class FinanceDb {
     private static final String[] FIELDS = {"id", "date", "t", "type", "acc", "to", "cat", "byn", "amt", "toAmt", "note"};
     private static final String[] COLUMNS = {"id", "date", "t", "type", "acc", "to_acc", "cat", "byn", "amt", "to_amt", "note"};
     private static final boolean[] NUMERIC = {false, false, true, true, false, false, false, true, true, true, false};
 
+    private static FinanceDb shared;
     private final SQLiteDatabase db;
+    /** The current revision, and the oldest one changes are known from. */
+    private volatile long rev;
+    private long floor;
+
+    /** The database of the app, the same object for every screen and the computer connection. */
+    static synchronized FinanceDb get(android.content.Context c) {
+        if (shared == null)
+            shared = new FinanceDb(c.getApplicationContext().openOrCreateDatabase("finance.db", android.content.Context.MODE_PRIVATE, null));
+        return shared;
+    }
+
+    /** Closes and deletes the file; the next get() starts an empty one. */
+    static synchronized void drop(android.content.Context c) {
+        if (shared != null) shared.close();
+        shared = null;
+        c.getApplicationContext().deleteDatabase("finance.db");
+    }
 
     FinanceDb(SQLiteDatabase db) {
         this.db = db;
@@ -26,10 +50,38 @@ final class FinanceDb {
         db.execSQL("create table if not exists accounts(id text primary key, ord integer, data text)");
         db.execSQL("create table if not exists cats(id text primary key, ord integer, data text)");
         db.execSQL("create table if not exists meta(key text primary key, value text)");
+        db.execSQL("create table if not exists sync(key text primary key, value integer)");
+        db.execSQL("create table if not exists changes(kind text, id text, rev integer, primary key(kind, id))");
+        rev = number("rev");
+        floor = number("floor");
+        // the clock as the first number: a database started anew is always ahead of the one before
+        if (rev == 0) {
+            rev = floor = System.currentTimeMillis();
+            store("rev", rev);
+            store("floor", floor);
+        }
+    }
+
+    private long number(String key) {
+        Cursor c = db.rawQuery("select value from sync where key = ?", new String[]{key});
+        try {
+            return c.moveToNext() ? c.getLong(0) : 0;
+        } finally {
+            c.close();
+        }
+    }
+
+    private void store(String key, long value) {
+        db.execSQL("insert or replace into sync(key, value) values(?, ?)", new Object[]{key, value});
+    }
+
+    /** Cheap: asked every couple of seconds by every open page. */
+    long revision() {
+        return rev;
     }
 
     /** Everything as one JSON document, or "" when nothing was ever written. */
-    String load() throws JSONException {
+    synchronized String load() throws JSONException {
         JSONObject meta = new JSONObject();
         Cursor c = db.rawQuery("select key, value from meta", null);
         try {
@@ -39,11 +91,11 @@ final class FinanceDb {
         }
         if (meta.length() == 0) return "";
         return new JSONObject().put("meta", meta).put("accounts", list("accounts")).put("cats", list("cats"))
-                .put("tx", operations()).toString();
+                .put("tx", operations("")).put("rev", rev).toString();
     }
 
     /** One setting as stored (JSON text), or null. */
-    String meta(String key) {
+    synchronized String meta(String key) {
         Cursor c = db.rawQuery("select value from meta where key = ?", new String[]{key});
         try {
             return c.moveToNext() ? c.getString(0) : null;
@@ -63,10 +115,58 @@ final class FinanceDb {
         return out;
     }
 
-    private JSONArray operations() throws JSONException {
+    private boolean empty() {
+        Cursor c = db.rawQuery("select count(*) from meta", null);
+        try {
+            return c.moveToNext() && c.getLong(0) == 0;
+        } finally {
+            c.close();
+        }
+    }
+
+    /** What changed after a revision, or everything ("full") when that is not known any more. */
+    synchronized String since(long from) throws JSONException {
+        JSONObject out = new JSONObject().put("rev", rev);
+        if (from == rev) return out.toString();
+        JSONObject meta = new JSONObject();
+        if (from < floor || from > rev) {
+            Cursor c = db.rawQuery("select key, value from meta", null);
+            try {
+                while (c.moveToNext()) meta.put(c.getString(0), c.getString(1));
+            } finally {
+                c.close();
+            }
+            // just reset: the phone is about to write a new start
+            if (meta.length() == 0) return out.put("empty", true).toString();
+            return out.put("full", true).put("meta", meta).put("accounts", list("accounts")).put("cats", list("cats"))
+                    .put("tx", operations("")).toString();
+        }
+        JSONArray del = new JSONArray(), delMeta = new JSONArray();
+        Cursor c = db.rawQuery("select kind, id, (select count(*) from tx where tx.id = changes.id) from changes"
+                + " where rev > " + from, null);
+        try {
+            while (c.moveToNext()) {
+                String kind = c.getString(0), id = c.getString(1);
+                if (kind.equals("accounts") || kind.equals("cats")) out.put(kind, list(kind));
+                else if (kind.equals("tx")) {
+                    if (c.getLong(2) == 0) del.put(id);
+                } else {
+                    String v = meta(id);
+                    if (v == null) delMeta.put(id);
+                    else meta.put(id, v);
+                }
+            }
+        } finally {
+            c.close();
+        }
+        return out.put("tx", operations(" where id in (select id from changes where kind = 'tx' and rev > " + from + ")"))
+                .put("del", del).put("meta", meta).put("delMeta", delMeta).toString();
+    }
+
+    private JSONArray operations(String where) throws JSONException {
         JSONArray out = new JSONArray();
         Cursor c = db.rawQuery("select id, date, t, type, acc, to_acc, cat, byn, amt, to_amt, note, extra"
-                + " from tx order by date, t, rowid", null);
+                + " from tx" + where + " order by date, t, rowid", null);
         try {
             while (c.moveToNext()) {
                 JSONObject x = c.isNull(FIELDS.length) ? new JSONObject() : new JSONObject(c.getString(FIELDS.length));
@@ -84,28 +184,63 @@ final class FinanceDb {
         return out;
     }
 
-    /** Applies the changes since the last save in one transaction. */
-    void write(String delta) throws JSONException {
+    /**
+     * Applies a page's changes in one transaction. "base" is the revision they were made on: when
+     * it is not the current one nothing is written. Without a base only an empty database is
+     * written to (the first start, moving from version 1).
+     * Returns {"ok": true or false, "rev": the current revision}.
+     */
+    synchronized String write(String delta) throws JSONException {
         JSONObject d = new JSONObject(delta);
+        boolean fresh = d.has("base") ? d.getLong("base") == rev : empty();
+        if (!fresh) return answer(false);
+        long next = rev + 1;
+        boolean any = false;
         db.beginTransaction();
         try {
-            if (d.has("accounts")) replaceList("accounts", d.getJSONArray("accounts"));
-            if (d.has("cats")) replaceList("cats", d.getJSONArray("cats"));
+            for (String k : new String[]{"accounts", "cats"}) {
+                if (!d.has(k)) continue;
+                replaceList(k, d.getJSONArray(k));
+                any = touch(k, "", next);
+            }
             JSONArray tx = d.getJSONArray("tx");
-            for (int i = 0; i < tx.length(); i++) insert(tx.getJSONObject(i));
+            for (int i = 0; i < tx.length(); i++) {
+                insert(tx.getJSONObject(i));
+                any = touch("tx", tx.getJSONObject(i).getString("id"), next);
+            }
             JSONArray del = d.getJSONArray("del");
-            for (int i = 0; i < del.length(); i++) db.execSQL("delete from tx where id = ?", new Object[]{del.getString(i)});
+            for (int i = 0; i < del.length(); i++) {
+                db.execSQL("delete from tx where id = ?", new Object[]{del.getString(i)});
+                any = touch("tx", del.getString(i), next);
+            }
             JSONObject meta = d.getJSONObject("meta");
             for (Iterator<String> k = meta.keys(); k.hasNext(); ) {
                 String key = k.next();
                 db.execSQL("insert or replace into meta(key, value) values(?, ?)", new Object[]{key, meta.getString(key)});
+                any = touch("meta", key, next);
             }
             JSONArray gone = d.getJSONArray("delMeta");
-            for (int i = 0; i < gone.length(); i++) db.execSQL("delete from meta where key = ?", new Object[]{gone.getString(i)});
+            for (int i = 0; i < gone.length(); i++) {
+                db.execSQL("delete from meta where key = ?", new Object[]{gone.getString(i)});
+                any = touch("meta", gone.getString(i), next);
+            }
+            if (any) store("rev", next);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
         }
+        // only now: a failed commit must not leave a revision nobody wrote
+        if (any) rev = next;
+        return answer(true);
+    }
+
+    private String answer(boolean ok) throws JSONException {
+        return new JSONObject().put("ok", ok).put("rev", rev).toString();
+    }
+
+    private boolean touch(String kind, String id, long at) {
+        db.execSQL("insert or replace into changes(kind, id, rev) values(?, ?, ?)", new Object[]{kind, id, at});
+        return true;
     }
 
     private void insert(JSONObject x) throws JSONException {
@@ -147,15 +282,25 @@ final class FinanceDb {
         }
     }
 
-    void compact() {
+    synchronized void compact() {
         db.execSQL("vacuum");
     }
 
-    void close() {
+    synchronized void close() {
         db.close();
     }
 
-    void reset() {
-        for (String t : new String[]{"tx", "accounts", "cats", "meta"}) db.execSQL("delete from " + t);
+    synchronized void reset() {
+        long next = rev + 1;
+        db.beginTransaction();
+        try {
+            for (String t : new String[]{"tx", "accounts", "cats", "meta", "changes"}) db.execSQL("delete from " + t);
+            store("rev", next);
+            store("floor", next);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        rev = floor = next;
     }
 }

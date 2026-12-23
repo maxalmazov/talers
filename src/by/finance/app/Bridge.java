@@ -13,7 +13,6 @@ final class Bridge {
     private final MainActivity app;
     private final MmBackup backup;
     private final Secret secret;
-    private FinanceDb db;
     private String sqlJson = "";
 
     Bridge(MainActivity app) {
@@ -22,9 +21,8 @@ final class Bridge {
         this.secret = new Secret(app);
     }
 
-    private synchronized FinanceDb db() {
-        if (db == null) db = new FinanceDb(app.openOrCreateDatabase("finance.db", Context.MODE_PRIVATE, null));
-        return db;
+    private FinanceDb db() {
+        return FinanceDb.get(app);
     }
 
     /* storage */
@@ -46,9 +44,21 @@ final class Bridge {
         catch (Exception e) { return "ERROR"; }
     }
 
-    @JavascriptInterface public boolean dbWrite(String delta) {
-        try { db().write(delta); return true; }
-        catch (Exception e) { return false; }
+    /** FinanceDb.write's answer, or "" when saving failed. */
+    @JavascriptInterface public String dbWrite(String delta) {
+        try { return db().write(delta); }
+        catch (Exception e) { return ""; }
+    }
+
+    /** The database's current revision, as text: JavaScript gets no long from Java. */
+    @JavascriptInterface public String dbRev() {
+        return String.valueOf(db().revision());
+    }
+
+    /** What changed after a revision; "" when it cannot be read. */
+    @JavascriptInterface public String dbSince(String rev) {
+        try { return db().since(Long.parseLong(rev)); }
+        catch (Exception e) { return ""; }
     }
 
     @JavascriptInterface public void dbReset() {
@@ -75,17 +85,13 @@ final class Bridge {
         if (everything) {
             DriveSync.disconnect(app);
             Lock.clear(app);
-            app.locked = false;
+            app.unlocked();
         }
         app.imported = null;
         app.pending = "";
         if (!everything) return;
         secret.clear();
-        if (db != null) {
-            db.close();
-            db = null;
-        }
-        app.deleteDatabase("finance.db");
+        FinanceDb.drop(app);
         app.getSharedPreferences("finance", Context.MODE_PRIVATE).edit().clear().commit();
     }
 
@@ -193,7 +199,7 @@ final class Bridge {
     }
 
     @JavascriptInterface public void pcStop() {
-        app.runOnUiThread(new Runnable() { public void run() { app.stopPc(true); } });
+        app.runOnUiThread(new Runnable() { public void run() { app.stopPc(); } });
     }
 
     /* files */
@@ -274,7 +280,9 @@ final class Bridge {
         return Photos.dataUrl(app, name);
     }
 
+    /** Not while a computer is connected: a form open there may hold a photo no record has yet. */
     @JavascriptInterface public void prunePhotos(String names) {
+        if (PcService.active()) return;
         try { Photos.keepOnly(app, new JSONArray(names)); }
         catch (org.json.JSONException ignored) { }
     }
@@ -364,13 +372,17 @@ final class Bridge {
         hide(true);
     }
 
+    @JavascriptInterface public void lockNow() {
+        app.lockNow();
+    }
+
     @JavascriptInterface public String lockCheck(String pin) {
         return Lock.check(app, pin);
     }
 
     @JavascriptInterface public String lockUnlock(String pin) {
         String r = Lock.check(app, pin);
-        if (r.equals("ok")) app.locked = false;
+        if (r.equals("ok")) app.unlocked();
         return r;
     }
 

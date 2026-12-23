@@ -8,12 +8,12 @@ APP = Path(__file__).resolve().parent.parent
 JVM = APP / "tests/jvm"
 CP = "/usr/share/java/com.android.json.jar:/usr/share/java/sqlite-jdbc.jar:/usr/share/java/slf4j-api.jar"
 OUT = Path(tempfile.mkdtemp())
-subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "android/database/Cursor.java",
+subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "android/content/Context.java", "android/database/Cursor.java",
                 "android/database/sqlite/SQLiteDatabase.java", "by/finance/app/DbAccess.java", "by/finance/app/PcAccess.java",
                 "../../src/by/finance/app/FinanceDb.java", "../../src/by/finance/app/WebServer.java", "PcHarness.java"],
                cwd=JVM, check=True, capture_output=True)
 server = subprocess.Popen(["java", "-Dfile.encoding=UTF-8", "-cp", f"{OUT}:{CP}", "PcHarness", str(OUT / "db"), str(APP / "assets")],
-                          stdout=subprocess.PIPE, text=True)
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
 host, code = server.stdout.readline().split()
 
 def req(method, path, body=None, headers={}):
@@ -49,7 +49,9 @@ try:
         assert req("POST", "/api", '{"m":"dbLoad","a":[]}', {"Cookie": cookie})[0] == 403          # no X-Talers
         for m in ("dbReset", "forget", "lockRemove", "setApiKey", "driveList"):
             assert req("POST", "/api", json.dumps({"m": m, "a": []}), {"Cookie": cookie, "X-Talers": "1"})[0] == 404, m
-        assert req("POST", "/api", '{"m":"dbWrite","a":["{}"]}', {"Cookie": cookie, "X-Talers": "1", "X-Page": "other"})[0] == 409
+        # a write that does not say what data it was made on changes nothing (tests/sync_test.py has the rest)
+        r = req("POST", "/api", json.dumps({"m": "dbWrite", "a": ['{"tx":[],"del":["x"],"meta":{},"delMeta":[]}']}), {"Cookie": cookie, "X-Talers": "1"})
+        assert r[0] == 200 and json.loads(json.loads(r[1])["r"])["ok"] is False, r
         data = os.environ.get("PC_DATA")
         if data:
             d = json.loads(Path(data).read_text())

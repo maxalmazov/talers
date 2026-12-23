@@ -69,7 +69,25 @@ interface Db {
   cats: Category[];
   /** currencies by ISO code */
   cur?: Record<string, Currency>;
+  /** changes of this page that could not be merged; both versions are kept until the user chooses */
+  conflicts?: Conflict[];
   [setting: string]: any;
+}
+
+/** A change made on the phone and on a computer at once, differently. */
+interface Conflict {
+  id: string;
+  /** "tx" for a record, otherwise the key in Db: accounts, cats, loans, budgets... */
+  kind: string;
+  /** the record's id */
+  tx?: string;
+  /** where in the setting or list, see core/merge.ts */
+  path?: string[];
+  /** the version that is not in the database, null when it was deleted there */
+  mine: any;
+  theirs: any;
+  base: any;
+  at: string;
 }
 
 interface Window {

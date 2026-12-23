@@ -31,11 +31,14 @@ final class PcApi implements WebServer.Api {
         // network requests are slow and must not hold up the data
         if (m.equals("fetchRates")) return new JSONArray(b.rates(a.getString(0))).toString();
         if (m.equals("askClaude")) return new JSONArray(b.claude(a.getString(0))).toString();
+        // asked all the time: must not wait for a file being built
+        if (m.equals("dbRev")) return q(b.dbRev());
         synchronized (this) {
             switch (m) {
                 case "lang": return q(b.lang());
                 case "dbLoad": return q(b.dbLoad());
-                case "dbWrite": return String.valueOf(b.dbWrite(a.getString(0)));
+                case "dbWrite": return q(b.dbWrite(a.getString(0)));
+                case "dbSince": return q(b.dbSince(a.getString(0)));
                 case "compact": b.compact(); return "true";
                 case "setSql": b.setSql(a.getString(0)); return "true";
                 case "pending": return q(app.pending);
@@ -44,7 +47,6 @@ final class PcApi implements WebServer.Api {
                 case "keepBase": b.keepBase(); return "true";
                 case "exportBackup": return q(Base64.encodeToString(b.buildBackup(a.getString(0)), Base64.NO_WRAP));
                 case "photo": return q(b.photo(a.getString(0)));
-                case "prunePhotos": b.prunePhotos(a.getString(0)); return "true";
                 case "apiKeyHint": return q(b.apiKeyHint());
                 default: return null;
             }
@@ -63,6 +65,6 @@ final class PcApi implements WebServer.Api {
     }
 
     public void tooManyTries() {
-        app.runOnUiThread(new Runnable() { public void run() { app.stopPc(true); } });
+        app.runOnUiThread(new Runnable() { public void run() { app.stopPc(); } });
     }
 }

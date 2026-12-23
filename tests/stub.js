@@ -20,12 +20,18 @@ window.Store = (() => {
         tx: Object.values(d.tx).sort((a, b) =>
           a.date < b.date ? -1 : a.date > b.date ? 1 : a.t - b.t
         ),
+        rev: s.rev || 1,
       });
     },
     dbWrite(text) {
-      if (window.__failWrite) return false;
+      if (window.__failWrite) return "";
+      const c = JSON.parse(text);
+      /* the same rule as FinanceDb.write: a change made on data that is not current is refused */
+      if (s.db && Object.keys(s.db.meta).length && c.base !== (s.rev || 1))
+        return JSON.stringify({ ok: false, rev: s.rev || 1 });
       log.push(text);
-      const c = JSON.parse(text),
+      s.rev = (s.rev || 1) + 1;
+      const
         d = (s.db ??= { meta: {}, accounts: [], cats: [], tx: {} });
       if (c.accounts) d.accounts = c.accounts;
       if (c.cats) d.cats = c.cats;
@@ -34,7 +40,35 @@ window.Store = (() => {
       Object.assign(d.meta, c.meta);
       for (const k of c.delMeta) delete d.meta[k];
       put();
-      return true;
+      return JSON.stringify({ ok: true, rev: s.rev });
+    },
+    dbRev() {
+      return String(s.rev || 1);
+    },
+    /* always the whole database: the short answer is tested with the real one in sync_test.py */
+    dbSince(rev) {
+      if (rev === this.dbRev()) return JSON.stringify({ rev: s.rev || 1 });
+      const all = this.dbLoad();
+      return all ? JSON.stringify({ ...JSON.parse(all), full: true }) : '{"empty":true}';
+    },
+    pcStart(...labels) {
+      s.pc = true;
+      window.__pcLabels = labels;
+      put();
+      window.onPc("http://192.168.0.5:8080", "123456");
+    },
+    pcStatus() {
+      return s.pc ? '{"url":"http://192.168.0.5:8080","code":"123456"}' : "";
+    },
+    pcStop() {
+      s.pc = false;
+      put();
+      window.pcEnded();
+    },
+    lockNow() {
+      s.open = false;
+      put();
+      window.showLock(false);
     },
     lang() {
       return s.db
@@ -123,6 +157,8 @@ window.Store = (() => {
       return p === s.pin ? "ok" : "no";
     },
     lockUnlock(p) {
+      if (p === s.pin) s.open = true;
+      put();
       return this.lockCheck(p);
     },
     lockRemove(p) {

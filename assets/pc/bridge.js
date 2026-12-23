@@ -1,48 +1,45 @@
 "use strict";
-/* window.Store for a browser on a computer: the same calls, answered by the phone over HTTP. */
+/* window.Store for a browser on a computer: the same calls, answered by the phone over HTTP. Data is
+   saved and refreshed without blocking the page (dbSend, dbRevLater, dbSinceLater). */
 window.PC = true;
 (() => {
-  const page = String(Math.random()).slice(2);
-  const lost = () => {
-    if (document.getElementById("pc-lost")) return;
-    const d = document.createElement("div");
-    d.id = "pc-lost";
-    d.textContent =
-      "Связь с телефоном прервана. Откройте на телефоне «Настройки → Подключить компьютер» и обновите страницу.";
-    document.body.append(d);
-  };
+  /* a refused or lost request; status 0 is no connection. The page decides what to show. */
+  const trouble = (status, text) =>
+    Object.assign(new Error(text || (status ? "HTTP " + status : "offline")), { status });
   const check = (status, text) => {
-    if (status !== 200) {
-      if (status === 401 || status === 409 || !status) lost();
-      throw new Error(text || "HTTP " + status);
-    }
+    if (status !== 200) throw trouble(status, text);
     return JSON.parse(text).r;
   };
-  /* the app reads and writes its data synchronously, as it does on the phone */
+  /* Answered while the page waits: reading at start-up, photos and Money Manager files. Saving and
+     asking for changes never go this way, see dbSend below. */
   const call = (m, ...a) => {
     const x = new XMLHttpRequest();
     x.open("POST", "/api", false);
     x.setRequestHeader("X-Talers", "1");
-    x.setRequestHeader("X-Page", page);
     try {
       x.send(JSON.stringify({ m, a }));
-    } catch (e) {
-      lost();
-      throw e;
+    } catch {
+      throw trouble(0);
     }
     return check(x.status, x.responseText);
   };
-  const post = async (url, body) => {
-    let r;
+  const post = async (url, body, limit) => {
+    let r, text;
     try {
-      r = await fetch(url, { method: "POST", headers: { "X-Talers": "1", "X-Page": page }, body });
-    } catch (e) {
-      lost();
-      throw e;
+      r = await fetch(url, {
+        method: "POST",
+        headers: { "X-Talers": "1" },
+        body,
+        signal: limit ? AbortSignal.timeout(limit) : undefined,
+      });
+      text = await r.text();
+    } catch {
+      throw trouble(0);
     }
-    return check(r.status, await r.text());
+    return check(r.status, text);
   };
   const later = (m, ...a) => post("/api", JSON.stringify({ m, a }));
+  const soon = (m, limit, ...a) => post("/api", JSON.stringify({ m, a }), limit);
   const download = (name, blob) => {
     const a = document.createElement("a");
     a.download = name;
@@ -60,6 +57,20 @@ window.PC = true;
     i.click();
   };
   const store = {
+    dbSend: delta => soon("dbWrite", 30000, delta),
+    dbRevLater: () => soon("dbRev", 6000),
+    dbSinceLater: rev => soon("dbSince", 30000, rev),
+    /* the code typed again in the page itself, so that nothing open is lost; true when it was right */
+    login: async code => {
+      let r;
+      try {
+        r = await fetch("/login", { method: "POST", body: "code=" + code });
+      } catch {
+        throw trouble(0);
+      }
+      return !r.url.endsWith("?wrong");
+    },
+    prunePhotos() {},
     oldData: () => "",
     oldDataDone() {},
     oldSave: () => false,
@@ -83,6 +94,8 @@ window.PC = true;
     "lang",
     "dbLoad",
     "dbWrite",
+    "dbRev",
+    "dbSince",
     "compact",
     "setSql",
     "pending",
@@ -90,7 +103,6 @@ window.PC = true;
     "baseRows",
     "keepBase",
     "photo",
-    "prunePhotos",
     "apiKeyHint",
   ])
     store[m] = (...a) => call(m, ...a);

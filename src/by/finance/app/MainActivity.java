@@ -41,10 +41,9 @@ public class MainActivity extends Activity {
     boolean locked;
     /** Until when a screen the app opened itself (camera, file dialog) does not lock it. */
     private long ownScreenUntil;
-    /** A quick switch to another app and back does not ask for the PIN again. */
-    private static final long GRACE = 15000;
     private long leftAt;
-    private boolean reloadAfterPc, started;
+    /** The app was unlocked in this process: see LockPolicy.lockOnStart. */
+    private static boolean open;
     String pending = "";
     byte[] imported;
     private byte[] outgoing;
@@ -58,8 +57,9 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         bridge = new Bridge(this);
         web.addJavascriptInterface(bridge, "Store");
-        locked = Lock.enabled(this);
-        hideFromRecents(locked);
+        locked = LockPolicy.lockOnStart(Lock.enabled(this), PcService.active(), open);
+        open = !locked;
+        hideFromRecents(Lock.enabled(this));
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
         web.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
@@ -97,8 +97,12 @@ public class MainActivity extends Activity {
         return null;
     }
 
+    /** Turns the connection on; one that is on already stays as it is and is only shown again. */
     void startPc() {
-        PcService.stop(this, false);
+        if (PcService.active()) {
+            js("window.pcResume && pcResume(true)");
+            return;
+        }
         WebServer server = null;
         try {
             InetAddress address = localAddress();
@@ -116,14 +120,13 @@ public class MainActivity extends Activity {
         js("window.onPc('http://" + server.host + "','" + server.code + "')");
     }
 
-    void stopPc(boolean reload) {
-        PcService.stop(this, reload);
+    void stopPc() {
+        PcService.stop(this);
     }
 
-    /** reload: the computer may have changed the data the page holds. */
-    void pcStopped(boolean reload) {
-        if (reload && started) web.reload();
-        else reloadAfterPc = true;
+    /** The page takes over what the computer changed last; it is never reloaded, a form may be open. */
+    void pcStopped() {
+        js("window.pcEnded && pcEnded()");
     }
 
     @Override
@@ -197,15 +200,21 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        started = true;
-        long now = SystemClock.elapsedRealtime();
-        if (leftAt != 0 && now - leftAt > GRACE || ownScreenUntil != 0 && now > ownScreenUntil) lock();
+        if (LockPolicy.lockOnReturn(PcService.active(), leftAt, ownScreenUntil, SystemClock.elapsedRealtime())) lock();
         leftAt = 0;
-        // after the lock, so that the reloaded page comes up locked
-        if (reloadAfterPc) {
-            reloadAfterPc = false;
-            web.reload();
-        }
+        // a computer may have changed the data meanwhile
+        web.evaluateJavascript("window.syncNow && syncNow()", null);
+    }
+
+    /** From Bridge: the PIN or a finger was right. */
+    void unlocked() {
+        locked = false;
+        open = true;
+    }
+
+    /** "Lock now" in the settings; works with a computer connected too. */
+    void lockNow() {
+        runOnUiThread(new Runnable() { public void run() { lock(); } });
     }
 
     @Override
@@ -218,6 +227,7 @@ public class MainActivity extends Activity {
         ownScreenUntil = 0;
         if (!Lock.enabled(this)) return;
         locked = true;
+        open = false;
         // nothing is shown until the lock screen is up
         web.setVisibility(View.INVISIBLE);
         web.evaluateJavascript("window.showLock ? (showLock(false), 'up') : 'missing'", new ValueCallback<String>() {
@@ -276,7 +286,7 @@ public class MainActivity extends Activity {
                             @Override
                             public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                                 if ("enable".equals(purpose)) Lock.setBiometrics(MainActivity.this, true);
-                                else locked = false;
+                                else unlocked();
                                 js("window.onBio(true,'" + purpose + "')");
                             }
 
@@ -291,8 +301,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
-        started = false;
-        if (PcService.status().isEmpty()) web.evaluateJavascript("window.stageCloud && stageCloud()", null);
+        // with a computer connected its changes are fetched first
+        web.evaluateJavascript("window.syncNow && syncNow(), window.stageCloud && stageCloud()", null);
         if (ownScreenUntil < SystemClock.elapsedRealtime()) leftAt = SystemClock.elapsedRealtime();
         super.onStop();
     }
@@ -350,7 +360,7 @@ public class MainActivity extends Activity {
         ownScreenUntil = 0;
         if (result != RESULT_OK) return;
         if (req == RECOVER) {
-            locked = false;
+            unlocked();
             js("window.onRecover()");
             return;
         }
@@ -390,7 +400,7 @@ public class MainActivity extends Activity {
             public void onReceiveValue(String handled) {
                 if ("true".equals(handled)) return;
                 // closing the screen must not end a computer connection
-                if (PcService.status().isEmpty()) finish();
+                if (!PcService.active()) finish();
                 else moveTaskToBack(true);
             }
         });

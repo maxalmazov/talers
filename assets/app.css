@@ -4375,3 +4375,57 @@ label.check input {
   display: block;
   color: var(--mute);
 }
+/* a computer is connected, changes wait for a choice: marks in the title bar */
+#links {
+  display: flex;
+  gap: 8px;
+}
+#links .icon {
+  font-size: 18px;
+}
+#links .clash-mark {
+  width: auto;
+  padding: 0 12px;
+  background: var(--out);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+#sheet .pc-url {
+  font-size: 20px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  margin: 4px 0 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#sheet .pc-code {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: 8px;
+  color: var(--accent);
+  margin: 2px 0 12px;
+}
+/* two versions of one thing */
+.clash {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.clash-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.clash-table :is(td, th) {
+  text-align: left;
+  padding: 5px 8px 5px 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.clash-table th,
+.clash-table td:first-child {
+  color: var(--mute);
+  font-weight: 400;
+  font-size: 12px;
+}

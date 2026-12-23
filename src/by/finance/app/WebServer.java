@@ -12,8 +12,9 @@ import org.json.JSONObject;
 
 /**
  * The app for a computer on the same network. Plain Java, so it can be tested without a phone.
- * Nothing but the login page is served before the code shown on the phone has been typed;
- * one browser session and one open page at a time may write.
+ * Nothing but the login page is served before the code shown on the phone has been typed, and
+ * one browser session at a time is let in. Several of its pages may write: FinanceDb refuses a
+ * change made on data that is not current any more.
  */
 final class WebServer {
     interface Api {
@@ -36,7 +37,7 @@ final class WebServer {
     private final ExecutorService pool = Executors.newFixedThreadPool(8);
     private final SecureRandom random = new SecureRandom();
     final String host, code;
-    private volatile String token, page = "";
+    private volatile String token;
     private volatile long since;
     private int fails;
 
@@ -130,13 +131,7 @@ final class WebServer {
                 String result;
                 if (path.equals("/api")) {
                     JSONObject q = new JSONObject(new String(body, "UTF-8"));
-                    String m = q.getString("m"), from = head.containsKey("x-page") ? head.get("x-page") : "";
-                    if (m.equals("dbLoad")) page = from;
-                    else if (m.matches("dbWrite|compact|keepBase|prunePhotos") && !page.equals(from)) {
-                        send(out, "409 Conflict", "text/plain", new byte[0], "");
-                        return;
-                    }
-                    result = api.call(m, q.getJSONArray("a"));
+                    result = api.call(q.getString("m"), q.getJSONArray("a"));
                 } else {
                     result = path.equals("/upload") ? api.upload(url.endsWith("kind=photo") ? "photo" : "file", body) : null;
                 }

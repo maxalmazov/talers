@@ -6,7 +6,12 @@
 interface Store {
   lang(): string;
   dbLoad(): string;
-  dbWrite(delta: string): boolean;
+  /** {"ok", "rev"} as JSON; ok is false when the change was made on data that is not current. "" on failure. */
+  dbWrite(delta: string): string;
+  /** the database's revision */
+  dbRev(): string;
+  /** what changed after a revision, as JSON: see FinanceDb.since */
+  dbSince(rev: string): string;
   dbReset(): void;
   compact(): void;
   forget(everything: boolean): void;
@@ -41,6 +46,12 @@ interface Store {
   driveNow(): void;
   driveList(): void;
   driveRestore(id: string): void;
+  /* the computer's page only: the same calls without waiting for the network */
+  dbSend?(delta: string): Promise<string>;
+  dbRevLater?(): Promise<string>;
+  dbSinceLater?(rev: string): Promise<string>;
+  login?(code: string): Promise<boolean>;
+  lockNow?(): void;
   lockStatus(): string;
   lockSet(pin: string): void;
   lockCheck(pin: string): string;

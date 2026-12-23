@@ -183,6 +183,13 @@ export function lockSection(v) {
                 on => native.lockBio(on, T("Подтвердите биометрию"), T("Отмена"))
               )
             : el("small", {}, T("Биометрия на этом телефоне недоступна.")),
+          native.lockNow
+            ? el(
+                "button",
+                { class: "main", style: "margin-top:8px", onclick: () => native.lockNow() },
+                "🔒 " + T("Заблокировать сейчас")
+              )
+            : null,
           el(
             "button",
             { class: "sec", style: "margin-top:8px", onclick: () => withPin(() => newPin()) },
