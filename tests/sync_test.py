@@ -5,7 +5,7 @@ FinanceDb the server uses; "pc" is the computer's page as the server serves it. 
 the other's changes, edits of different and of the same things, deletions, two browser tabs, a lost
 connection, an answer lost after the write, a new code, and that nothing is lost or doubled.
 """
-import json, subprocess, tempfile, threading, time
+import json, sqlite3, subprocess, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -23,6 +23,28 @@ subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "andro
 r = subprocess.run(["java", "-cp", f"{OUT}:{CP}", "by.finance.app.LockTest"], capture_output=True, text=True)
 assert r.stdout.strip() == "lock policy: ok", r.stderr
 print(r.stdout.strip())
+
+# a database of version 55, before revisions: opened as it is, everything still there, stale writes refused
+old_file = OUT / "old.db"
+q = sqlite3.connect(old_file)
+q.executescript("""create table tx(id text primary key, date text, t integer, type integer, acc text, to_acc text, cat text, byn integer, amt integer, to_amt integer, note text, extra text);
+create table accounts(id text primary key, ord integer, data text); create table cats(id text primary key, ord integer, data text); create table meta(key text primary key, value text);
+insert into tx values('x','2026-01-01',1,1,'a',null,'c',5,5,null,'old',null); insert into accounts values('a',0,'{"id":"a"}'); insert into meta values('v','2');""")
+q.commit(); q.close()
+p55 = subprocess.Popen(["java", "-cp", f"{OUT}:{CP}", "PcHarness", str(old_file), "."], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+p55.stdout.readline()
+
+
+def ask55(line):
+    p55.stdin.write(line + "\n"); p55.stdin.flush(); return json.loads(p55.stdout.readline())
+
+
+d = ask55("load"); empty = {"tx": [], "del": [], "meta": {}, "delMeta": []}
+assert [t["note"] for t in d["tx"]] == ["old"] and d["rev"] > 1.7e12
+assert ask55("write " + json.dumps({**empty, "del": ["x"]}))["ok"] is False and ask55("write " + json.dumps({**empty, "del": ["x"], "base": d["rev"] - 1}))["ok"] is False
+assert ask55("write " + json.dumps({**empty, "meta": {"hide": "true"}, "base": d["rev"]})) == {"ok": True, "rev": d["rev"] + 1}
+assert ask55(f"since {d['rev']}") == {"rev": d["rev"] + 1, "tx": [], "del": [], "meta": {"hide": "true"}, "delMeta": []} and ask55("since 5")["full"] is True
+p55.kill(); print("a database from before revisions: ok")
 
 server = subprocess.Popen(["java", "-Dfile.encoding=UTF-8", "-cp", f"{OUT}:{CP}", "PcHarness", str(OUT / "db"), str(APP / "assets")],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")

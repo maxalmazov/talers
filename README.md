@@ -53,6 +53,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/sync_test.py`: the phone and a computer at once; `tests/pc_ui_test.py`: the computer's interface.
 - `tests/pc_test.py`: the computer connection with the real `WebServer.java` (`PC_DATA=file.json` for own data).
 - `tests/drive_test.py`: `Drive.java` and `Staging.java` against a fake Drive: generations, failures, checksums,
   pagination, pruning, staging during uploads.
@@ -87,18 +88,64 @@ package name `by.finance.app` and the SHA-1 of your signing key.
 `Lock.java` keeps a salted PBKDF2 hash of the PIN; `web/ui/lock.ts` draws the lock screen; biometrics use the system
 `BiometricPrompt` (Android 9+; `stubs/` only lets the old android.jar compile it). A forgotten PIN is reset after confirming the phone's screen lock. The database itself is not encrypted.
 
-## Working from a computer (v34)
+## Working from a computer (v34, reworked in v56)
 
-Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address while that screen is open. The browser gets
-the same `assets/` with `js/pc.js` and `assets/pc/` (bridge over HTTP, styles). Access needs the 6-digit code shown on the
-phone (five wrong tries stop the server); `PcApi.java` lists what the computer may call. Plain HTTP: home networks only
-(see "Data protection").
-Test: `python3 tests/pc_test.py`.
+Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address. It lives in a foreground service
+(`PcService`), not in a screen: switching apps, leaving Talers or turning the display off does not end it; the button in
+the app, in the notification, or five wrong codes do. The browser gets the same `assets/` with `js/pc.js` and `assets/pc/`
+(bridge over HTTP, styles) after the 6-digit code shown on the phone; `PcApi.java` lists what it may call. Plain HTTP:
+home networks only (see "Data protection").
 
-### Computer interface (v38)
+### The phone and a computer at the same time
 
-`web/pc/`: `filters` (settings in `db.pc`, shared filters), `board` (overview and own charts), `table` (records table),
-`desktop` (menu, layout, computer settings). None of it is in the phone bundle.
+Both hold a copy of the data and both may change it.
+
+- **Revisions** (`FinanceDb.java`). Every committed change gets the next number. Table `sync` keeps the current one,
+  `changes` the number that last touched each record, setting and list. Both are service tables: no data column changed,
+  older databases get them at the first start, JSON backups and Money Manager files do not contain them. A write names
+  the revision it was made on and is applied in one transaction, or refused as a whole when the database has moved on.
+- **Merging** (`web/core/merge.ts`, `web/data/sync.ts`). A refused page fetches only what is new (`since`) and merges
+  three ways: what it started from, its own version, the database's. Different records, different fields of one record,
+  different properties of an account, different budgets combine. The money part of a record (type, accounts, amounts,
+  value in rubles) is taken whole from one side.
+- **Conflicts** (`web/ui/conflicts.ts`). The same thing changed differently, or deleted here and changed there: the
+  database keeps its version, the other one goes to `db.conflicts` and the user chooses (one, the other, or both
+  records). It is stored, so it survives a restart and can be decided on either device. Only settings of looks and habits
+  (`LOOKS` in sync.ts) are settled silently, in favour of the page that saves last.
+- **Seeing each other's changes**. While a computer is connected each page asks for the revision every 2 seconds
+  (10 when hidden) and fetches only when it changed. The screen is drawn anew without a reload; not while something is
+  typed on it, and data does not change under an open window. A form remembers the record it was opened on and merges
+  when it is saved.
+- **Without a connection**. The computer saves through a queue, one request at a time, without blocking the page. When the
+  phone cannot be reached the page stays usable, keeps the changes (also over a reload of the tab), warns on leaving, and
+  sends them later; a new code is asked for in the page. An answer lost after the write was done is recognised: no second
+  record, no false conflict. A recurring payment confirmed on both devices is one record.
+- **Lock** (`LockPolicy.java`). While a computer is connected, coming back to the app does not ask for the PIN; once the
+  connection has ended the usual rule (15 seconds) is back, also for time spent away before. "Lock now" in the settings
+  works at any time. Ending the connection does not reload the phone's page.
+
+Still synchronous on the computer: reading everything at the start, the Money Manager base file, building a Money Manager
+backup. They block that browser tab for the time of the request, not the phone. Making them asynchronous means making
+`load()` and `backupOps()` asynchronous for the phone too; that is the next step if the start gets slow.
+
+### Computer interface
+
+`web/pc/`: `desktop` (menu, top bar, keyboard, settings of this computer), `sections` (the menu's groups), `panel` (the
+panel at the right), `entry-panel` (record form), `details-panel` (one record, one account), `combo` (fields that search
+a list), `table` (records), `filters`, `palette` (Ctrl+K, list of keys), `board` (overview), `pages` (accounts, budgets,
+charts, goals, loans), `connection` (saved / saving / no connection), `drop` (lists), `bits`. None of it is in the phone
+bundle, and `db.pc` keeps the computer's settings apart from the phone's.
+
+- Records are checked and made by the phone's own code (`entryDefaults`, `saveEntry` in `web/screens/entry.ts`), also for
+  changes in the table and in bulk. Amount fields take sums (`12,5*2+3`) through the calculator's parser, no `eval`.
+- Keys: N new record, Ctrl/Cmd+K search and commands, / search records, ? list of keys, Esc closes; in the form Enter
+  saves, Shift+Enter saves and starts the next, Ctrl/Cmd+Enter saves from any field; in the table arrows, Shift+arrows,
+  Space, Ctrl/Cmd+A, Enter, E, F2, Delete. Single keys do nothing while typing.
+- Widths: from 1440 px the panel stands beside the page, below it lies over it; below 1100 px the menu shows icons and
+  columns go under each other; below 860 px the search is an icon and tables keep the most needed columns.
+
+Tests: `node tests/merge_test.mjs`, `python3 tests/sync_test.py` (two pages on the real server and database),
+`python3 tests/pc_ui_test.py` (the interface), `python3 tests/pc_test.py` (the connection, access rules).
 
 ## Data protection
 

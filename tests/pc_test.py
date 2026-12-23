@@ -40,7 +40,7 @@ try:
         g.goto(f"http://{host}/?wrong"); assert g.locator("#bad").is_visible(), "login page script blocked"
         g.goto(f"http://{host}/")
         g.fill("input[name=code]", code); g.click("button"); g.wait_for_timeout(1500)
-        assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 14], errors
+        assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 16], errors
         jar = g.context.cookies()[0]
         cookie = "talers=" + jar["value"]
         assert jar["httpOnly"] and jar["sameSite"] == "Strict" and 0 < jar["expires"] - time.time() <= 12 * 3600 + 60
@@ -71,7 +71,7 @@ try:
         def shot(name):
             g.wait_for_timeout(700); g.screenshot(path=f"/tmp/{name}.png")
         # an own chart with a filter, a hidden ready one, a saved filter: all survive a reload
-        g.click(".pc-add"); g.fill("#sheet .pc-form input >> nth=0", "Мой график"); choose("#sheet .pc-form .dd.one >> nth=2", "month")
+        g.click("#pc-do"); g.fill("#sheet .pc-form input >> nth=0", "Мой график"); choose("#sheet .pc-form .dd.one >> nth=2", "month")
         shot("pc_editor"); g.click("#sheet .pc-editor .main")
         g.locator(".pc-widget", has_text="Дни недели").locator(".tool[title=Скрыть]").click()
         choose(".pc-filters .dd.one >> nth=0", "1"); g.fill(".pc-filters .pc-name", "Расходы"); g.click("text=Сохранить фильтр")
@@ -82,7 +82,7 @@ try:
         g.locator(".pc-filters .apply").click(); assert g.evaluate("pcF.type") == "1"
         g.evaluate("Object.assign(pcF,pcBlank())")
         g.evaluate("pcGo('records')"); assert g.locator(".pc-records tbody tr").count() > 0
-        g.locator(".pc-records th").last.click(); shot("pc_table")
+        g.locator(".pc-records th button").last.click(); shot("pc_table")
         n = g.locator(".pc-records tbody tr").count(); g.fill(".pc-q", "zzzzzz"); g.locator(".pc-q").press("Tab")
         assert g.locator(".pc-records tbody tr").count() == 0 and n > 0; g.evaluate("Object.assign(pcR,pcBlank())")
         assert g.locator("select").count() == 0
@@ -112,7 +112,7 @@ try:
         assert g.evaluate("document.body.classList.contains('dark')") is False and g.evaluate("JSON.stringify([db.dark,db.black,db.ui])") == phone
         assert g.locator("main", has_text="Нижнее меню").count() == 0; shot("pc_settings")
         choose(".pc-own .dd >> nth=0", "dark")
-        g.click("nav .plus"); shot("pc_add"); g.evaluate("goBack()")
+        g.click("nav .plus"); shot("pc_add"); g.keyboard.press("Escape")
         g.evaluate("pcGo('home')"); shot("pc_home")
         g.evaluate("pcGo('board')"); shot("pc_board")
         for tab in ("home", "records", "cal", "stats", "budget", "accounts", "search", "marks", "settings", "payments"):
@@ -123,15 +123,15 @@ try:
         g.evaluate("goNav('cal')"); g.wait_for_timeout(300); g.screenshot(path="/tmp/pc_cal.png")
         # a record typed with the keyboard survives a reload
         before = g.evaluate("db.tx.length")
-        g.click("nav .plus"); g.locator(".amount").first.click(); g.keyboard.type("12.5*2"); g.keyboard.press("Enter")
-        g.evaluate("S.form.cat=db.cats.find(c=>c.type==EXP&&!hasKids(c.id)).id;draw()")
-        g.locator("main .actions .main").click(); g.wait_for_timeout(300); g.reload(); g.wait_for_timeout(1200)
+        g.evaluate("closePanel()"); g.keyboard.press("n"); g.wait_for_timeout(100); g.keyboard.type("12.5*2")
+        g.keyboard.press("Tab"); g.keyboard.press("Tab"); g.keyboard.type(g.evaluate("catName(db.cats.find(c=>c.type==EXP&&!hasKids(c.id)&&!c.gone))")); g.keyboard.press("Enter"); g.keyboard.press("Enter")
+        g.wait_for_timeout(300); g.reload(); g.wait_for_timeout(1200)
         assert g.evaluate("[db.tx.length,db.tx.filter(x=>x.amt==2500&&x.date==today).length]") == [before + 1, 1], errors
         # savings goals and loans open from the side menu and work on the computer too
         g.evaluate("saveGoal({name:'Цель',target:50000,cur:'BYN'});saveLoan({name:'Кредит',cur:'BYN',principal:1000000,rateBp:1000,kind:'annuity',start:'2026-01-01',first:'2026-02-01',term:24,day:1,fee:0,initialFee:0,acc:'',cat:''});save()")
         for k in ("goals", "loans"):
             g.locator(f"#tabs button[title='{ {'goals': 'Цели', 'loans': 'Кредиты'}[k] }']").click(); g.wait_for_timeout(300)
-            g.locator("main .goal-row").first.click(); g.wait_for_timeout(300)
+            g.locator("main tr.go").first.click(); g.wait_for_timeout(300)
         assert g.locator("main .plan-table").count() >= 1 and not errors, errors
         with g.expect_download() as dl:
             g.evaluate("exportFile('a.json','{}')")
