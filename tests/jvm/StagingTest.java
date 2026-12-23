@@ -172,27 +172,32 @@ public class StagingTest {
         final File raceRoot = fresh();
         final Staging race = new Staging(raceRoot);
         race.commit(b("0"), b("0"), T0);
-        final boolean[] stop = {false};
+        final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+        final java.util.concurrent.atomic.AtomicInteger uploads = new java.util.concurrent.atomic.AtomicInteger();
+        final int[] last = {0};
         final Exception[] failure = {null};
         Thread writer = new Thread() { public void run() {
             try {
-                for (int i = 1; i <= 200; i++) race.commit(b(String.valueOf(i)), b(String.valueOf(i)), T0);
+                /* at least 200, and on a fast disk until a few uploads have really overlapped */
+                for (int i = 1; i <= 200 || (uploads.get() < 3 && i < 100000); i++) {
+                    race.commit(b(String.valueOf(i)), b(String.valueOf(i)), T0);
+                    last[0] = i;
+                }
             } catch (Exception e) { failure[0] = e; }
-            stop[0] = true;
+            stop.set(true);
         } };
         writer.start();
-        int uploads = 0;
-        while (!stop[0] || uploads == 0) {
+        while (!stop.get() || uploads.get() == 0) {
             race.upload(drive, 30);
             Map<String, String> now = live();
             ok(now.get("Talers-2025-12-13.json").equals(now.get("Talers-2025-12-13.mmbak")), "mixed snapshot " + now);
-            uploads++;
+            uploads.incrementAndGet();
         }
         writer.join();
         ok(failure[0] == null, "staging failed during uploads: " + failure[0]);
-        ok(uploads >= 3, "too few overlapping uploads: " + uploads);
+        ok(uploads.get() >= 3, "too few overlapping uploads: " + uploads);
         race.upload(drive, 30);
-        ok(live().get("Talers-2025-12-13.json").equals("200"), "the last generation is uploaded");
+        ok(live().get("Talers-2025-12-13.json").equals(String.valueOf(last[0])), "the last generation is uploaded");
         ok(countPrefix(raceRoot, "gen-") <= 2, "old generations are cleaned up");
 
         System.out.println(checks + " checks, " + uploads + " uploads during staging");
