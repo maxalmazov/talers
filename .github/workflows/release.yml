@@ -1,0 +1,64 @@
+name: release
+# Builds the signed APK and publishes it as a release, from a tag v1.2.3 or by hand (Actions, release, Run workflow).
+# The version is the one in package.json, the notes are its section of CHANGELOG.md.
+# Secrets of the repository: KEYSTORE_B64 (release.jks in base64) and KEYSTORE_PASS.
+on:
+  push: { tags: ["v*"] }
+  workflow_dispatch:
+
+concurrency: release
+
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
+  release:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      # not actions/checkout: it starts a SHA-1 repository and this one is SHA-256
+      - name: checkout
+        env: { TOKEN: "${{ github.token }}" }
+        run: |
+          git init -q --object-format=sha256 .
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" \
+            fetch -q --depth=1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: version and notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(node -p 'require("./package.json").version')
+          echo "V=$V" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, package.json says $V"; exit 1
+          fi
+          awk -v v="## $V" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q . "$RUNNER_TEMP/notes.md" || { echo "::error::no section $V in CHANGELOG.md"; exit 1; }
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::release v$V is there already: raise the version in package.json"; exit 1
+          fi
+      - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless android-sdk-platform-23 aapt dalvik-exchange zipalign apksigner
+      - name: build and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASS" ]; then
+            echo "::error::add the secrets KEYSTORE_B64 and KEYSTORE_PASS (Settings, Secrets and variables, Actions)"; exit 1
+          fi
+          export KEYSTORE="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d -i > "$KEYSTORE"
+          ./build.sh
+          # another key would make an APK that phones refuse to install over the one they have
+          apksigner verify --print-certs "out/Talers_v$V.apk" | grep -q ad4aa3a454ac2acdd49af9b711cffdcbd2c0750ce5cadacbd14c77ef8006c5da \
+            || { echo "::error::signed with a different key"; exit 1; }
+          (cd out && sha256sum "Talers_v$V.apk" > "Talers_v$V.apk.sha256")
+      - name: publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "v$V" "out/Talers_v$V.apk" "out/Talers_v$V.apk.sha256" -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Talers $V" --notes-file "$RUNNER_TEMP/notes.md"

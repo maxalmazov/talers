@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
     }
 
     /** Turns the connection on; one that is on already stays as it is and is only shown again. */
-    void startPc() {
+    void startPc(boolean secure) {
         if (PcService.active()) {
             js("window.pcResume && pcResume(true)");
             return;
@@ -106,7 +106,18 @@ public class MainActivity extends Activity {
         WebServer server = null;
         try {
             InetAddress address = localAddress();
-            if (address != null) server = new WebServer(new PcApi(this, bridge), address, 8080);
+            if (address != null) {
+                WebServer.Tls tls = null;
+                if (secure) {
+                    // never quietly without encryption: the user may turn it off in the settings
+                    try { tls = PcKeys.make(this, address); }
+                    catch (Exception e) {
+                        js("window.onPc('','tls')");
+                        return;
+                    }
+                }
+                server = new WebServer(new PcApi(this, bridge), address, 8080, 8443, tls);
+            }
         } catch (Exception ignored) { }
         if (server == null) {
             js("window.onPc('','')");
@@ -117,7 +128,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33 && checkPermission("android.permission.POST_NOTIFICATIONS",
                 android.os.Process.myPid(), android.os.Process.myUid()) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
-        js("window.onPc('http://" + server.host + "','" + server.code + "')");
+        js("window.onPc('" + server.url() + "','" + server.code + "')");
     }
 
     void stopPc() {

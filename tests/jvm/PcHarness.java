@@ -47,7 +47,9 @@ public class PcHarness {
             public void tooManyTries() { System.out.println("STOPPED"); }
         };
         final InetAddress here = InetAddress.getByName("127.0.0.1");
-        System.out.println(PcAccess.start(api, here, 0));
+        // with "tls" (pc_https_test.py, which compiles TlsHarness too) over HTTPS
+        System.out.println(args.length > 2 ? (String) Class.forName("by.finance.app.TlsBridge")
+                .getMethod("start", PcAccess.Api.class, String.class).invoke(null, api, args[2]) : PcAccess.start(api, here, 0));
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, "UTF-8"));
         PrintStream out = new PrintStream(System.out, true, "UTF-8");
         for (String l; (l = in.readLine()) != null; ) {

@@ -7,6 +7,8 @@ import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocket;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -15,6 +17,9 @@ import org.json.JSONObject;
  * Nothing but the login page is served before the code shown on the phone has been typed, and
  * one browser session at a time is let in. Several of its pages may write: FinanceDb refuses a
  * change made on data that is not current any more.
+ *
+ * With a certificate (Tls) the app is served over HTTPS only. The plain address then answers with one
+ * page: where to go and the certificate to install; the code is never asked for there.
  */
 final class WebServer {
     interface Api {
@@ -25,6 +30,19 @@ final class WebServer {
         void tooManyTries();
     }
 
+    /** The server's certificate, and the authority's one for the computer to trust. */
+    static final class Tls {
+        final SSLContext context;
+        final byte[] authority;
+        final String sha1, sha256;
+        Tls(SSLContext context, byte[] authority, String sha1, String sha256) {
+            this.context = context;
+            this.authority = authority;
+            this.sha1 = sha1;
+            this.sha256 = sha256;
+        }
+    }
+
     private static final int MAX_BODY = 40 * 1024 * 1024, TRIES = 5;
     /** A login lasts 12 hours, then the code is asked again. */
     static final long TOKEN_LIFE = 12 * 3600 * 1000L;
@@ -33,33 +51,68 @@ final class WebServer {
             + "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
             + "form-action 'self'; frame-ancestors 'none'";
     private final Api api;
-    private final ServerSocket socket;
-    private final ExecutorService pool = Executors.newFixedThreadPool(8);
+    private final ServerSocket socket, plain;
+    private final ExecutorService pool = Executors.newFixedThreadPool(16);
     private final SecureRandom random = new SecureRandom();
-    final String host, code;
+    /** null without encryption */
+    final Tls tls;
+    /** Address and port of the app, and of the page about the certificate (the same without one). */
+    final String host, plainHost, code;
     private volatile String token;
     private volatile long since;
     private int fails;
 
     WebServer(Api api, InetAddress address, int port) throws IOException {
+        this(api, address, port, 0, null);
+    }
+
+    WebServer(Api api, InetAddress address, int port, int securePort, Tls tls) throws IOException {
         this.api = api;
-        ServerSocket s = null;
-        for (int i = 0; s == null; i++) {
-            try { s = new ServerSocket(port == 0 ? 0 : port + i, 16, address); }
-            catch (IOException e) { if (i >= 9) throw e; }
+        this.tls = tls;
+        ServerSocket open = listen(address, port, null);
+        plainHost = address.getHostAddress() + ":" + open.getLocalPort();
+        if (tls == null) {
+            socket = open;
+            plain = null;
+        } else {
+            plain = open;
+            try { socket = listen(address, securePort, tls); }
+            catch (IOException e) { open.close(); throw e; }
         }
-        socket = s;
         host = address.getHostAddress() + ":" + socket.getLocalPort();
         code = String.format(java.util.Locale.ROOT, "%06d", random.nextInt(1000000));
-        new Thread() { public void run() { accept(); } }.start();
+        new Thread() { public void run() { accept(socket); } }.start();
+        if (plain != null) new Thread() { public void run() { accept(plain); } }.start();
+    }
+
+    String url() {
+        return (tls == null ? "http://" : "https://") + host;
+    }
+
+    /** The first free of ten ports. */
+    private static ServerSocket listen(InetAddress address, int port, Tls tls) throws IOException {
+        for (int i = 0; ; i++) {
+            try {
+                int p = port == 0 ? 0 : port + i;
+                if (tls == null) return new ServerSocket(p, 16, address);
+                SSLServerSocket s = (SSLServerSocket) tls.context.getServerSocketFactory().createServerSocket(p, 16, address);
+                java.util.ArrayList<String> good = new java.util.ArrayList<>();
+                for (String v : s.getSupportedProtocols()) if (v.equals("TLSv1.2") || v.equals("TLSv1.3")) good.add(v);
+                s.setEnabledProtocols(good.toArray(new String[0]));
+                return s;
+            } catch (IOException e) {
+                if (i >= 9) throw e;
+            }
+        }
     }
 
     void stop() {
         try { socket.close(); } catch (IOException ignored) { }
+        if (plain != null) try { plain.close(); } catch (IOException ignored) { }
         pool.shutdown();
     }
 
-    private void accept() {
+    private void accept(final ServerSocket socket) {
         while (!socket.isClosed()) {
             try {
                 final Socket c = socket.accept();
@@ -67,7 +120,7 @@ final class WebServer {
                     public void run() {
                         try {
                             c.setSoTimeout(15000);
-                            serve(c.getInputStream(), c.getOutputStream());
+                            serve(c.getInputStream(), c.getOutputStream(), socket == plain);
                         } catch (Exception ignored) {
                         } finally {
                             try { c.close(); } catch (IOException ignored) { }
@@ -89,7 +142,7 @@ final class WebServer {
         return b.toString();
     }
 
-    private void serve(InputStream raw, OutputStream out) throws Exception {
+    private void serve(InputStream raw, OutputStream out, boolean welcome) throws Exception {
         InputStream in = new BufferedInputStream(raw);
         String[] first = line(in).split(" ");
         HashMap<String, String> head = new HashMap<>();
@@ -100,9 +153,13 @@ final class WebServer {
         }
         String method = first[0], url = first[1];
         String path = url.split("\\?", 2)[0];
+        if (welcome) {
+            welcome(out, method, path, head.get("host"));
+            return;
+        }
         // another site's name pointing at this address, or another site's page posting here
         String origin = head.get("origin");
-        if (!host.equals(head.get("host")) || origin != null && !origin.equals("null") && !origin.equals("http://" + host)) {
+        if (!host.equals(head.get("host")) || origin != null && !origin.equals("null") && !origin.equals(url())) {
             send(out, "403 Forbidden", "text/plain", new byte[0], "");
             return;
         }
@@ -121,8 +178,13 @@ final class WebServer {
         } else if (!in_) {
             if (method.equals("GET") && path.equals("/")) file(out, "pc/login.html");
             else if (method.equals("GET") && path.equals("/pc/login.js")) file(out, "pc/login.js");
+            else if (method.equals("GET") && path.equals("/ok.svg")) ok(out);
             else send(out, "401 Unauthorized", "text/plain", new byte[0], "");
         } else if (method.equals("GET")) {
+            if (path.equals("/ok.svg")) {
+                ok(out);
+                return;
+            }
             String name = path.equals("/") ? "index.html" : path.substring(1);
             if (name.matches("index\\.html|app\\.css|chart\\.js|(js|pc)(/[A-Za-z0-9_-]+)+\\.(js|css)")) file(out, name);
             else send(out, "404 Not Found", "text/plain", new byte[0], "");
@@ -145,6 +207,26 @@ final class WebServer {
         }
     }
 
+    /** The plain address of an encrypted connection: how to trust the certificate, and the certificate. */
+    private void welcome(OutputStream out, String method, String path, String asked) throws IOException {
+        boolean get = method.equals("GET") && plainHost.equals(asked);
+        // the page tries a picture from the encrypted address: when it loads, the certificate is trusted already
+        String csp = "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src https://"
+                + host + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
+        if (get && path.equals("/"))
+            send(out, "200 OK", "text/html; charset=utf-8",
+                    new String(api.asset("pc/https.html"), "UTF-8").replace("{url}", url()).getBytes("UTF-8"), csp);
+        else if (get && path.equals("/pc/https.js")) send(out, "200 OK", "text/javascript; charset=utf-8", api.asset("pc/https.js"), csp);
+        else if (get && path.equals("/talers.crt"))
+            send(out, "200 OK", "application/x-x509-ca-cert", tls.authority, "Content-Disposition: attachment; filename=\"talers.crt\"\r\n");
+        else send(out, get ? "404 Not Found" : "403 Forbidden", "text/plain", new byte[0], "");
+    }
+
+    /** A dot for the page above to see that the encrypted address opens. */
+    private void ok(OutputStream out) throws IOException {
+        send(out, "200 OK", "image/svg+xml", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"/>".getBytes("UTF-8"), "");
+    }
+
     private static String cookie(String header) {
         if (header != null) for (String c : header.split(";")) if (c.trim().startsWith("talers=")) return c.trim();
         return "";
@@ -164,7 +246,7 @@ final class WebServer {
             since = System.currentTimeMillis();
             fails = 0;
             send(out, "303 See Other", "text/plain", new byte[0],
-                    "Location: /\r\nSet-Cookie: talers=" + token + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + TOKEN_LIFE / 1000 + "\r\n");
+                    "Location: /\r\nSet-Cookie: talers=" + token + "; HttpOnly; SameSite=Strict; Path=/" + (tls != null ? "; Secure" : "") + "; Max-Age=" + TOKEN_LIFE / 1000 + "\r\n");
         } else {
             fails++;
             send(out, "303 See Other", "text/plain", new byte[0], "Location: /?wrong\r\n");
@@ -193,7 +275,7 @@ final class WebServer {
     private void send(OutputStream out, String status, String type, byte[] body, String extra) throws IOException {
         out.write(("HTTP/1.1 " + status + "\r\nContent-Type: " + type + "\r\nContent-Length: " + body.length
                 + "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n"
-                + "Referrer-Policy: no-referrer\r\nContent-Security-Policy: " + CSP + "\r\n" + extra + "\r\n").getBytes("UTF-8"));
+                + "Referrer-Policy: no-referrer\r\n" + (extra.contains("Content-Security-Policy") ? "" : "Content-Security-Policy: " + CSP + "\r\n") + extra + "\r\n").getBytes("UTF-8"));
         out.write(body);
         out.flush();
     }

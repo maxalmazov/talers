@@ -9,3 +9,6 @@ interface Element {
   focus(options?: FocusOptions): void;
   click(): void;
 }
+
+/** The version in package.json, written into the scripts by build-web.mjs. */
+declare const __VERSION__: string;

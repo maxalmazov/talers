@@ -1,5 +1,9 @@
 name: check
-on: [push, pull_request]
+on:
+  push: { branches: [main] }
+  pull_request:
+  # release.yml runs all of this before it publishes
+  workflow_call:
 
 # Everything runs on stand-ins: a fake Google Drive server, the JVM with SQLite for FinanceDb and
 # WebServer, a browser with tests/stub.js for the Java bridge. No external service is needed.
@@ -39,7 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java
+      - run: sudo apt-get update && sudo apt-get install -y default-jdk-headless libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java libnss3-tools
       - run: pip install playwright && python3 -m playwright install --with-deps chromium
       - name: the database stand-in starts
         run: echo load | tests/jvm/run.sh /tmp/start.db
@@ -59,10 +63,14 @@ jobs:
         run: python3 tests/loan_pay_test.py
       - name: "interest per loan, a payment of two records"
         run: python3 tests/loan_interest_test.py
+      - name: "closing a loan, penalties, principal paid ahead"
+        run: python3 tests/loan_close_test.py
       - name: Money Manager round trips (SQLite)
         run: python3 tests/mm_test.py
       - name: computer connection (WebServer and FinanceDb on the JVM, a browser)
         run: python3 tests/pc_test.py
+      - name: "HTTPS for a computer: certificates, a browser that trusts them"
+        run: python3 tests/pc_https_test.py
       - name: "merging changes of the phone and a computer"
         run: node tests/merge_test.mjs
       - name: "the phone and a computer at the same time (WebServer and FinanceDb on the JVM, two pages)"

@@ -12,13 +12,21 @@ public class PcAccess {
     private static WebServer now;
     /** Starts the server (port 0: any free one); returns the address and the code. */
     public static String start(final Api api, InetAddress at, int port) throws Exception {
-        now = new WebServer(new WebServer.Api() {
+        now = new WebServer(wrap(api), at, port);
+        return now.host + " " + now.code;
+    }
+    /** Over HTTPS: the address, the code, the plain address and the fingerprints. */
+    static String startTls(Api api, InetAddress at, int port, int securePort, WebServer.Tls tls) throws Exception {
+        now = new WebServer(wrap(api), at, port, securePort, tls);
+        return now.host + " " + now.code + " " + now.plainHost + " " + now.tls.sha1 + " " + now.tls.sha256;
+    }
+    private static WebServer.Api wrap(final Api api) {
+        return new WebServer.Api() {
             public byte[] asset(String p) { return api.asset(p); }
             public String call(String m, JSONArray a) throws Exception { return api.call(m, a); }
             public String upload(String k, byte[] b) throws Exception { return api.upload(k, b); }
             public void tooManyTries() { api.tooManyTries(); }
-        }, at, port);
-        return now.host + " " + now.code;
+        };
     }
     public static void stop() { now.stop(); }
 }

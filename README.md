@@ -38,7 +38,12 @@ Java reads it (`Claude.java`).
 
 ## Build
 
-    KEYSTORE_PASS=... ./build.sh        # out/Talers_vNN.apk
+    KEYSTORE_PASS=... ./build.sh        # out/Talers_v1.0.57.apk
+
+**Releases** are made on GitHub (`.github/workflows/release.yml`): raise `version` in `package.json` (`npm version --no-git-tag-version 1.0.58`),
+add its section to `CHANGELOG.md`, push, then push the tag `v1.0.58` or press Run workflow on the "release" action. It runs
+every check, builds, signs with the key from the secrets `KEYSTORE_B64` and `KEYSTORE_PASS`, makes sure that it is the
+key of the earlier versions and publishes the APK with its SHA-256. 1.0.57 is version code 10057 for Android.
 
 Keep the keystore: an update must be signed with the same key as the installed app.
 
@@ -53,6 +58,8 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/loan_close_test.py`: closing, totals, penalties, principal paid ahead.
+- `tests/pc_https_test.py`: certificates checked by OpenSSL, Python and Chromium, the encrypted connection.
 - `tests/loan_interest_test.py`: one interest category for several loans, payments of two records.
 - `tests/sync_test.py`: the phone and a computer at once; `tests/pc_ui_test.py`: the computer's interface.
 - `tests/pc_test.py`: the computer connection with the real `WebServer.java` (`PC_DATA=file.json` for own data).
@@ -94,8 +101,8 @@ package name `by.finance.app` and the SHA-1 of your signing key.
 Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address. It lives in a foreground service
 (`PcService`), not in a screen: switching apps, leaving Talers or turning the display off does not end it; the button in
 the app, in the notification, or five wrong codes do. The browser gets the same `assets/` with `js/pc.js` and `assets/pc/`
-(bridge over HTTP, styles) after the 6-digit code shown on the phone; `PcApi.java` lists what it may call. Plain HTTP:
-home networks only (see "Data protection").
+(bridge, styles) after the 6-digit code shown on the phone; `PcApi.java` lists what it may call. Over HTTPS with the
+phone's own certificate, or plain HTTP when that is turned off (see "Data protection").
 
 ### The phone and a computer at the same time
 
@@ -167,15 +174,19 @@ What protects what, honestly:
 - **Computer connection** (`WebServer.java`): 6-digit code, five tries; a 192-bit random session token in an
   `HttpOnly; SameSite=Strict` cookie, valid 12 hours, replaced by every new login and gone when the connection is
   stopped; `Host` and `Origin` checked on every request, a custom header required on every POST (no cross-site
-  requests), a strict Content-Security-Policy, no token in URLs or logs. **The connection is plain HTTP**: anyone on
-  the same network who can capture traffic sees the code, the cookie and the records. None of the checks above
-  encrypt anything. Use it on a home network you trust.
-
-  HTTPS follow-up design: a self-signed certificate generated on the phone (key in the Android keystore), its SHA-256
-  fingerprint shown on the phone next to the code; the user compares it with the one the browser shows when accepting
-  the certificate. The server would need an `SSLServerSocket` and the login page an explanation of the browser
-  warning. Not done because without that comparison step a certificate warning teaches clicking through it, which
-  would be no safer than HTTP.
+  requests), a strict Content-Security-Policy, no token in URLs or logs. Encrypted unless turned off, see below; without
+  encryption anyone on the same network who can capture traffic sees the code, the cookie and the records.
+- **HTTPS for the computer** (`Certificates.java`, `PcKeys.java`). No public authority certifies a home address, so the
+  phone has its own: an EC P-256 key made in Android's keystore (not exportable, not in backups) and a certificate
+  limited by name constraints to 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 and to servers. Every connection gets a
+  new key and a 90-day certificate for the phone's address of that moment; TLS 1.2 and 1.3 only. The app is served on
+  port 8443; port 8080 then has nothing but the instructions and the authority's certificate, and never takes the code.
+  The user installs that certificate once. It is downloaded over plain HTTP, so somebody on the network could swap it:
+  the phone shows its SHA-1 and SHA-256 to compare before installing (Windows shows the SHA-1 itself). Without
+  installing, the traffic is still encrypted, but the browser warns and nothing proves that it talks to the phone. If the
+  certificate cannot be made, the connection is refused, never quietly downgraded; the switch is in the computer
+  settings. A new phone or reinstalled app makes a new authority: delete "Talers phone …" from the computer's
+  trusted ones and install the new one.
 
 ## Savings goals and loans (v48)
 
@@ -231,6 +242,22 @@ schedule then restarts from it over the contract's remaining payments. Earlier c
 the contract when none is left (the debt then comes from the loan account). Records are untouched.
 Installments are labelled planned or past; the actual payments of a month are shown next to the planned ones, never
 split into principal and interest by guessing.
+
+**Closing a loan (1.0.57).** `closed: {date, at}` in the loan takes it out of the active ones: lists, home, calendar,
+forecast, choices in records; records after that day are never matched to it. Nothing is frozen or copied: `loanReport()`
+works the totals out from the contract and the records, so a corrected record corrects them. It puts the contract's
+schedule (principal, interest with fees) next to what the records say for each payment, up to the last one due or paid,
+with the payments that were not needed; counts late payments (days after the date the due principal was all there) and
+payments without a record; and gives the saving: the contract's interest less the interest of the same schedule with the
+early repayments put in, up to the closing day. Real interest is compared with the contract only when every payment has
+it recorded. A penalty is an expense marked `fine` in the loan's `marks`: a third record of a payment, or an interest
+record marked so later; it is never counted as interest.
+
+**Principal paid ahead (1.0.57).** `earlyStrategy: "ahead"`: what is paid over the principal due goes towards the next
+payments. The contract's principal schedule stays; each payment's principal is what brings the debt down to the
+contract's balance after it, or nothing when the debt is there already, so a double payment is followed by one of
+interest only. Interest is counted on what is really owed. The surplus is read from the transfers, nothing has to be
+marked; a check of the debt keeps the contract's balances as the targets.
 
 **Interest and whole payments (v57).** One interest category can serve any number of loans. `interestBook()` gives an
 expense in it to the loan the user marked (the same `marks` by record id), else to the only loan of the category, else

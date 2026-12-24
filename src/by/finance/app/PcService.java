@@ -54,7 +54,9 @@ public final class PcService extends Service {
     static String status() {
         WebServer s = server;
         if (s == null) return "";
-        return "{\"url\":" + JSONObject.quote("http://" + s.host) + ",\"code\":" + JSONObject.quote(s.code) + "}";
+        String cert = s.tls == null ? "" : ",\"first\":" + JSONObject.quote("http://" + s.plainHost)
+                + ",\"sha1\":" + JSONObject.quote(s.tls.sha1) + ",\"sha256\":" + JSONObject.quote(s.tls.sha256);
+        return "{\"url\":" + JSONObject.quote(s.url()) + ",\"code\":" + JSONObject.quote(s.code) + cert + "}";
     }
 
     @Override

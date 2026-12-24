@@ -24,7 +24,7 @@ interface Store {
   baseRows(): string;
   keepBase(): void;
   exportBackup(name: string, ops: string): void;
-  pcStart(title: string, text: string, stop: string): void;
+  pcStart(title: string, text: string, stop: string, secure: boolean): void;
   pcStatus(): string;
   pcStop(): void;
   pickFile(): void;

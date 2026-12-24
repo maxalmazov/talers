@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Talers: защищённое соединение</title>
+    <style>
+      body {
+        margin: 0;
+        background: #101117;
+        color: #eceef6;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 40px 20px 60px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0 0 8px;
+      }
+      p,
+      li {
+        color: #c3c6d6;
+      }
+      section {
+        background: #1a1c25;
+        border-radius: 20px;
+        padding: 22px 24px;
+        margin-top: 16px;
+      }
+      a.go {
+        display: inline-block;
+        background: #8b8bf0;
+        color: #14151c;
+        font-weight: 700;
+        text-decoration: none;
+        padding: 12px 20px;
+        border-radius: 14px;
+      }
+      a.go.soft {
+        background: #2b2e3d;
+        color: #eceef6;
+      }
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 2px;
+      }
+      summary {
+        cursor: pointer;
+        padding: 6px 0;
+        font-weight: 600;
+      }
+      ol {
+        padding-left: 22px;
+        margin: 6px 0 12px;
+      }
+      b {
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Talers</h1>
+      <p>
+        Один раз установите на этот компьютер сертификат вашего телефона, и браузер будет открывать
+        Talers без предупреждений.
+      </p>
+      <section>
+        <h2>1. Скачайте сертификат</h2>
+        <a class="go" href="/talers.crt">Скачать talers.crt</a>
+        <p>
+          Откройте файл и сравните отпечаток (SHA-1 или SHA-256) с тем, что показан на телефоне.
+          <b>Не совпадает — не устанавливайте.</b>
+        </p>
+      </section>
+      <section>
+        <h2>2. Установите его</h2>
+        <details open>
+          <summary>Windows: Chrome, Edge, Яндекс Браузер</summary>
+          <ol>
+            <li>
+              Откройте talers.crt, нажмите «Установить сертификат», выберите «Текущий пользователь».
+            </li>
+            <li>
+              Выберите «Поместить все сертификаты в следующее хранилище» и «Доверенные корневые
+              центры сертификации».
+            </li>
+            <li>Windows ещё раз покажет отпечаток. Подтвердите и перезапустите браузер.</li>
+          </ol>
+        </details>
+        <details>
+          <summary>macOS: Safari, Chrome</summary>
+          <ol>
+            <li>Откройте talers.crt, он попадёт в «Связку ключей».</li>
+            <li>Откройте его там, в разделе «Доверие» выберите «Всегда доверять».</li>
+          </ol>
+        </details>
+        <details>
+          <summary>Firefox</summary>
+          <ol>
+            <li>
+              Настройки, «Приватность и защита», «Просмотр сертификатов», вкладка «Центры
+              сертификации».
+            </li>
+            <li>
+              «Импортировать», выберите talers.crt и отметьте доверие при идентификации сайтов.
+            </li>
+          </ol>
+        </details>
+        <details>
+          <summary>Linux: Chrome, Chromium</summary>
+          <ol>
+            <li>
+              Настройки, «Конфиденциальность и безопасность», «Безопасность», «Настроить
+              сертификаты».
+            </li>
+            <li>В центрах сертификации импортируйте talers.crt и отметьте доверие для сайтов.</li>
+          </ol>
+        </details>
+        <p>
+          Сертификат действует только для адресов домашних сетей. Подменить им настоящий сайт
+          нельзя.
+        </p>
+      </section>
+      <section>
+        <h2>3. Откройте Talers</h2>
+        <a class="go" id="go" href="{url}/">Открыть {url}</a>
+        <p>
+          Когда сертификат заработает, эта страница перейдёт туда сама. Адрес можно добавить в
+          закладки.
+        </p>
+        <p>
+          Без установки соединение тоже зашифровано, но браузер предупредит, что не знает
+          сертификат: «Дополнительные» и «Перейти на сайт».
+        </p>
+      </section>
+    </main>
+    <script src="pc/https.js"></script>
+  </body>
+</html>

@@ -8,7 +8,8 @@ provide({
   },
 });
 
-export const APPVER = "57.0";
+/** From package.json, put in by build-web.mjs. */
+export const APPVER = __VERSION__;
 /* what the app can do: [group, [lines]], each text as [ru, en, be] */
 /** Group title in ru/en/be and its lines (each in ru/en/be). */
 /** Feature groups for the About screen: title and lines, in Russian; translations in i18n. */
@@ -39,6 +40,9 @@ export const FEATURES: [string, string[]][] = [
       ),
       N(
         "Кредиты: график платежей, аннуитет и дифференцированный, плавающая ставка, сверка с фактическими платежами"
+      ),
+      N(
+        "Кредиты: закрытие с итогами плана и факта, штрафы, досрочное погашение в счёт следующих платежей"
       ),
       N(
         "Досрочное погашение: регулярные и разовые доплаты, сравнение сценариев и сэкономленных процентов"
@@ -90,6 +94,7 @@ export const FEATURES: [string, string[]][] = [
       N("Чат с Claude по вашему ключу API, ключ хранится зашифрованным"),
       N("Подключение живёт в фоне, пока вы сами его не отключите"),
       N("Отдельные стиль и настройки только для компьютера"),
+      N("Защищённое соединение с компьютером по HTTPS"),
       N(
         "Телефон и компьютер одновременно: изменения видны на обоих, а спорные версии сохраняются для выбора"
       ),

@@ -4498,3 +4498,15 @@ label.check input {
   font-weight: 700;
   border-top: 2px solid var(--line, var(--soft));
 }
+/* the certificate's fingerprint, to be read against the computer's screen */
+.pc-print {
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pc-cert .pc-url {
+  font-size: 16px;
+}

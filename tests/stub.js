@@ -53,12 +53,19 @@ window.Store = (() => {
     },
     pcStart(...labels) {
       s.pc = true;
+      s.pcSecure = labels[3];
       window.__pcLabels = labels;
       put();
-      window.onPc("http://192.168.0.5:8080", "123456");
+      window.onPc(JSON.parse(this.pcStatus()).url, "123456");
     },
     pcStatus() {
-      return s.pc ? '{"url":"http://192.168.0.5:8080","code":"123456"}' : "";
+      if (!s.pc) return "";
+      const plain = "http://192.168.0.5:8080";
+      return JSON.stringify(
+        s.pcSecure
+          ? { url: "https://192.168.0.5:8443", code: "123456", first: plain, sha1: "AB:CD", sha256: "EF:01" }
+          : { url: plain, code: "123456" }
+      );
     },
     pcStop() {
       s.pc = false;

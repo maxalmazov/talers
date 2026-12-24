@@ -166,10 +166,10 @@ final class Bridge {
 
     /* computer */
 
-    @JavascriptInterface public void pcStart(final String title, final String text, final String stop) {
+    @JavascriptInterface public void pcStart(final String title, final String text, final String stop, final boolean secure) {
         app.runOnUiThread(new Runnable() { public void run() {
             PcService.labels(title, text, stop);
-            app.startPc();
+            app.startPc(secure);
         } });
     }
 

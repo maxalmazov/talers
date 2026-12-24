@@ -2,6 +2,7 @@ import { provide } from "../late";
 import { T } from "../i18n";
 import { $, native } from "../core/util";
 import { db } from "../core/model";
+import { save } from "../data/storage";
 import { startSync, syncNow } from "../data/sync";
 import { card, closeSheet, el, notify, section, sheet, toast } from "./dom";
 import { showConflicts } from "./conflicts";
@@ -20,16 +21,43 @@ provide({
  * the phone stays usable: the address is in an ordinary window, a small mark in the title bar says
  * that a computer is connected, and what is changed there appears here by itself (data/sync.ts).
  */
-const status = (): { url: string; code: string } | null => {
+interface Link {
+  url: string;
+  code: string;
+  /** with encryption: the plain address of the page about the certificate, and its fingerprints */
+  first?: string;
+  sha1?: string;
+  sha256?: string;
+}
+const status = (): Link | null => {
   const s = native?.pcStatus ? native.pcStatus() : "";
   return s ? JSON.parse(s) : null;
 };
-function addressSheet(url: string, code: string) {
+function addressSheet({ url, code, first, sha1, sha256 }: Link) {
   sheet(
     T("Откройте на компьютере"),
     el("div", { class: "pc-url" }, url),
     el("small", { class: "pc-label" }, T("Код доступа")),
     el("div", { class: "pc-code" }, code),
+    first
+      ? el(
+          "details",
+          { class: "pc-cert" },
+          el("summary", {}, T("Первый раз на этом компьютере")),
+          el(
+            "p",
+            { class: "plan-note" },
+            T(
+              "Откройте на компьютере адрес ниже и установите сертификат телефона, там есть подсказка. Тогда браузер не будет предупреждать. Перед установкой сравните отпечаток."
+            )
+          ),
+          el("div", { class: "pc-url" }, first),
+          el("small", { class: "pc-label" }, "SHA-1"),
+          el("div", { class: "pc-print" }, sha1),
+          el("small", { class: "pc-label" }, "SHA-256"),
+          el("div", { class: "pc-print" }, sha256)
+        )
+      : null,
     el(
       "p",
       { class: "plan-note" },
@@ -40,9 +68,11 @@ function addressSheet(url: string, code: string) {
     el(
       "p",
       { class: "plan-note" },
-      T(
-        "Пока компьютер подключён, PIN-код при возврате в приложение не спрашивается. Только в домашней сети: соединение не шифруется."
-      )
+      T("Пока компьютер подключён, PIN-код при возврате в приложение не спрашивается.") +
+        " " +
+        (first
+          ? T("Соединение зашифровано.")
+          : T("Только в домашней сети: соединение не шифруется."))
     ),
     el("button", { type: "button", class: "main", onclick: closeSheet }, T("Продолжить здесь")),
     el(
@@ -60,16 +90,22 @@ function addressSheet(url: string, code: string) {
   );
 }
 window.onPc = (url, code) => {
+  if (!url && code === "tls")
+    return notify(
+      T(
+        "Не удалось создать сертификат для защищённого соединения. Его можно выключить в настройках компьютера."
+      )
+    );
   if (!url) return notify(T("Нет сети Wi-Fi. Подключите телефон и компьютер к одной сети."));
   if (document.activeElement) (document.activeElement as HTMLElement).blur();
   syncShown();
-  addressSheet(url, code);
+  addressSheet(status() || { url, code });
 };
 /* the app was opened, unlocked or asked to connect again while the connection is on */
 window.pcResume = (show = false) => {
   syncShown();
   const p = status();
-  if (p && show) addressSheet(p.url, p.code);
+  if (p && show) addressSheet(p);
 };
 /* the connection was ended here, from the notification or after five wrong codes */
 window.pcEnded = () => {
@@ -106,7 +142,7 @@ export function syncShown() {
             {
               class: "icon pc-mark",
               ariaLabel: T("Компьютер подключён"),
-              onclick: () => addressSheet(p.url, p.code),
+              onclick: () => addressSheet(p),
             },
             "💻"
           )
@@ -118,7 +154,8 @@ export const pcStart = () =>
   native.pcStart(
     T("Компьютер подключён"),
     T("Связь работает, пока вы её не отключите"),
-    T("Отключить")
+    T("Отключить"),
+    !db.pcPlain
   );
 export function pcSection(v) {
   if (!native || !native.pcStart) return;
@@ -132,11 +169,7 @@ export function pcSection(v) {
         T("Все записи и графики в браузере компьютера, по Wi-Fi.")
       ),
       p
-        ? el(
-            "button",
-            { class: "main", onclick: () => addressSheet(p.url, p.code) },
-            "💻 " + T("Адрес и код")
-          )
+        ? el("button", { class: "main", onclick: () => addressSheet(p) }, "💻 " + T("Адрес и код"))
         : el("button", { class: "main", onclick: pcStart }, "💻 " + T("Подключить компьютер")),
       p
         ? el(
@@ -144,7 +177,29 @@ export function pcSection(v) {
             { class: "sec out", onclick: () => native.pcStop() },
             T("Отключить компьютер")
           )
-        : null
+        : el(
+            "label",
+            { class: "check" },
+            el("input", {
+              type: "checkbox",
+              checked: !db.pcPlain,
+              onchange: e => {
+                if (e.target.checked) delete db.pcPlain;
+                else db.pcPlain = true;
+                save();
+              },
+            }),
+            T("Защищённое соединение (HTTPS)")
+          ),
+      p
+        ? null
+        : el(
+            "small",
+            { class: "plan-note" },
+            T(
+              "Всё между телефоном и компьютером шифруется. На компьютер один раз ставится сертификат телефона, иначе браузер предупреждает."
+            )
+          )
     )
   );
 }

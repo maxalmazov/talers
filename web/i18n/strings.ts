@@ -2469,11 +2469,6 @@ export const DICT: Record<string, [string, string]> = {
       "Use the phone as usual: records appear on both devices by themselves. The connection stays until you end it here or in the notification.",
       "Тэлефонам можна карыстацца як звычайна: запісы з’яўляюцца на абедзвюх прыладах самі. Сувязь застанецца, пакуль вы не адключыце яе тут або ў паведамленні.",
     ],
-  "Пока компьютер подключён, PIN-код при возврате в приложение не спрашивается. Только в домашней сети: соединение не шифруется.":
-    [
-      "While a computer is connected, the PIN is not asked for on coming back to the app. Home networks only: the connection is not encrypted.",
-      "Пакуль камп’ютар падключаны, PIN-код пры вяртанні ў праграму не пытаецца. Толькі ў хатняй сетцы: злучэнне не шыфруецца.",
-    ],
   "Продолжить здесь": ["Go on here", "Працягнуць тут"],
   "Компьютер отключён": ["The computer is disconnected", "Камп’ютар адключаны"],
   "Выберите версию": ["Choose a version", "Выберыце версію"],
@@ -2721,52 +2716,101 @@ export const DICT: Record<string, [string, string]> = {
   "Удалить только эту запись": ["Delete only this record", "Выдаліць толькі гэты запіс"],
   /* loans: closing, principal paid ahead, penalties */
   "+{d} дн.": ["+{d} d.", "+{d} дз."],
-  "{sum} сверх графика пойдёт в счёт следующих платежей: их тело станет меньше.": ["{sum} over the schedule goes towards the next payments: their principal gets smaller.", "{sum} звыш графіка пойдзе ў лік наступных плацяжоў: іх цела стане меншым."],
-  "«В счёт следующих платежей»: заплатили тело за два месяца — в следующем платеже только проценты, срок и дальнейшие платежи прежние. Проценты считаются с фактического остатка долга.": ["“Towards the next payments”: pay the principal of two months and the next payment is interest only; the term and later payments stay. Interest is counted on what is really owed.", "«У лік наступных плацяжоў»: заплацілі цела за два месяцы — у наступным плацяжы толькі працэнты, тэрмін і далейшыя плацяжы ранейшыя. Працэнты лічацца з фактычнага астатку доўгу."],
+  "{sum} сверх графика пойдёт в счёт следующих платежей: их тело станет меньше.": [
+    "{sum} over the schedule goes towards the next payments: their principal gets smaller.",
+    "{sum} звыш графіка пойдзе ў лік наступных плацяжоў: іх цела стане меншым.",
+  ],
+  "«В счёт следующих платежей»: заплатили тело за два месяца — в следующем платеже только проценты, срок и дальнейшие платежи прежние. Проценты считаются с фактического остатка долга.":
+    [
+      "“Towards the next payments”: pay the principal of two months and the next payment is interest only; the term and later payments stay. Interest is counted on what is really owed.",
+      "«У лік наступных плацяжоў»: заплацілі цела за два месяцы — у наступным плацяжы толькі працэнты, тэрмін і далейшыя плацяжы ранейшыя. Працэнты лічацца з фактычнага астатку доўгу.",
+    ],
   "Без записи о платеже": ["Payments without a record", "Без запісу пра плацёж"],
   "В счёт следующих платежей": ["Towards the next payments", "У лік наступных плацяжоў"],
-  "В счёт следующих платежей: их тело уже оплачено": ["Towards the next payments: their principal is already paid", "У лік наступных плацяжоў: іх цела ўжо аплачана"],
+  "В счёт следующих платежей: их тело уже оплачено": [
+    "Towards the next payments: their principal is already paid",
+    "У лік наступных плацяжоў: іх цела ўжо аплачана",
+  ],
   "Вернуть в активные": ["Reopen", "Вярнуць у актыўныя"],
   "Вместе в одном платеже": ["In the same payment", "Разам у адным плацяжы"],
   "Выберите категорию штрафа": ["Choose the penalty category", "Выберыце катэгорыю штрафу"],
-  "Выдан": ["Taken", "Выдадзены"],
+  Выдан: ["Taken", "Выдадзены"],
   "Дата закрытия": ["Closing date", "Дата закрыцця"],
   "Досрочные погашения": ["Early repayments", "Датэрміновыя пагашэнні"],
-  "Закройте его: появятся итоги, сколько вышло на самом деле и что удалось сэкономить.": ["Close it to see the totals: what it really cost and what you saved.", "Закрыйце яго: з’явяцца вынікі, колькі выйшла насамрэч і што ўдалося зэканоміць."],
+  "Закройте его: появятся итоги, сколько вышло на самом деле и что удалось сэкономить.": [
+    "Close it to see the totals: what it really cost and what you saved.",
+    "Закрыйце яго: з’явяцца вынікі, колькі выйшла насамрэч і што ўдалося зэканоміць.",
+  ],
   "Закрыт раньше срока": ["Closed ahead of time", "Закрыты раней тэрміну"],
-  "Закрыт": ["Closed", "Закрыты"],
+  Закрыт: ["Closed", "Закрыты"],
   "Закрытые кредиты": ["Closed loans", "Закрытыя крэдыты"],
   "Закрыть кредит": ["Close the loan", "Закрыць крэдыт"],
   "Категория штрафа": ["Penalty category", "Катэгорыя штрафу"],
-  "Кредит уйдёт из активных, календаря и выбора в записях. График, платежи и итоги останутся; его можно вернуть.": ["The loan leaves the active list, the calendar and the choices in records. Its schedule, payments and totals stay, and it can be reopened.", "Крэдыт знікне з актыўных, календара і выбару ў запісах. Графік, плацяжы і вынікі застануцца; яго можна вярнуць."],
-  "Оплачено": ["Paid", "Аплачана"],
-  "Переводов на счёт долга в записях {fact} из {plan}: часть платежей могла быть не внесена, поэтому разница не полная.": ["The records hold {fact} of {plan} transferred to the debt account: some payments may be missing, so the difference is not complete.", "Пераводаў на рахунак доўгу ў запісах {fact} з {plan}: частка плацяжоў магла быць не ўнесена, таму розніца няпоўная."],
+  "Кредит уйдёт из активных, календаря и выбора в записях. График, платежи и итоги останутся; его можно вернуть.":
+    [
+      "The loan leaves the active list, the calendar and the choices in records. Its schedule, payments and totals stay, and it can be reopened.",
+      "Крэдыт знікне з актыўных, календара і выбару ў запісах. Графік, плацяжы і вынікі застануцца; яго можна вярнуць.",
+    ],
+  Оплачено: ["Paid", "Аплачана"],
+  "Переводов на счёт долга в записях {fact} из {plan}: часть платежей могла быть не внесена, поэтому разница не полная.":
+    [
+      "The records hold {fact} of {plan} transferred to the debt account: some payments may be missing, so the difference is not complete.",
+      "Пераводаў на рахунак доўгу ў запісах {fact} з {plan}: частка плацяжоў магла быць не ўнесена, таму розніца няпоўная.",
+    ],
   "План и факт": ["Plan and fact", "План і факт"],
-  "Платежей": ["Payments", "Плацяжоў"],
+  Платежей: ["Payments", "Плацяжоў"],
   "По договору": ["Contract", "Па дагаворы"],
-  "По записям ещё осталось {sum}. Проверьте, все ли платежи внесены.": ["By the records {sum} is still owed. Check that every payment is entered.", "Па запісах яшчэ засталося {sum}. Праверце, ці ўсе плацяжы ўнесены."],
-  "По плану ещё осталось {sum}.": ["By the plan {sum} is still owed.", "Па плане яшчэ засталося {sum}."],
+  "По записям ещё осталось {sum}. Проверьте, все ли платежи внесены.": [
+    "By the records {sum} is still owed. Check that every payment is entered.",
+    "Па запісах яшчэ засталося {sum}. Праверце, ці ўсе плацяжы ўнесены.",
+  ],
+  "По плану ещё осталось {sum}.": [
+    "By the plan {sum} is still owed.",
+    "Па плане яшчэ засталося {sum}.",
+  ],
   "Позже даты платежа": ["After the payment date", "Пазней даты плацяжу"],
   "Последний платёж": ["Last payment", "Апошні плацёж"],
   "Похоже, кредит выплачен": ["The loan looks repaid", "Падобна, крэдыт выплачаны"],
-  "Проценты записаны для {n} платежей из {m}. Экономия посчитана по графику, а не по записям.": ["Interest is recorded for {n} payments of {m}. The saving is worked out from the schedule, not from the records.", "Працэнты запісаны для {n} плацяжоў з {m}. Эканомія палічана па графіку, а не па запісах."],
+  "Проценты записаны для {n} платежей из {m}. Экономия посчитана по графику, а не по записям.": [
+    "Interest is recorded for {n} payments of {m}. The saving is worked out from the schedule, not from the records.",
+    "Працэнты запісаны для {n} плацяжоў з {m}. Эканомія палічана па графіку, а не па запісах.",
+  ],
   "Проценты и комиссии": ["Interest and fees", "Працэнты і камісіі"],
-  "Проценты по записям против договора": ["Recorded interest against the contract", "Працэнты па запісах супраць дагавора"],
+  "Проценты по записям против договора": [
+    "Recorded interest against the contract",
+    "Працэнты па запісах супраць дагавора",
+  ],
   "Проценты, план": ["Interest, plan", "Працэнты, план"],
   "Проценты, факт": ["Interest, fact", "Працэнты, факт"],
-  "Расчёт экономии: график договора с вашими досрочными погашениями, до даты закрытия. Штраф отмечается при внесении платежа или в записи процентов.": ["How the saving is worked out: the contract's schedule with your early repayments, up to the closing date. A penalty is marked when adding a payment or in an interest record.", "Разлік эканоміі: графік дагавора з вашымі датэрміновымі пагашэннямі, да даты закрыцця. Штраф адзначаецца пры ўнясенні плацяжу або ў запісе працэнтаў."],
-  "Сэкономлено на процентах и комиссиях, расчёт": ["Saved on interest and fees, estimate", "Зэканомлена на працэнтах і камісіях, разлік"],
-  "Сэкономлено на процентах, расчёт": ["Saved on interest, estimate", "Зэканомлена на працэнтах, разлік"],
+  "Расчёт экономии: график договора с вашими досрочными погашениями, до даты закрытия. Штраф отмечается при внесении платежа или в записи процентов.":
+    [
+      "How the saving is worked out: the contract's schedule with your early repayments, up to the closing date. A penalty is marked when adding a payment or in an interest record.",
+      "Разлік эканоміі: графік дагавора з вашымі датэрміновымі пагашэннямі, да даты закрыцця. Штраф адзначаецца пры ўнясенні плацяжу або ў запісе працэнтаў.",
+    ],
+  "Сэкономлено на процентах и комиссиях, расчёт": [
+    "Saved on interest and fees, estimate",
+    "Зэканомлена на працэнтах і камісіях, разлік",
+  ],
+  "Сэкономлено на процентах, расчёт": [
+    "Saved on interest, estimate",
+    "Зэканомлена на працэнтах, разлік",
+  ],
   "Тело, план": ["Principal, plan", "Цела, план"],
   "Тело, факт": ["Principal, fact", "Цела, факт"],
-  "Условия": ["Terms", "Умовы"],
-  "Часть платежа по кредиту. Вместе с ней: ": ["Part of a loan payment. Together with it: ", "Частка плацяжу па крэдыце. Разам з ёй: "],
+  Условия: ["Terms", "Умовы"],
+  "Часть платежа по кредиту. Вместе с ней: ": [
+    "Part of a loan payment. Together with it: ",
+    "Частка плацяжу па крэдыце. Разам з ёй: ",
+  ],
   "Штраф или пеня": ["Penalty", "Штраф або пеня"],
-  "Штраф": ["Penalty", "Штраф"],
+  Штраф: ["Penalty", "Штраф"],
   "Штрафы и пени": ["Penalties", "Штрафы і пені"],
-  "Штрафы": ["Penalties", "Штрафы"],
+  Штрафы: ["Penalties", "Штрафы"],
   "Это проценты": ["This is interest", "Гэта працэнты"],
-  "Это часть платежа по кредиту. Кроме неё есть: {what}.": ["This is part of a loan payment. There is also: {what}.", "Гэта частка плацяжу па крэдыце. Акрамя яе ёсць: {what}."],
+  "Это часть платежа по кредиту. Кроме неё есть: {what}.": [
+    "This is part of a loan payment. There is also: {what}.",
+    "Гэта частка плацяжу па крэдыце. Акрамя яе ёсць: {what}.",
+  ],
   "Это штраф или пеня": ["This is a penalty", "Гэта штраф або пеня"],
   "больше на {sum}": ["{sum} more", "больш на {sum}"],
   "закрыт {date}": ["closed {date}", "закрыты {date}"],
@@ -2776,11 +2820,50 @@ export const DICT: Record<string, [string, string]> = {
   "не отмечены": ["none marked", "не адзначаны"],
   "не понадобились": ["not needed", "не спатрэбіліся"],
   "нет записи": ["no record", "няма запісу"],
-  "платежей: {n}, самое большее на {d} дн.": ["payments: {n}, by {d} days at most", "плацяжоў: {n}, найбольш на {d} дз."],
+  "платежей: {n}, самое большее на {d} дн.": [
+    "payments: {n}, by {d} days at most",
+    "плацяжоў: {n}, найбольш на {d} дз.",
+  ],
   "раз: ": ["times: ", "разоў: "],
   "раньше срока на {n} мес.": ["{n} mo. early", "раней тэрміну на {n} мес."],
   "штраф {sum} в «{cat}»": ["penalty {sum} in “{cat}”", "штраф {sum} у «{cat}»"],
-  "штраф": ["penalty", "штраф"],
+  штраф: ["penalty", "штраф"],
   "штрафы {sum}": ["penalties {sum}", "штрафы {sum}"],
   "＋ Штраф за просрочку": ["＋ Late penalty", "＋ Штраф за пратэрміноўку"],
+  /* computer: HTTPS */
+  "Первый раз на этом компьютере": ["First time on this computer", "Першы раз на гэтым камп’ютары"],
+  "Откройте на компьютере адрес ниже и установите сертификат телефона, там есть подсказка. Тогда браузер не будет предупреждать. Перед установкой сравните отпечаток.":
+    [
+      "Open the address below on the computer and install the phone's certificate; the page explains how. The browser will then stop warning. Compare the fingerprint before installing.",
+      "Адкрыйце на камп’ютары адрас ніжэй і ўсталюйце сертыфікат тэлефона, там ёсць падказка. Тады браўзер не будзе папярэджваць. Перад усталяваннем параўнайце адбітак.",
+    ],
+  "Пока компьютер подключён, PIN-код при возврате в приложение не спрашивается.": [
+    "While a computer is connected, returning to the app does not ask for the PIN.",
+    "Пакуль камп’ютар падключаны, PIN-код пры вяртанні ў праграму не пытаецца.",
+  ],
+  "Соединение зашифровано.": ["The connection is encrypted.", "Злучэнне зашыфравана."],
+  "Только в домашней сети: соединение не шифруется.": [
+    "Home network only: the connection is not encrypted.",
+    "Толькі ў хатняй сетцы: злучэнне не шыфруецца.",
+  ],
+  "Не удалось создать сертификат для защищённого соединения. Его можно выключить в настройках компьютера.":
+    [
+      "Could not make a certificate for the encrypted connection. It can be turned off in the computer settings.",
+      "Не ўдалося стварыць сертыфікат для абароненага злучэння. Яго можна выключыць у наладах камп’ютара.",
+    ],
+  "Защищённое соединение (HTTPS)": ["Encrypted connection (HTTPS)", "Абароненае злучэнне (HTTPS)"],
+  "Всё между телефоном и компьютером шифруется. На компьютер один раз ставится сертификат телефона, иначе браузер предупреждает.":
+    [
+      "Everything between the phone and the computer is encrypted. The phone's certificate is installed on the computer once, otherwise the browser warns.",
+      "Усё паміж тэлефонам і камп’ютарам шыфруецца. На камп’ютар адзін раз ставіцца сертыфікат тэлефона, інакш браўзер папярэджвае.",
+    ],
+  "Кредиты: закрытие с итогами плана и факта, штрафы, досрочное погашение в счёт следующих платежей":
+    [
+      "Loans: closing with totals of plan and fact, penalties, early repayment towards the next payments",
+      "Крэдыты: закрыццё з вынікамі плана і факта, штрафы, датэрміновае пагашэнне ў лік наступных плацяжоў",
+    ],
+  "Защищённое соединение с компьютером по HTTPS": [
+    "Encrypted connection to a computer over HTTPS",
+    "Абароненае злучэнне з камп’ютарам па HTTPS",
+  ],
 };
