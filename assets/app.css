@@ -4510,3 +4510,15 @@ label.check input {
 .pc-cert .pc-url {
   font-size: 16px;
 }
+/* a goal on several accounts */
+.goal-acc {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.goal-acc > small {
+  display: block;
+  margin-top: 2px;
+}
+.goal-acc .row b {
+  overflow-wrap: anywhere;
+}

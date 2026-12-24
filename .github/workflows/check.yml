@@ -53,6 +53,8 @@ jobs:
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"
         run: python3 tests/plans_ui_test.py
+      - name: "a goal on several accounts, editing its history"
+        run: python3 tests/goal_accounts_test.py
       - name: "recurring payments: date rules"
         run: node tests/recur_test.mjs
       - name: "recurring payments: calendar, paying, forecast, reminders"

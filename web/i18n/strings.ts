@@ -1666,16 +1666,11 @@ export const DICT: Record<string, [string, string]> = {
   ],
   "В архив": ["Archive", "У архіў"],
   "В архиве": ["Archived", "У архіве"],
-  "Валюта счёта изменилась: проверьте сумму цели.": [
-    "The account's currency changed: check the goal amount.",
-    "Валюта рахунку змянілася: праверце суму мэты.",
-  ],
   "Введите сумму": ["Enter an amount", "Увядзіце суму"],
   "Введите сумму больше нуля": ["Enter an amount above zero", "Увядзіце суму большую за нуль"],
   "Вернуть в работу": ["Reopen", "Вярнуць у працу"],
   Возобновить: ["Resume", "Узнавіць"],
   "Все активные цели": ["All active goals", "Усе актыўныя мэты"],
-  "Выделено всем целям": ["Set aside for all goals", "Выдзелена ўсім мэтам"],
   "Выделено со счёта": ["Set aside from the account", "Выдзелена з рахунку"],
   Выделить: ["Set aside", "Выдзеліць"],
   "Выделить со счёта": ["Set aside from the account", "Выдзеліць з рахунку"],
@@ -1739,11 +1734,6 @@ export const DICT: Record<string, [string, string]> = {
   ],
   Снять: ["Take out", "Зняць"],
   "Снять с цели": ["Take out of goal", "Зняць з мэты"],
-  "Со счётом: цель занимает часть его остатка, несколько целей не могут занять одни и те же деньги. Без счёта: вы сами записываете, сколько отложили; это не добавляет денег к капиталу.":
-    [
-      "With an account: the goal takes part of its balance, and several goals cannot take the same money. Without one: you record what you saved yourself; it adds nothing to net worth.",
-      "З рахункам: мэта займае частку яго астатку, некалькі мэт не могуць заняць адны і тыя ж грошы. Без рахунку: вы самі запісваеце, колькі адклалі; гэта не дадае грошай да капіталу.",
-    ],
   Срок: ["Deadline", "Тэрмін"],
   "Срок (необязательно)": ["Deadline (optional)", "Тэрмін (неабавязкова)"],
   "Срок в ближайшие 30 дней": ["Due in the next 30 days", "Тэрмін у бліжэйшыя 30 дзён"],
@@ -2865,5 +2855,50 @@ export const DICT: Record<string, [string, string]> = {
   "Защищённое соединение с компьютером по HTTPS": [
     "Encrypted connection to a computer over HTTPS",
     "Абароненае злучэнне з камп’ютарам па HTTPS",
+  ],
+  /* goals: several accounts */
+  "на счёте {sum}, свободно {free}": [
+    "{sum} on the account, {free} free",
+    "на рахунку {sum}, свабодна {free}",
+  ],
+  "другим целям {sum}": ["{sum} for other goals", "іншым мэтам {sum}"],
+  "Удалённых счетов: {n}. Уберите их в настройках цели.": [
+    "Deleted accounts: {n}. Take them off in the goal's settings.",
+    "Выдаленых рахункаў: {n}. Прыбярыце іх у наладах мэты.",
+  ],
+  "Пересчитано по текущему курсу: {rates}. Когда курс меняется, меняется и сумма цели.": [
+    "Converted at the current rate: {rates}. When the rate changes, so does the goal's amount.",
+    "Пералічана па бягучым курсе: {rates}. Калі курс мяняецца, мяняецца і сума мэты.",
+  ],
+  "Выделено со счетов": ["Set aside on accounts", "Выдзелена з рахункаў"],
+  Всё: ["All", "Усё"],
+  "в цели": ["in the goal", "у мэце"],
+  "Сразу выделить всё свободное на этих счетах": [
+    "Set aside everything free on these accounts now",
+    "Адразу выдзеліць усё свабоднае на гэтых рахунках",
+  ],
+  "Счета в {list} пересчитываются в {cur} по текущему курсу.": [
+    "Accounts in {list} are converted to {cur} at the current rate.",
+    "Рахункі ў {list} пералічваюцца ў {cur} па бягучым курсе.",
+  ],
+  "Можно выбрать несколько счетов в любых валютах. Цель занимает часть их остатка, несколько целей не могут занять одни и те же деньги. Без счёта: вы сами записываете, сколько отложили; это не добавляет денег к капиталу.":
+    [
+      "You can choose several accounts in any currencies. The goal takes a part of their balance; several goals cannot take the same money. Without an account you record what you put aside yourself; this adds no money to your net worth.",
+      "Можна выбраць некалькі рахункаў у любых валютах. Мэта займае частку іх астатку, некалькі мэт не могуць заняць адны і тыя ж грошы. Без рахунку: вы самі запісваеце, колькі адклалі; гэта не дадае грошай да капіталу.",
+    ],
+  "Валюта цели": ["Goal currency", "Валюта мэты"],
+  "Сначала освободите деньги цели на счёте «{acc}», потом убирайте его": [
+    "First release the goal's money on “{acc}”, then take the account off",
+    "Спачатку вызваліце грошы мэты на рахунку «{acc}», потым прыбірайце яго",
+  ],
+  /* goals: editing the history */
+  "Этой записи уже нет": ["This entry is gone already", "Гэтага запісу ўжо няма"],
+  "С такой датой или суммой отложенное уйдёт в минус": [
+    "With this date or amount the savings would go below zero",
+    "З такой датай або сумай адкладзенае пойдзе ў мінус",
+  ],
+  "Нажмите запись, чтобы изменить дату, сумму или комментарий.": [
+    "Tap an entry to change its date, amount or comment.",
+    "Націсніце запіс, каб змяніць дату, суму або каментарый.",
   ],
 };

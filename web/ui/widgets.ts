@@ -176,18 +176,21 @@ export function catSelect(value, cats, placeholder, on, canPick?) {
   return b;
 }
 /* accounts as tiles: the usual ones first, then by type, small types sharing a line */
-export function accSelect(value, on, { all = false, multi = false } = {}) {
-  const label = v => accLabel(v, all ? T("Все счета") : T("Выберите счёт"));
+export function accSelect(value, on, { all = false, multi = false, empty = "" } = {}) {
+  const label = v => accLabel(v, empty || (all ? T("Все счета") : T("Выберите счёт")));
+  /* a button keeps only text in its value: several accounts are remembered here */
+  let chosen = value || "";
   const b = picker("list", label(value), () => {
     const bal = balances(),
-      picked = new Set(accIds(b.value)),
+      picked = new Set(accIds(chosen)),
       set = v => {
         closePop();
+        chosen = v;
         b.value = v;
         b.firstChild.replaceChildren(label(v));
         on && on(v);
       };
-    const list = db.accounts.filter(a => (!a.gone && !a.hidden) || a.id === b.value);
+    const list = db.accounts.filter(a => (!a.gone && !a.hidden) || accIds(chosen).includes(a.id));
     const uses = {};
     db.tx.slice(-500).forEach(x => {
       uses[x.acc] = (uses[x.acc] || 0) + 1;
@@ -239,7 +242,7 @@ export function accSelect(value, on, { all = false, multi = false } = {}) {
             "button",
             {
               type: "button",
-              class: "leaf" + (b.value && b.value.length ? "" : " on"),
+              class: "leaf" + (chosen && chosen.length ? "" : " on"),
               onclick: () => set(""),
             },
             T("Все счета")

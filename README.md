@@ -58,6 +58,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/goal_accounts_test.py`: a goal on several accounts and currencies, editing its history.
 - `tests/loan_close_test.py`: closing, totals, penalties, principal paid ahead.
 - `tests/pc_https_test.py`: certificates checked by OpenSSL, Python and Chromium, the encrypted connection.
 - `tests/loan_interest_test.py`: one interest category for several loans, payments of two records.
@@ -202,7 +203,11 @@ a history of moves (money put aside, negative for taken out). Progress is never 
 
 - _independent_ goal: what its moves add up to; the money is somewhere in the accounts already, so it is not added to
   net worth;
-- _linked_ goal: its moves set aside part of one account's balance, in the account's currency. Moves of all goals of
+- _linked_ goal: its moves set aside parts of the balances of one or more accounts (`accs`), each move on one account
+  (`acc`) and in that account's currency. The goal has a currency of its own: what is held elsewhere is shown in it at
+  the current rates, so a change of a rate changes the progress, never the moves. A goal stored before 1.0.57 (one
+  `acc`, moves without an account) is read as a list of one. An account that still holds the goal's money cannot be
+  taken off; a deleted one can, and what it held is written off with a move. Moves of all goals of
   an account cannot exceed its balance when made; if money is spent later, every goal gets the same share of what is
   there (rounded down), so together they never show more than the balance. Transfers and expenses on the account are
   not contributions. Archived goals hold nothing; a deleted account shows as such and holds nothing.

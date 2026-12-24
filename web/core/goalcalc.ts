@@ -3,8 +3,8 @@
  * so tests/plan_test.mjs runs them directly in Node. Money is in integer minor units.
  *
  * Funding: a goal either keeps its own record of money put aside (contributions and withdrawals,
- * "independent"), or sets aside part of one account's balance ("linked"). Neither adds money:
- * the account balances stay the only source of net worth.
+ * "independent"), or sets aside parts of the balances of one or more accounts ("linked"). Neither adds
+ * money: the account balances stay the only source of net worth.
  */
 
 export type GoalStatus = "active" | "paused" | "completed" | "archived";
@@ -13,8 +13,10 @@ export interface GoalMove {
   id: string;
   /** YYYY-MM-DD */
   date: string;
-  /** minor units of the goal's currency (of the account's, when linked); withdrawals are negative */
+  /** minor units of the account's currency, of the goal's without an account; withdrawals are negative */
   amount: number;
+  /** the account the money is set aside on */
+  acc?: string;
   note?: string;
 }
 
@@ -32,8 +34,8 @@ export interface Goal {
   done?: string;
   status: GoalStatus;
   icon?: string;
-  /** linked account: the moves then set aside part of its balance */
-  acc?: string;
+  /** linked accounts, in any currencies: the moves then set aside parts of their balances */
+  accs?: string[];
   moves: GoalMove[];
 }
 
@@ -43,6 +45,10 @@ export const movesTotal = (g: Pick<Goal, "moves">): number =>
     0,
     (g.moves || []).reduce((s, m) => s + m.amount, 0)
   );
+
+/** What is put aside on one account; on all of them (or without any) when none is named. */
+export const heldOn = (g: Pick<Goal, "moves">, acc?: string): number =>
+  movesTotal(acc === undefined ? g : { moves: (g.moves || []).filter(m => m.acc === acc) });
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const parse = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
@@ -165,8 +171,8 @@ export function measure(g: Goal, saved: number, today: string): Progress {
  * spent), every goal gets the same share of what is there, rounded down, so the goals together
  * never show more than the balance. Returns goal id → amount, in the account's currency.
  */
-export function covered(goals: Goal[], balance: number): Record<string, number> {
-  const asked = goals.map(g => [g.id, movesTotal(g)] as const),
+export function covered(goals: Goal[], balance: number, acc?: string): Record<string, number> {
+  const asked = goals.map(g => [g.id, heldOn(g, acc)] as const),
     total = asked.reduce((s, [, a]) => s + a, 0),
     have = Math.max(0, balance),
     out: Record<string, number> = {};
@@ -176,9 +182,14 @@ export function covered(goals: Goal[], balance: number): Record<string, number> 
 }
 
 /** What can still be set aside from an account: its balance less what the other goals hold. */
-export function freeToAllocate(goals: Goal[], balance: number, except?: string): number {
+export function freeToAllocate(
+  goals: Goal[],
+  balance: number,
+  except?: string,
+  acc?: string
+): number {
   return Math.max(
     0,
-    balance - goals.filter(g => g.id !== except).reduce((s, g) => s + movesTotal(g), 0)
+    balance - goals.filter(g => g.id !== except).reduce((s, g) => s + heldOn(g, acc), 0)
   );
 }

@@ -1,9 +1,10 @@
 import { late, provide } from "../late";
-import { N, T } from "../i18n";
+import { LOCALE, N, T } from "../i18n";
 import { ru } from "../core/util";
 import { A, S, aname, balances, db, money, today } from "../core/model";
 import {
   type Goal,
+  type GoalMove,
   type GoalStatus,
   accountShare,
   addMove,
@@ -13,16 +14,20 @@ import {
   exchange,
   deleteGoal,
   dropMove,
-  goalAccount,
+  editMove,
+  goalAccs,
   goalById,
   goalProgress,
   goals,
+  liveAccs,
   moveGoal,
+  moveValue,
   saveGoal,
   setStatus,
 } from "../core/goals";
-import { movesTotal } from "../core/goalcalc";
+import { heldOn, movesTotal } from "../core/goalcalc";
 import { card, closeSheet, confirmBox, el, section, select, sheet, toast } from "../ui/dom";
+import { accSelect } from "../ui/widgets";
 import { save } from "../data/storage";
 
 provide({
@@ -70,9 +75,15 @@ const when = (g: Goal, p: ReturnType<typeof goalProgress>) =>
         ? T("До ") + ru(g.date) + " · " + T("дней: ") + p.daysLeft
         : T("Без срока");
 
+/** Where the money of a goal is, in a few words. */
+const places = (g: Goal) => {
+  const l = goalAccs(g),
+    name = (id: string) => (A[id] && !A[id].gone ? aname(id) : T("счёт удалён"));
+  return l.length > 2 ? T("Счетов: ") + l.length : l.map(name).join(", ");
+};
+
 function goalRow(g: Goal, bal: Record<string, number>) {
-  const p = goalProgress(g, bal),
-    a = goalAccount(g);
+  const p = goalProgress(g, bal);
   return el(
     "div",
     {
@@ -97,7 +108,7 @@ function goalRow(g: Goal, bal: Record<string, number>) {
           " · " +
           when(g, p) +
           (g.status === "paused" ? " · " + T("На паузе") : "") +
-          (g.acc ? " · " + (a ? a.name : T("счёт удалён")) : "")
+          (goalAccs(g).length ? " · " + places(g) : "")
       )
     )
   );
@@ -192,14 +203,105 @@ export function goalsScreen(v: HTMLElement) {
     );
 }
 
-/** One goal: numbers, account share, actions and history. */
+/** What the goal holds on each of its accounts, and what of it the accounts really have. */
+function accountsCard(g: Goal, accs: string[], bal: Record<string, number>) {
+  const gone = accs.filter(id => !A[id] || A[id].gone),
+    here = accs.filter(id => !gone.includes(id)),
+    other = [...new Set(here.map(id => A[id].cur))].filter(c => c !== g.cur),
+    shares = here.map(id => [id, accountShare(id, bal)] as const);
+  return card(
+    ...shares.map(([id, sh]) => {
+      const cur = A[id].cur,
+        mine = sh.covered[g.id] || 0;
+      return el(
+        "div",
+        { class: "goal-acc" },
+        el(
+          "div",
+          { class: "row" },
+          el("b", { class: "grow" }, aname(id)),
+          el(
+            "b",
+            {},
+            money(mine, cur),
+            cur === g.cur ? null : el("small", {}, " ≈ " + money(exchange(mine, cur, g.cur), g.cur))
+          )
+        ),
+        el(
+          "small",
+          {},
+          T("на счёте {sum}, свободно {free}", {
+            sum: money(sh.balance, cur),
+            free: money(sh.free, cur),
+          }) +
+            (sh.allocated > heldOn(g, id)
+              ? " · " + T("другим целям {sum}", { sum: money(sh.allocated - heldOn(g, id), cur) })
+              : "")
+        ),
+        sh.short
+          ? el(
+              "small",
+              { class: "out" },
+              T(
+                "На счёте меньше, чем выделено целям: каждая цель показывает свою долю того, что есть."
+              )
+            )
+          : null
+      );
+    }),
+    gone.length
+      ? el(
+          "p",
+          { class: "out" },
+          accs.length > 1
+            ? T("Удалённых счетов: {n}. Уберите их в настройках цели.", { n: gone.length })
+            : T("Счёт этой цели удалён. Выберите другой счёт или отвяжите цель в настройках цели.")
+        )
+      : null,
+    other.length
+      ? el(
+          "small",
+          { class: "plan-note" },
+          T("Пересчитано по текущему курсу: {rates}. Когда курс меняется, меняется и сумма цели.", {
+            rates: other
+              .map(c => {
+                /* the dearer currency first: "1 USD = 3", not "1 BYN = 0.33" */
+                const r = (db.rates[c] || 1) / (db.rates[g.cur] || 1),
+                  [a, b] = r < 1 ? [g.cur, c] : [c, g.cur];
+                return (
+                  "1 " +
+                  a +
+                  " = " +
+                  Math.max(r, 1 / r).toLocaleString(LOCALE, { maximumFractionDigits: 4 }) +
+                  " " +
+                  b
+                );
+              })
+              .join(", "),
+          })
+        )
+      : null,
+    el(
+      "small",
+      { class: "plan-note" },
+      T("Переводы и расходы по счёту не считаются взносами: выделяйте деньги цели сами.")
+    )
+  );
+}
+
+/** One goal: numbers, account shares, actions and history. */
 function goalScreen(v: HTMLElement, g: Goal) {
   const bal = balances(),
     p = goalProgress(g, bal),
-    a = goalAccount(g),
+    accs = goalAccs(g),
+    linked = accs.length > 0,
+    several = accs.length > 1,
     rows: [string, string][] = [
       [T("Цель"), money(p.target, g.cur)],
-      [g.acc ? T("Выделено со счёта") : T("Отложено"), money(p.saved, g.cur)],
+      [
+        several ? T("Выделено со счетов") : linked ? T("Выделено со счёта") : T("Отложено"),
+        money(p.saved, g.cur),
+      ],
       [T("Осталось"), money(p.remaining, g.cur)],
       [T("Выполнено"), pct(p.percent)],
       [
@@ -233,14 +335,14 @@ function goalScreen(v: HTMLElement, g: Goal) {
       ? el(
           "button",
           { class: "main", onclick: () => moveForm(g, 1) },
-          g.acc ? T("Выделить") : T("Пополнить")
+          linked ? T("Выделить") : T("Пополнить")
         )
       : null,
-    canTake(g) > 0
+    (linked ? liveAccs(g).some(id => heldOn(g, id) > 0) : canTake(g) > 0)
       ? el(
           "button",
           { class: "sec", onclick: () => moveForm(g, -1) },
-          g.acc ? T("Освободить") : T("Снять")
+          linked ? T("Освободить") : T("Снять")
         )
       : null
   );
@@ -283,52 +385,7 @@ function goalScreen(v: HTMLElement, g: Goal) {
       actions
     )
   );
-  if (g.acc) {
-    if (!a)
-      v.append(
-        card(
-          el(
-            "p",
-            { class: "out" },
-            T("Счёт этой цели удалён. Выберите другой счёт или отвяжите цель в настройках цели.")
-          )
-        )
-      );
-    else {
-      const sh = accountShare(a.id, bal);
-      v.append(
-        section(T("Счёт")),
-        card(
-          el(
-            "table",
-            { class: "kv" },
-            ...[
-              [aname(a.id), money(sh.balance, a.cur)],
-              [T("Выделено всем целям"), money(sh.allocated, a.cur)],
-              [T("Свободно"), money(sh.free, a.cur)],
-            ].map(([k, x]) => el("tr", {}, el("td", {}, k), el("td", {}, x)))
-          ),
-          sh.short
-            ? el(
-                "p",
-                { class: "out" },
-                T(
-                  "На счёте меньше, чем выделено целям: каждая цель показывает свою долю того, что есть."
-                )
-              )
-            : null,
-          a.cur !== g.cur
-            ? el("p", { class: "out" }, T("Валюта счёта изменилась: проверьте сумму цели."))
-            : null,
-          el(
-            "small",
-            { class: "plan-note" },
-            T("Переводы и расходы по счёту не считаются взносами: выделяйте деньги цели сами.")
-          )
-        )
-      );
-    }
-  }
+  if (linked) v.append(section(several ? T("Счета") : T("Счёт")), accountsCard(g, accs, bal));
   v.append(
     section(T("Управление")),
     card(
@@ -394,33 +451,50 @@ function goalScreen(v: HTMLElement, g: Goal) {
   else
     v.append(
       card(
+        el(
+          "small",
+          { class: "plan-note" },
+          T("Нажмите запись, чтобы изменить дату, сумму или комментарий.")
+        ),
         ...[...g.moves].reverse().map(m =>
           el(
             "div",
-            { class: "row item" },
+            { class: "row item tap", onclick: () => moveForm(g, m.amount > 0 ? 1 : -1, m) },
             el(
               "div",
               { class: "grow" },
               el("div", {}, ru(m.date)),
-              m.note ? el("small", {}, m.note) : null
+              m.note || (several && m.acc)
+                ? el(
+                    "small",
+                    {},
+                    [several && m.acc ? aname(m.acc) : "", m.note].filter(Boolean).join(" · ")
+                  )
+                : null
             ),
             el(
               "b",
               { class: m.amount > 0 ? "in" : "out" },
-              (m.amount > 0 ? "+" : "−") + money(Math.abs(m.amount), g.cur)
+              (m.amount > 0 ? "+" : "−") +
+                money(Math.abs(m.amount), (m.acc && A[m.acc]?.cur) || g.cur),
+              m.acc && A[m.acc] && A[m.acc].cur !== g.cur
+                ? el("small", {}, " ≈ " + money(Math.abs(moveValue(g, m)), g.cur))
+                : null
             ),
             el(
               "button",
               {
                 class: "link",
                 ariaLabel: T("Удалить"),
-                onclick: () =>
+                onclick: e => {
+                  e.stopPropagation();
                   confirmBox(T("Удалить эту запись из истории цели?"), () => {
                     const why = dropMove(g, m.id);
                     if (why) return toast(T(why));
                     save();
                     late.draw();
-                  }),
+                  });
+                },
               },
               "✕"
             )
@@ -430,37 +504,87 @@ function goalScreen(v: HTMLElement, g: Goal) {
     );
 }
 
-/** Money put aside (sign 1) or taken out (−1). */
-function moveForm(g: Goal, sign: 1 | -1) {
-  const limit = sign > 0 ? canAdd(g) : canTake(g),
+/** Money put aside (sign 1) or taken out (−1), on one of the goal's accounts; or a change of `old`. */
+function moveForm(g: Goal, sign: 1 | -1, old?: GoalMove) {
+  const accs = liveAccs(g),
+    limitOf = (id?: string) =>
+      (sign > 0 ? canAdd(g, id) : canTake(g, id)) + (old ? Math.abs(old.amount) : 0),
+    worth = (id: string) => exchange(limitOf(id), A[id].cur, "BYN"),
+    linked = accs.length > 0;
+  /* the account with the most to give */
+  let acc: string | undefined = old ? old.acc : [...accs].sort((a, b) => worth(b) - worth(a))[0];
+  const curOf = () => (acc && A[acc] ? A[acc].cur : g.cur),
     amount = el("input", {
-      placeholder: T("Сумма") + ", " + g.cur,
       inputMode: "decimal",
       ariaLabel: T("Сумма"),
+      value: old ? String(Math.abs(old.amount) / 100).replace(".", ",") : "",
     }),
-    date = el("input", { type: "date", value: today, max: today, ariaLabel: T("Дата") }),
+    date = el("input", {
+      type: "date",
+      value: old?.date || today,
+      max: today,
+      ariaLabel: T("Дата"),
+    }),
     note = el("input", {
       placeholder: T("Комментарий"),
       maxLength: 80,
       ariaLabel: T("Комментарий"),
+      value: old?.note || "",
     }),
+    limit = el("small", { class: "grow" }),
+    whole = el(
+      "button",
+      {
+        type: "button",
+        class: "link",
+        onclick: () => {
+          amount.value = String(limitOf(acc) / 100).replace(".", ",");
+          tell();
+        },
+      },
+      T("Всё")
+    ),
+    same = el("small", { class: "plan-note" }),
     error = el("p", { class: "out", hidden: true, role: "alert" });
+  const tell = () => {
+    const cur = curOf(),
+      max = limitOf(acc),
+      k = parseAmount(amount.value);
+    amount.placeholder = T("Сумма") + ", " + cur;
+    limit.textContent = isFinite(max)
+      ? (sign > 0 ? T("Свободно на счёте: ") : T("Можно снять: ")) + money(max, cur)
+      : "";
+    whole.hidden = !(isFinite(max) && max > 0);
+    same.textContent =
+      cur !== g.cur && k > 0
+        ? "≈ " + money(exchange(k, cur, g.cur), g.cur) + " " + T("в цели")
+        : "";
+  };
+  amount.oninput = tell;
+  tell();
   sheet(
-    sign > 0
-      ? g.acc
-        ? T("Выделить со счёта")
-        : T("Пополнить цель")
-      : g.acc
-        ? T("Освободить")
-        : T("Снять с цели"),
-    isFinite(limit)
-      ? el(
-          "small",
-          {},
-          (sign > 0 ? T("Свободно на счёте: ") : T("Можно снять: ")) + money(limit, g.cur)
+    old
+      ? T("Изменить запись") + (acc ? " · " + aname(acc) : "")
+      : sign > 0
+        ? linked
+          ? T("Выделить со счёта")
+          : T("Пополнить цель")
+        : linked
+          ? T("Освободить")
+          : T("Снять с цели"),
+    accs.length > 1 && !old
+      ? select(
+          acc,
+          accs.map(id => [id, aname(id) + " · " + money(limitOf(id), A[id].cur)]),
+          id => {
+            acc = id;
+            tell();
+          }
         )
       : null,
+    el("div", { class: "row" }, limit, whole),
     amount,
+    same,
     date,
     note,
     error,
@@ -472,7 +596,9 @@ function moveForm(g: Goal, sign: 1 | -1) {
           const k = parseAmount(amount.value),
             why = !(k > 0)
               ? N("Введите сумму больше нуля")
-              : addMove(g, sign * k, date.value, note.value);
+              : old
+                ? editMove(g, old.id, sign * k, date.value, note.value)
+                : addMove(g, sign * k, date.value, note.value, acc);
           if (why) {
             error.textContent = T(why);
             error.hidden = false;
@@ -525,20 +651,39 @@ export function goalForm(g?: Goal) {
       : el("input", { placeholder: T("Уже отложено (необязательно)"), inputMode: "decimal" }),
     error = el("p", { class: "out", hidden: true, role: "alert" });
   let cur = g?.cur || "BYN",
-    acc = g?.acc || "";
+    /* a goal's currency follows its first account until it is chosen */
+    curSet = !!g,
+    accs: string[] = g ? goalAccs(g) : [];
   const curs = Object.keys(db.cur || { BYN: 1 }).map(c => [c, c]);
-  const accounts = [
-    ["", T("Без счёта: веду сам")],
-    ...db.accounts
-      .filter(a => !a.gone || a.id === acc)
-      .map(a => [a.id, aname(a.id) + " · " + a.cur]),
-  ];
-  const curBox = el(
-    "div",
-    { hidden: !!acc },
-    el("small", {}, T("Валюта")),
-    select(cur, curs, x => (cur = x))
-  );
+  const curPick = select(cur, curs, x => {
+      cur = x;
+      curSet = true;
+      about();
+    }),
+    note = el("small", { class: "plan-note" }),
+    all = el("input", { type: "checkbox" }),
+    allBox = el("label", { class: "check" }, all, T("Сразу выделить всё свободное на этих счетах"));
+  const about = () => {
+    const other = [...new Set(accs.filter(id => A[id]).map(id => A[id].cur))].filter(
+      c => c !== cur
+    );
+    note.textContent = other.length
+      ? T("Счета в {list} пересчитываются в {cur} по текущему курсу.", {
+          list: other.join(", "),
+          cur,
+        })
+      : "";
+    if (g) allBox.hidden = true;
+    else {
+      allBox.hidden = !accs.length;
+      /* with several accounts one sum would not say which of them it is on */
+      first.hidden = accs.length > 1 || (accs.length === 1 && all.checked);
+      first.placeholder =
+        T("Уже отложено (необязательно)") + (accs.length === 1 ? ", " + A[accs[0]].cur : "");
+    }
+  };
+  all.onchange = about;
+  about();
   sheet(
     g ? T("Изменить цель") : T("Новая цель"),
     el("div", { class: "row" }, emoji, name),
@@ -550,18 +695,29 @@ export function goalForm(g?: Goal) {
       el("label", { class: "field" }, el("small", {}, T("Срок (необязательно)")), date)
     ),
     el("small", {}, T("Где лежат деньги")),
-    select(acc, accounts, x => {
-      acc = x;
-      curBox.hidden = !!x;
-    }),
+    accSelect(
+      accs,
+      x => {
+        accs = [].concat(x || []);
+        if (!curSet && accs.length) {
+          cur = curPick.value = A[accs[0]].cur;
+          curPick.firstChild.textContent = cur;
+        }
+        about();
+      },
+      { multi: true, empty: T("Без счёта: веду сам") }
+    ),
     el(
       "small",
       { class: "plan-note" },
       T(
-        "Со счётом: цель занимает часть его остатка, несколько целей не могут занять одни и те же деньги. Без счёта: вы сами записываете, сколько отложили; это не добавляет денег к капиталу."
+        "Можно выбрать несколько счетов в любых валютах. Цель занимает часть их остатка, несколько целей не могут занять одни и те же деньги. Без счёта: вы сами записываете, сколько отложили; это не добавляет денег к капиталу."
       )
     ),
-    curBox,
+    el("small", {}, T("Валюта цели")),
+    curPick,
+    note,
+    allBox,
     first,
     error,
     el(
@@ -574,18 +730,29 @@ export function goalForm(g?: Goal) {
               desc: desc.value,
               icon: emoji.value,
               target: parseAmount(target.value),
-              cur: acc && A[acc] ? A[acc].cur : cur,
+              cur,
               date: date.value,
-              acc,
+              accs,
             },
-            start = first && first.value.trim() ? parseAmount(first.value) : 0,
+            start = first && !first.hidden && first.value.trim() ? parseAmount(first.value) : 0,
             problems = checkGoal(input);
-          if (first && first.value.trim() && !(start > 0))
+          if (first && !first.hidden && first.value.trim() && !(start > 0))
             problems.push(N("Введите сумму больше нуля"));
-          if (g && g.acc !== acc && movesTotal(g) > 0)
-            problems.push(N("Сначала освободите выделенные деньги, потом меняйте счёт"));
-          if (problems.length) {
-            error.textContent = problems.map(x => T(x)).join(". ");
+          const said = problems.map(x => T(x)),
+            had = g ? goalAccs(g) : [],
+            stuck = had.filter(
+              id => A[id] && !A[id].gone && !accs.includes(id) && heldOn(g, id) > 0
+            );
+          if (stuck.length)
+            said.push(
+              T("Сначала освободите деньги цели на счёте «{acc}», потом убирайте его", {
+                acc: aname(stuck[0]),
+              })
+            );
+          else if (g && !had.length && accs.length && movesTotal(g) > 0)
+            said.push(T("Сначала освободите выделенные деньги, потом меняйте счёт"));
+          if (said.length) {
+            error.textContent = said.join(". ");
             error.hidden = false;
             return;
           }
@@ -599,6 +766,11 @@ export function goalForm(g?: Goal) {
               return;
             }
           }
+          if (!g && all.checked)
+            for (const id of made.accs) {
+              const free = canAdd(made, id);
+              if (free > 0) addMove(made, free, today, "", id);
+            }
           save();
           closeSheet();
           S.goal = made.id;

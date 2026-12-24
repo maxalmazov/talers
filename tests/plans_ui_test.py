@@ -94,27 +94,27 @@ def goals_ui(b):
         g.evaluate("S.goal='';draw()")
         g.click("text=＋ Новая цель")
         sheet_fill(g, {"Название": name, "Сумма цели": "3000"})
-        choose(g, 0, "Card")
+        g.locator("#sheet .pick").first.click(); g.locator("#pop .acc-pick button", has_text="Card").click(); g.click("#pop button.main")
         if amount:
-            sheet_fill(g, {"Уже отложено (необязательно)": amount})
+            sheet_fill(g, {"Уже отложено (необязательно), BYN": amount})
         g.click("#sheet .main"); g.wait_for_timeout(150)
         if name == "Ремонт":
             assert "нет столько свободных денег" in g.inner_text("#sheet"), "second goal over-allocates"
             assert g.evaluate("db.goals.length") == 2, "a refused goal is not kept"
-            sheet_fill(g, {"Уже отложено (необязательно)": "500"}); g.click("#sheet .main"); g.wait_for_timeout(150)
+            sheet_fill(g, {"Уже отложено (необязательно), BYN": "500"}); g.click("#sheet .main"); g.wait_for_timeout(150)
     share = g.evaluate("accountShare('card')")
     assert [share["balance"], share["allocated"], share["free"], share["short"]] == [200000, 200000, 0, False], share
     # money spent from the account: the goals share what is left, never more than the balance
     g.evaluate("db.tx.push({id:'spent',date:'2026-11-10',t:3,type:1,acc:'card',cat:'food',amt:100000,byn:100000,note:''});index();save()")
-    saved = g.evaluate("db.goals.filter(x=>x.acc==='card').map(x=>goalProgress(x).saved)")
+    saved = g.evaluate("db.goals.filter(x=>x.accs.includes('card')).map(x=>goalProgress(x).saved)")
     assert sum(saved) <= 100000 and saved == [75000, 25000], saved
     assert g.evaluate(worth) == before - 100000, "net worth changes only by the expense, never by goals"
     # a transfer between accounts is not a contribution
     g.evaluate("db.tx.push({id:'tr',date:'2026-11-11',t:4,type:2,acc:'usd',to:'card',amt:10000,byn:30000,toAmt:30000,note:''});index();save()")
-    assert g.evaluate("db.goals.filter(x=>x.acc==='card').map(x=>x.moves.length)") == [1, 1]
+    assert g.evaluate("db.goals.filter(x=>x.accs.includes('card')).map(x=>x.moves.length)") == [1, 1]
     # a deleted account: the goal says so and holds nothing
     g.evaluate("A.card.gone=true;db.accounts.find(a=>a.id==='card').gone=true;save()")
-    assert g.evaluate("db.goals.filter(x=>x.acc==='card').map(x=>goalProgress(x).saved)") == [0, 0]
+    assert g.evaluate("db.goals.filter(x=>x.accs.includes('card')).map(x=>goalProgress(x).saved)") == [0, 0]
     g.evaluate("S.goal=db.goals[1].id;draw()")
     assert "Счёт этой цели удалён" in g.inner_text("main")
     g.evaluate("A.card.gone=false;db.accounts.find(a=>a.id==='card').gone=false;save()")
