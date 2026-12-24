@@ -141,6 +141,7 @@ export function statsScreen(v) {
             },
             (kind === EXP ? T("Расходы") : T("Доходы")) + " ⇄"
           ),
+          ...lookPills(S.chart),
           S.acc
             ? pill(accIds(S.acc).map(aname).join(", "), () => {
                 S.acc = "";
@@ -174,6 +175,30 @@ export function canPeriod() {
     (S.tab === "stats" && !!S.open)
   );
 }
+/** Buttons over a ready chart that change its look: ring or circle, all parts or the main ones. */
+export function lookPills(id: string) {
+  const flip = (key: string, text: string) =>
+      el(
+        "button",
+        {
+          class: "pill",
+          onclick: () => {
+            if (db[key]) delete db[key];
+            else db[key] = true;
+            late.save();
+            late.draw();
+          },
+        },
+        text + " ⇄"
+      ),
+    out = [];
+  if (id === "donut" || id === "accounts")
+    out.push(flip("pieFull", db.pieFull ? T("Круг") : T("Кольцо")));
+  if (["stack", "share", "acccat", "acctime", "wdcat"].includes(id))
+    out.push(flip("joinSmall", db.joinSmall ? T("Главные и остальное") : T("Показаны все")));
+  return out;
+}
+
 export function periodSheet() {
   if (
     (S.tab === "records" && (S.sub === "cal" || S.sub === "months")) ||

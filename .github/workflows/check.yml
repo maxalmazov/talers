@@ -55,6 +55,8 @@ jobs:
         run: python3 tests/plans_ui_test.py
       - name: "a goal on several accounts, editing its history"
         run: python3 tests/goal_accounts_test.py
+      - name: "charts: the circle, all categories, putting some together"
+        run: python3 tests/charts_test.py
       - name: "recurring payments: date rules"
         run: node tests/recur_test.mjs
       - name: "recurring payments: calendar, paying, forecast, reminders"

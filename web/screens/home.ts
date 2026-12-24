@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { COLORS, EXP, INC, MONTHS, WD, iso, parseD, ru } from "../core/util";
+import { COLORS, colorAt, EXP, INC, MONTHS, WD, iso, parseD, ru } from "../core/util";
 import {
   C,
   S,
@@ -394,8 +394,8 @@ export function weekBlock() {
     );
   if (!list.length) return card(head, el("small", {}, T("Нет расходов за эти дни")));
   const ranked = group(list, x => root(x.cat)).map(x => x[0]),
-    top = ranked.length > 7 ? ranked.slice(0, 6) : ranked,
-    keys = ranked.length > 7 ? [...top, null] : top;
+    top = db.joinSmall && ranked.length > 7 ? ranked.slice(0, 6) : ranked,
+    keys = top.length < ranked.length ? [...top, null] : top;
   const data = match =>
     days.map(
       d => list.reduce((s, x) => (x.date === d && match(x) ? s + x.byn : s), 0) / 100 || null
@@ -403,7 +403,7 @@ export function weekBlock() {
   const sets = w.color
     ? keys.map((k, i) => ({
         label: k === null ? T("Другое") : cname(k),
-        backgroundColor: COLORS[i % 16],
+        backgroundColor: colorAt(i),
         data: data(x => (k === null ? !top.includes(root(x.cat)) : root(x.cat) === k)),
       }))
     : [{ label: T("Расход"), backgroundColor: COLORS[0], data: data(() => true) }];

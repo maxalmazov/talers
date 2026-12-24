@@ -1,7 +1,7 @@
 import { N, T } from "../i18n";
 import {
   $,
-  COLORS,
+  colorAt,
   EXP,
   INC,
   MONTHS,
@@ -12,6 +12,7 @@ import {
   ru,
   structuredCopy,
   uid,
+  REST_COLOR,
 } from "../core/util";
 import {
   C,
@@ -31,7 +32,21 @@ import {
 import { pbounds, pkey, sum, ybounds } from "../core/period";
 import { closeSheet, confirmBox, el, sheet } from "../ui/dom";
 import { counted } from "../screens/accounts-edit";
-import { DATAS, DIMS, MEASURES, TYPES, WDAY, customData, newChart } from "../screens/builder-data";
+import {
+  DATAS,
+  DIMS,
+  MEASURES,
+  TYPES,
+  WDAY,
+  chartSets,
+  customData,
+  isSliced,
+  mergeDim,
+  mergeOptions,
+  newChart,
+  splitOf,
+  upToDate,
+} from "../screens/builder-data";
 import { SCREENS, TABS, draw } from "../main";
 import {
   pcBlank,
@@ -79,7 +94,8 @@ export const pcCss = n => getComputedStyle(document.body).getPropertyValue(n).tr
 export function pcConfig(config) {
   const ink = pcCss("--mute"),
     grid = pcCss("--line"),
-    round = ["doughnut", "polarArea", "radar"].includes(config.type),
+    sliced = config.type === "doughnut" || config.type === "pie",
+    round = sliced || ["polarArea", "radar"].includes(config.type),
     o = (config.options ??= {});
   Object.assign(o, { responsive: true, maintainAspectRatio: false, color: ink });
   if (!round) {
@@ -91,13 +107,13 @@ export function pcConfig(config) {
   o.plugins = {
     legend: {
       display: round || config.data.datasets.length > 1,
-      position: config.type === "doughnut" ? "right" : "bottom",
+      position: sliced ? "right" : "bottom",
       labels: { color: ink, usePointStyle: true, boxWidth: 8, boxHeight: 8 },
     },
     tooltip: {
       callbacks: {
         label: i =>
-          (config.type === "doughnut" ? i.label : i.dataset.label || i.label) +
+          (sliced ? i.label : i.dataset.label || i.label) +
           ": " +
           (config.count ? i.raw : money((i.raw || 0) * 100)),
       },
@@ -181,22 +197,22 @@ export const PC_READY = {
           d.month.filter(x => x.type === EXP),
           x => root(x.cat)
         ),
-        top = c.slice(0, 9),
-        rest = c.slice(9).reduce((s, x) => s + x[1], 0);
+        top = c.slice(0, db.joinSmall ? 7 : c.length),
+        rest = c.slice(top.length).reduce((s, x) => s + x[1], 0);
       return {
-        type: "doughnut",
+        type: db.pieFull ? "pie" : "doughnut",
         data: {
           labels: [...top.map(x => cname(x[0])), ...(rest ? [T("Остальное")] : [])],
           datasets: [
             {
               data: [...top.map(x => x[1] / 100), ...(rest ? [rest / 100] : [])],
-              backgroundColor: COLORS,
+              backgroundColor: [...top.map((x, i) => colorAt(i)), ...(rest ? [REST_COLOR] : [])],
               borderWidth: 0,
               hoverOffset: 10,
             },
           ],
         },
-        options: { cutout: "68%" },
+        options: db.pieFull ? {} : { cutout: "68%" },
       };
     },
   ],
@@ -251,7 +267,7 @@ export const PC_READY = {
             {
               label: T("Баланс"),
               data: l.map(x => x[1] / 100),
-              backgroundColor: l.map((x, i) => COLORS[i % 16]),
+              backgroundColor: l.map((x, i) => colorAt(i)),
               ...pcRound,
             },
           ],
@@ -350,7 +366,7 @@ export const PC_READY = {
             {
               label: T("Расходы"),
               data: c.map(x => x[1] / 100),
-              backgroundColor: c.map((x, i) => COLORS[i % 16]),
+              backgroundColor: c.map((x, i) => colorAt(i)),
               ...pcRound,
             },
           ],
@@ -543,7 +559,10 @@ export const pcNewWidget = () => ({
   split: "",
   type: "bar",
   sort: "value",
-  top: "10",
+  top: "0",
+  partTop: "0",
+  rest: "join",
+  merge: [],
   f: pcBlank(),
 });
 export function pcRange(w) {
@@ -567,6 +586,10 @@ export function pcWidgetData(w) {
     split: w.split,
     sort: w.sort,
     top: w.top,
+    type: w.type,
+    partTop: w.partTop,
+    rest: w.rest,
+    merge: w.merge,
     range: pcRange(w),
     list: db.tx.filter(x => all(x) && own(x)),
   });
@@ -611,38 +634,11 @@ export function pcPlot(box, w, d) {
     );
     return null;
   }
-  const round = ["donut", "polar", "radar"].includes(w.type),
-    type =
-      { donut: "doughnut", polar: "polarArea", radar: "radar", line: "line", area: "line" }[
-        w.type
-      ] || "bar";
-  const sets =
-    (w.type === "donut" || w.type === "polar") && d.series.length > 1
-      ? [
-          {
-            label: T("Всего"),
-            data: d.labels.map((x, i) => Math.abs(d.series.reduce((s, p) => s + p.data[i], 0))),
-          },
-        ]
-      : d.series.map(p => ({
-          label: p.name,
-          data: w.type === "donut" || w.type === "polar" ? p.data.map(Math.abs) : p.data,
-        }));
-  sets.forEach((s, i) => {
-    const one =
-      type === "doughnut" || type === "polarArea" || (type === "bar" && sets.length === 1);
-    s.backgroundColor = one
-      ? s.data.map((x, j) => COLORS[j % 16])
-      : COLORS[i % 16] + (w.type === "area" || w.type === "radar" ? "44" : "");
+  const { type, round, sets } = chartSets(w, d);
+  for (const s of sets) {
     if (type === "bar") Object.assign(s, pcRound);
-    if (type === "line" || type === "radar") {
-      s.borderColor = COLORS[i % 16];
-      s.backgroundColor = COLORS[i % 16] + "44";
-      s.fill = w.type !== "line";
-      s.tension = 0.3;
-      s.pointRadius = d.labels.length > 40 ? 0 : 3;
-    }
-  });
+    if (type === "line") s.tension = 0.3;
+  }
   const canvas = el("canvas");
   box.append(canvas);
   const config = pcConfig({
@@ -898,7 +894,7 @@ export function pcBoard(v) {
 }
 /* the settings of one chart beside its live preview */
 export function pcEditor(source?) {
-  const w = source ? structuredCopy(source) : pcNewWidget();
+  const w = source ? structuredCopy(upToDate(source)) : pcNewWidget();
   w.f = { ...pcBlank(), ...w.f };
   const side = el("div", { class: "pc-form" }),
     box = el("div", { class: "box", style: "height:420px" }),
@@ -916,16 +912,45 @@ export function pcEditor(source?) {
   };
   const dims = Object.entries(DIMS).map(([k, x]) => [k, x[0]]),
     entries = o => Object.entries(o);
+  /* the editor is a window itself: the values are ticked in place */
+  const mergeBox = () => {
+    const name = el("summary", {}, T("Объединить: ") + (w.merge.length || T("ничего")));
+    return el(
+      "details",
+      { class: "pc-merge" },
+      name,
+      ...mergeOptions(w).map(([k, label]) =>
+        el(
+          "label",
+          { class: "check" },
+          el("input", {
+            type: "checkbox",
+            checked: w.merge.includes(k),
+            onchange: e => {
+              w.merge = e.target.checked ? [...w.merge, k] : w.merge.filter(x => x !== k);
+              name.textContent = T("Объединить: ") + (w.merge.length || T("ничего"));
+              preview();
+            },
+          }),
+          label
+        )
+      )
+    );
+  };
   const form = () => {
     const pick = (name, key, options, again?) =>
       pcField(
         name,
         pcSel(w[key], options, v => {
+          const was = mergeDim(w);
           w[key] = v;
+          if (mergeDim(w) !== was) w.merge = [];
           if (again) form();
           preview();
         })
       );
+    const split = splitOf(w),
+      counts = [["0", T("Все")], ...["5", "10", "20", "50"].map(n => [n, n])];
     side.replaceChildren(
       pcField(
         T("Название графика"),
@@ -933,11 +958,11 @@ export function pcEditor(source?) {
       ),
       pick(T("Что считать"), "data", entries(DATAS), true),
       pick(T("Как считать"), "measure", entries(MEASURES)),
-      pick(T("Разложить по"), "group", dims),
-      w.data === "both"
+      pick(T("Разложить по"), "group", dims, true),
+      w.data === "both" || isSliced(w.type)
         ? ""
-        : pick(T("Разделить цветом по"), "split", [["", T("Не разделять")], ...dims]),
-      pick(T("Вид"), "type", entries(TYPES)),
+        : pick(T("Разделить цветом по"), "split", [["", T("Не разделять")], ...dims], true),
+      pick(T("Вид"), "type", entries(TYPES), true),
       pick(T("Период"), "period", PC_PERIODS(), true),
       w.period === "custom"
         ? el(
@@ -956,13 +981,21 @@ export function pcEditor(source?) {
         ["value", T("По величине")],
         ["label", T("По алфавиту")],
       ]),
-      pick(T("Сколько показать"), "top", [
-        ["5", "5"],
-        ["10", "10"],
-        ["20", "20"],
-        ["50", "50"],
-        ["0", T("Все")],
-      ]),
+      DIMS[w.group][3]
+        ? ""
+        : pick(T("Сколько показать") + ": " + DIMS[w.group][0].toLowerCase(), "top", counts),
+      split && split !== "type" && !DIMS[split][3]
+        ? pick(T("Сколько показать") + ": " + DIMS[split][0].toLowerCase(), "partTop", counts)
+        : "",
+      ...(mergeDim(w)
+        ? [
+            pick(T("Что не вошло"), "rest", [
+              ["join", T("Собрать в «Остальное»")],
+              ["hide", T("Не показывать")],
+            ]),
+            mergeBox(),
+          ]
+        : []),
       el("h2", {}, T("Фильтры графика")),
       el(
         "div",

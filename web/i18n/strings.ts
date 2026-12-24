@@ -2901,4 +2901,14 @@ export const DICT: Record<string, [string, string]> = {
     "Tap an entry to change its date, amount or comment.",
     "Націсніце запіс, каб змяніць дату, суму або каментарый.",
   ],
+  /* charts: circle, all parts, putting together */
+  "Что не вошло": ["What is left out", "Што не ўвайшло"],
+  "Собрать в «Остальное»": ["Put into “Other”", "Сабраць у «Астатняе»"],
+  "Не показывать": ["Do not show", "Не паказваць"],
+  "Объединить в «Остальное»": ["Put together into “Other”", "Аб’яднаць у «Астатняе»"],
+  "Ничего не объединять": ["Put nothing together", "Нічога не аб’ядноўваць"],
+  "Объединить: ": ["Put together: ", "Аб’яднаць: "],
+  ничего: ["nothing", "нічога"],
+  "Главные и остальное": ["Main ones and the rest", "Галоўныя і астатняе"],
+  "Показаны все": ["All shown", "Паказаны ўсе"],
 };

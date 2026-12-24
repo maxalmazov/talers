@@ -1,6 +1,18 @@
 import { provide } from "../late";
 import { T } from "../i18n";
-import { COLORS, EXP, INC, MS, TRF, WD, hourLabel, iso, parseD, ru } from "../core/util";
+import {
+  REST_COLOR,
+  colorAt,
+  EXP,
+  INC,
+  MS,
+  TRF,
+  WD,
+  hourLabel,
+  iso,
+  parseD,
+  ru,
+} from "../core/util";
 import { A, S, aname, cname, db, full, money, root, today } from "../core/model";
 import { pkey, range } from "../core/period";
 import { el } from "../ui/dom";
@@ -82,6 +94,7 @@ export const TYPES = {
   stack: T("Стопкой"),
   line: T("Линия"),
   area: T("Область"),
+  pie: T("Круг"),
   donut: T("Кольцо"),
   polar: T("Лепестки"),
   radar: T("Паутина"),
@@ -101,9 +114,49 @@ export const newChart = () => ({
   min: "",
   max: "",
   sort: "value",
-  top: "10",
+  top: "0",
+  partTop: "0",
+  rest: "join",
+  merge: [],
 });
-export function customData(g) {
+/** Pictures of one whole: each value is a slice, colors cannot divide it further. */
+export const isSliced = type => type === "pie" || type === "donut" || type === "polar";
+/** What the chart is divided into by color, "" for nothing. */
+export const splitOf = g => (g.data === "both" ? "type" : isSliced(g.type) ? "" : g.split);
+/** The dimension whose values may be put together: the colors, else the groups; "" for dates and such. */
+export const mergeDim = g => {
+  const d = splitOf(g) || g.group;
+  return d === "type" || DIMS[d][3] ? "" : d;
+};
+/** A chart saved before 1.0.58 in the form of today; "10" was then the default nobody had chosen. */
+export const upToDate = g =>
+  g.rest ? g : { ...g, rest: "join", merge: [], partTop: "0", top: g.top === "10" ? "0" : g.top };
+/** Every value of the dimension that can be put together, over all time, the largest first. */
+export function mergeOptions(g): [string, string][] {
+  const dim = mergeDim(g);
+  if (!dim) return [];
+  const d = customData({
+    ...newChart(),
+    ...upToDate(g),
+    group: dim,
+    split: "",
+    data: g.data === "both" ? "exp" : g.data,
+    type: "bar",
+    period: "all",
+    range: undefined,
+    top: "0",
+    merge: [],
+    sort: "value",
+  });
+  return d.keys
+    .map((k, i) => [String(k), d.labels[i]] as [string, string])
+    .filter(x => x[0] !== REST);
+}
+const REST = "\0rest";
+/* comments are endless: beyond these a picture says nothing */
+const MOST = { note: [100, 20] };
+export function customData(saved) {
+  const g = upToDate(saved);
   const types = { exp: [EXP], inc: [INC], both: [INC, EXP], net: [INC, EXP], trf: [TRF] }[g.data];
   let r = range();
   if (g.range) r = g.range;
@@ -155,8 +208,17 @@ export function customData(g) {
     }
     return m;
   };
-  const [, key, label, ordered] = DIMS[g.group],
-    groups = bucket(list, key);
+  const split = splitOf(g),
+    [, key, name_, ordered] = DIMS[g.group],
+    groups = bucket(list, key),
+    label = k => (k === REST ? T("Остальное") : name_(k)),
+    joins = mergeDim(g),
+    merged = new Set((g.merge || []).map(String));
+  /* the values shown on their own; what is over the limit or chosen by the user goes together */
+  const cut = (all, dim, limit, part) => {
+    const own = dim === joins ? all.filter(k => !merged.has(String(k))) : all;
+    return own.slice(0, Math.min(+limit || Infinity, MOST[dim]?.[part] || Infinity));
+  };
   let keys = [...groups.keys()];
   if (ordered || g.sort === "label")
     keys.sort((a, b) =>
@@ -165,25 +227,97 @@ export function customData(g) {
         : label(a).localeCompare(label(b)) * (ordered ? 0 : 1) || String(a).localeCompare(String(b))
     );
   else keys.sort((a, b) => agg(groups.get(b)) - agg(groups.get(a)));
-  if (!ordered) keys = keys.slice(0, +g.top || 100);
-  const shown = new Set(keys),
-    rest = list.filter(x => shown.has(key(x)));
-  const split = g.data === "both" ? "type" : g.split;
+  if (!ordered) {
+    const all = keys;
+    keys = cut(all, g.group, g.top, 0);
+    if (keys.length < all.length && g.rest !== "hide") {
+      const own = new Set(keys);
+      groups.set(
+        REST,
+        all.filter(k => !own.has(k)).flatMap(k => groups.get(k))
+      );
+      keys.push(REST);
+    }
+  }
+  const rest = keys.flatMap(k => groups.get(k));
   let series = [{ name: MEASURES[g.measure], data: keys.map(k => agg(groups.get(k))) }];
   if (split) {
     const [, sk, sl] = DIMS[split],
+      inTime = DIMS[split][3],
       parts = bucket(rest, sk),
-      order = [...parts.keys()].sort((a, b) => parts.get(b).length - parts.get(a).length);
-    const main = order.slice(0, order.length > 8 ? 7 : 8),
-      lists = main.map(k => [sl(k), parts.get(k)]);
-    if (order.length > main.length)
-      lists.push([T("Остальное"), order.slice(main.length).flatMap(k => parts.get(k))]);
-    series = lists.map(([name, l]) => {
-      const m = bucket(l, key);
-      return { name, data: keys.map(k => agg(m.get(k) || [])) };
+      order = [...parts.keys()].sort((a, b) =>
+        inTime
+          ? typeof a === "number"
+            ? a - b
+            : String(a).localeCompare(String(b))
+          : Math.abs(agg(parts.get(b))) - Math.abs(agg(parts.get(a)))
+      );
+    const main = inTime ? order : cut(order, split, g.partTop, 1),
+      lists = main.map(k => [sl(k), parts.get(k), false]);
+    if (order.length > main.length && g.rest !== "hide") {
+      const own = new Set(main);
+      lists.push([T("Остальное"), order.filter(k => !own.has(k)).flatMap(k => parts.get(k)), true]);
+    }
+    const at = new Map(keys.flatMap((k, i) => groups.get(k).map(x => [x, i])));
+    series = lists.map(([name, l, other]) => {
+      const m = bucket(l, x => at.get(x));
+      return { name, data: keys.map((k, i) => agg(m.get(i) || [])), ...(other ? { other } : {}) };
     });
+    if (g.rest === "hide" && order.length > main.length) {
+      const seen = lists.flatMap(l => l[1]);
+      return { ...out(), total: agg(seen), count: seen.length };
+    }
   }
-  return { labels: keys.map(label), series, total: agg(rest), count: rest.length, range: r };
+  function out() {
+    return {
+      keys,
+      labels: keys.map(label),
+      series,
+      total: agg(rest),
+      count: rest.length,
+      range: r,
+    };
+  }
+  return out();
+}
+/** The colors of the groups of a chart, one each. */
+export const groupColors = d => d.keys.map((k, i) => (k === REST ? REST_COLOR : colorAt(i)));
+/** What Chart.js is given: the kind of chart, whether it has no axes, the sets of numbers with colors. */
+export function chartSets(g, d) {
+  const type =
+      {
+        pie: "pie",
+        donut: "doughnut",
+        polar: "polarArea",
+        radar: "radar",
+        line: "line",
+        area: "line",
+      }[g.type] || "bar",
+    sliced = isSliced(g.type),
+    colors = groupColors(d);
+  const sets: any[] =
+    sliced && d.series.length > 1
+      ? [
+          {
+            label: T("Всего"),
+            data: d.labels.map((x, i) => Math.abs(d.series.reduce((s, p) => s + p.data[i], 0))),
+          },
+        ]
+      : d.series.map(p => ({ label: p.name, data: sliced ? p.data.map(Math.abs) : p.data }));
+  sets.forEach((s, i) => {
+    const color = d.series[i]?.other ? REST_COLOR : colorAt(i);
+    s.backgroundColor =
+      sliced || (type === "bar" && sets.length === 1)
+        ? colors
+        : color + (g.type === "area" || g.type === "radar" ? "44" : "");
+    if (type === "line" || type === "radar") {
+      s.borderColor = color;
+      s.backgroundColor = color + "44";
+      s.fill = g.type !== "line";
+      s.pointRadius = d.labels.length > 40 ? 0 : 3;
+    }
+  });
+  return { type, round: sliced || type === "radar", sets };
 }
 export function renderCustom(body, g) {
   if (chart) {
@@ -204,49 +338,21 @@ export function renderCustom(body, g) {
   if (!d.labels.length)
     return body.append(el("div", { class: "item" }, T("Нет данных. Измените период или фильтры.")));
   if (g.type !== "table") {
-    const round = ["donut", "polar", "radar"].includes(g.type),
+    const { type, round, sets } = chartSets(g, d),
       h = g.type === "hbar",
-      type =
-        { donut: "doughnut", polar: "polarArea", radar: "radar", line: "line", area: "line" }[
-          g.type
-        ] || "bar";
-    const sets: any[] =
-      g.type === "donut" || g.type === "polar"
-        ? [
-            d.series.length > 1
-              ? {
-                  label: T("Всего"),
-                  data: d.labels.map((x, i) =>
-                    Math.abs(d.series.reduce((s, p) => s + p.data[i], 0))
-                  ),
-                }
-              : { label: d.series[0].name, data: d.series[0].data.map(Math.abs) },
-          ]
-        : d.series.map(p => ({ label: p.name, data: p.data }));
-    sets.forEach((s, i) => {
-      const one =
-        type === "doughnut" || type === "polarArea" || (type === "bar" && sets.length === 1);
-      s.backgroundColor = one
-        ? s.data.map((x, j) => COLORS[j % 16])
-        : COLORS[i % 16] + (g.type === "area" || g.type === "radar" ? "44" : "");
-      if (type === "line" || type === "radar") {
-        s.borderColor = COLORS[i % 16];
-        s.backgroundColor = COLORS[i % 16] + "44";
-        s.fill = g.type !== "line";
-        s.pointRadius = d.labels.length > 40 ? 0 : 3;
-      }
-    });
+      /* the names of many parts take rows under the picture and must not squeeze it */
+      legend = sets.length > 1 || type === "polarArea",
+      names = legend ? (type === "polarArea" ? d.labels.length : sets.length) : 0;
     const box = el("div", { class: "box" }),
       c = el("canvas");
     box.style.height =
       (h
-        ? Math.max(
-            240,
-            d.labels.length * (g.split && g.type === "hbar" ? 14 * sets.length + 14 : 30) + 60
-          )
+        ? Math.max(240, d.labels.length * (sets.length > 1 ? 14 * sets.length + 14 : 30) + 60)
         : g.type === "stack"
           ? 420
-          : 320) + "px";
+          : 320) +
+      Math.max(0, Math.ceil(names / 3) - 2) * 22 +
+      "px";
     box.append(c);
     body.append(box);
     setChart(
@@ -265,7 +371,7 @@ export function renderCustom(body, g) {
               },
           plugins: {
             legend: {
-              display: sets.length > 1 || type === "polarArea",
+              display: legend,
               position: "bottom",
               labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8 },
             },
@@ -277,6 +383,10 @@ export function renderCustom(body, g) {
       })
     );
   }
+  const sliced = isSliced(g.type),
+    colors = groupColors(d),
+    values = d.labels.map((x, i) => d.series.reduce((s, p) => s + p.data[i], 0)),
+    whole = values.reduce((s, v) => s + Math.abs(v), 0);
   body.append(
     ...d.labels.slice(0, 200).map((l, i) =>
       el(
@@ -285,7 +395,9 @@ export function renderCustom(body, g) {
         el(
           "div",
           { class: "grow" },
+          sliced ? el("span", { style: "color:" + colors[i] }, "● ") : null,
           l,
+          sliced && whole ? " · " + ((Math.abs(values[i]) / whole) * 100).toFixed(1) + "%" : null,
           d.series.length > 1
             ? el(
                 "small",

@@ -55,6 +55,24 @@ export const COLORS = [
   "#7aa7d9",
   "#a0a0a0",
 ];
+/** The color of the i-th part of a chart: the palette, then its lighter and darker shades, so that
+ *  any number of categories stay apart. */
+export function colorAt(i: number): string {
+  const c = COLORS[i % 16],
+    round = Math.floor(i / 16);
+  if (!round || !/^#[0-9a-f]{6}$/i.test(c)) return c;
+  const to = round % 2 ? 255 : 0,
+    k = Math.min(0.7, 0.3 + 0.12 * (round - 1));
+  return (
+    "#" +
+    [1, 3, 5]
+      .map(p => Math.round(parseInt(c.slice(p, p + 2), 16) * (1 - k) + to * k))
+      .map(v => v.toString(16).padStart(2, "0"))
+      .join("")
+  );
+}
+/** Everything put together as "other": never the color of a category. */
+export const REST_COLOR = "#9aa0ab";
 /* 12 or 24 hour clock, as chosen in settings */
 export const hourLabel = h =>
   late.db.clock === "12" ? (h % 12 || 12) + (h < 12 ? " AM" : " PM") : h + ":00";

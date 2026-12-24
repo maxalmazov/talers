@@ -58,6 +58,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/charts_test.py`: the user's own charts, all categories or some put together, ring and circle.
 - `tests/goal_accounts_test.py`: a goal on several accounts and currencies, editing its history.
 - `tests/loan_close_test.py`: closing, totals, penalties, principal paid ahead.
 - `tests/pc_https_test.py`: certificates checked by OpenSSL, Python and Chromium, the encrypted connection.
@@ -188,6 +189,15 @@ What protects what, honestly:
   certificate cannot be made, the connection is refused, never quietly downgraded; the switch is in the computer
   settings. A new phone or reinstalled app makes a new authority: delete "Talers phone …" from the computer's
   trusted ones and install the new one.
+
+## Parts of a chart (1.0.58)
+
+Charts show every category. `customData()` cuts only what the user asked for: `top` groups, `partTop` colors, and the
+values in `merge`; what is left out is one gray "Other" (`rest: "join"`) or not shown and not in the total (`"hide"`).
+Dates, sizes and types are never cut. Comments alone have a ceiling (100 groups, 20 colors) and then an "Other". A chart
+without `rest` was saved before 1.0.58: its `top: "10"`, the old default, is read as all (`upToDate`). Colors past the
+palette's 16 are its lighter and darker shades (`colorAt`). `chartSets()` makes the pictures of the phone and of the
+computer alike. For the ready charts `db.joinSmall` and `db.pieFull` keep the choice made by the buttons above them.
 
 ## Savings goals and loans (v48)
 

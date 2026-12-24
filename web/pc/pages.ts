@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { COLORS, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
+import { colorAt, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
 import { C, S, aname, balances, db, full, money, num, root, toByn, today } from "../core/model";
 import { pkey } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
@@ -355,7 +355,7 @@ export function pcAccounts(v) {
             datasets: [
               {
                 data: parts.map(x => x[1] / 100),
-                backgroundColor: parts.map((x, i) => COLORS[i % 16]),
+                backgroundColor: parts.map((x, i) => colorAt(i)),
                 borderWidth: 0,
               },
             ],

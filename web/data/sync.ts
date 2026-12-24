@@ -49,7 +49,8 @@ interface Delta extends Partial<Changes> {
 export const LOOKS = new Set(
   (
     "lastAcc pc hide dark black hue ui style styles nav layout widgets favs drawerSeen drawerTab lang " +
-    "clock catSort homeFirst calDay calAccs calTotals dayWin capView capAccs capMonth swipe rc rtab model cdc"
+    "clock catSort homeFirst calDay calAccs calTotals dayWin capView capAccs capMonth swipe rc rtab model cdc " +
+    "pieFull joinSmall"
   ).split(" ")
 );
 

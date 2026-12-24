@@ -7,7 +7,19 @@ import { accOptions, card, closeSheet, el, select, sheet, toast } from "../ui/do
 import { catTree } from "../ui/widgets";
 import { save } from "../data/storage";
 import { openChart } from "./stats-catalog";
-import { DATAS, DIMS, MEASURES, TYPES, newChart, renderCustom } from "./builder-data";
+import {
+  DATAS,
+  DIMS,
+  MEASURES,
+  TYPES,
+  isSliced,
+  mergeDim,
+  mergeOptions,
+  newChart,
+  renderCustom,
+  splitOf,
+  upToDate,
+} from "./builder-data";
 
 provide({
   get builder() {
@@ -21,7 +33,7 @@ provide({
   },
 });
 
-export function pickMany(title, options, selected, done) {
+export function pickMany(title, options, selected, done, none = T("Выбрать всё")) {
   const set = new Set(selected);
   sheet(
     title,
@@ -63,7 +75,7 @@ export function pickMany(title, options, selected, done) {
           done([]);
         },
       },
-      T("Выбрать всё")
+      none
     )
   );
 }
@@ -110,10 +122,16 @@ export function builder(v) {
       {},
       el("small", {}, label),
       select(g[key], Object.entries(options), x => {
+        /* other values are put together then */
+        const was = mergeDim(g);
         g[key] = x;
+        if (mergeDim(g) !== was) g.merge = [];
         late.draw();
       })
     );
+  const split = splitOf(g),
+    joins = mergeDim(g),
+    counts = { 0: T("Все"), 5: "5", 10: "10", 20: "20", 50: "50" };
   const dims = Object.fromEntries(Object.entries(DIMS).map(([k, d]) => [k, d[0]]));
   const input = (key, props) => {
     const i = el("input", props);
@@ -130,7 +148,7 @@ export function builder(v) {
       field(T("Что считать"), "data", DATAS),
       field(T("Как считать"), "measure", MEASURES),
       field(T("Разложить по"), "group", dims),
-      g.data === "both"
+      g.data === "both" || isSliced(g.type)
         ? null
         : field(T("Разделить цветом по"), "split", { "": T("Не разделять"), ...dims }),
       field(T("Вид"), "type", TYPES),
@@ -177,7 +195,42 @@ export function builder(v) {
         el("div", {}, input("max", { placeholder: T("Сумма до"), inputMode: "decimal" }))
       ),
       field(T("Сортировка"), "sort", { value: T("По величине"), label: T("По алфавиту") }),
-      field(T("Сколько показать"), "top", { 5: "5", 10: "10", 20: "20", 50: "50", 0: T("Все") })
+      DIMS[g.group][3]
+        ? null
+        : field(T("Сколько показать") + ": " + DIMS[g.group][0].toLowerCase(), "top", counts),
+      split && split !== "type" && !DIMS[split][3]
+        ? field(T("Сколько показать") + ": " + DIMS[split][0].toLowerCase(), "partTop", counts)
+        : null,
+      joins && (+g.top || +g.partTop || g.merge.length)
+        ? field(T("Что не вошло"), "rest", {
+            join: T("Собрать в «Остальное»"),
+            hide: T("Не показывать"),
+          })
+        : null,
+      joins
+        ? el(
+            "div",
+            { class: "pills" },
+            el(
+              "button",
+              {
+                class: "pill" + (g.merge.length ? " on" : ""),
+                onclick: () =>
+                  pickMany(
+                    T("Объединить в «Остальное»"),
+                    mergeOptions(g),
+                    g.merge,
+                    l => {
+                      g.merge = l;
+                      late.draw();
+                    },
+                    T("Ничего не объединять")
+                  ),
+              },
+              T("Объединить: ") + (g.merge.length || T("ничего"))
+            )
+          )
+        : null
     ),
     preview,
     el(
@@ -202,7 +255,7 @@ export function builder(v) {
 }
 export function openBuilder(g?) {
   S.tab = "stats";
-  S.draft = g ? structuredCopy(g) : newChart();
+  S.draft = g ? structuredCopy(upToDate(g)) : newChart();
   S.open = "builder";
   late.draw();
 }

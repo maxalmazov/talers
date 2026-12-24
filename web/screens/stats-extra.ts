@@ -1,6 +1,18 @@
 import { late } from "../late";
 import { T } from "../i18n";
-import { COLORS, EXP, INC, MONTHS, TRF, WD, hourLabel, iso, parseD, ru } from "../core/util";
+import {
+  REST_COLOR,
+  colorAt,
+  EXP,
+  INC,
+  MONTHS,
+  TRF,
+  WD,
+  hourLabel,
+  iso,
+  parseD,
+  ru,
+} from "../core/util";
 import { C, S, aname, cname, db, full, group, money, root, today } from "../core/model";
 import {
   catMatch,
@@ -13,6 +25,7 @@ import {
   touches,
 } from "../core/period";
 import { el, notify } from "../ui/dom";
+import { joinSmall, legendRows } from "./stats-history";
 
 /* More chart types; returns false for ids handled elsewhere */
 export function extraChart(id, c) {
@@ -33,7 +46,7 @@ export function extraChart(id, c) {
     catKey,
     scoped,
   } = c;
-  const color = i => COLORS[i % 16],
+  const color = i => colorAt(i),
     wd = d => (parseD(d).getDay() + 6) % 7;
   const count = (l, key) => {
     const m = new Map();
@@ -58,19 +71,19 @@ export function extraChart(id, c) {
     );
   const noted = list.filter(x => x.note),
     key = x => x.note.trim().toLowerCase();
-  const stacked = (labels, groups, pick, names, extra = {}) =>
+  const stacked = (labels, groups, pick, names, extra: any = {}) =>
     show(
       "bar",
       labels,
-      groups.map((g, i) => bar(names[i], pick(g), color(i))),
-      { stacked: true, height: 440, ...extra }
+      groups.map((g, i) => bar(names[i], pick(g), g === null ? REST_COLOR : color(i))),
+      { stacked: true, ...extra, height: (extra.height || 440) + legendRows(groups.length) }
     );
-  const byTop = (items, keyFn) => {
-    const top = group(items, keyFn)
-      .slice(0, 7)
-      .map(x => x[0]);
+  /* every value, or the seven largest and the rest together, as the user has chosen */
+  const byTop = (items, keyFn, most = joinSmall() ? 7 : Infinity) => {
+    const all = group(items, keyFn).map(x => x[0]),
+      top = all.slice(0, most);
     return {
-      keys: [...top, null],
+      keys: top.length < all.length ? [...top, null] : top,
       match: (x, k) => (k === null ? !top.includes(keyFn(x)) : keyFn(x) === k),
     };
   };
@@ -348,8 +361,8 @@ export function extraChart(id, c) {
       { plain: true }
     );
   } else if (id === "notetime") {
-    const t = byTop(noted, key);
-    t.keys.pop();
+    const t = byTop(noted, key, 7);
+    t.keys = t.keys.filter(k => k !== null);
     head(T("Топ комментариев во времени"));
     stacked(
       B.labels,

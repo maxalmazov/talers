@@ -1,6 +1,6 @@
 import { late } from "../late";
 import { T } from "../i18n";
-import { COLORS, EXP, INC, MS, WD, iso, pad, parseD, ru } from "../core/util";
+import { REST_COLOR, colorAt, EXP, INC, MS, WD, iso, pad, parseD, ru } from "../core/util";
 import { S, aname, cname, db, group, money, moves, root, toByn } from "../core/model";
 import {
   accIds,
@@ -18,7 +18,7 @@ import {
 import { el } from "../ui/dom";
 import { record } from "./records";
 import { extraChart } from "./stats-extra";
-import { buckets, chart, drill, setChart, setDrill } from "./stats-history";
+import { buckets, chart, drill, joinSmall, legendRows, setChart, setDrill } from "./stats-history";
 
 export function draw_chart(body) {
   if (chart) {
@@ -38,6 +38,7 @@ export function draw_chart(body) {
     cats = group(scoped, catKey),
     catTotal = cats.reduce((s, c) => s + c[1], 0);
   const show = (type, labels, datasets, extra: any = {}) => {
+    if (type === "doughnut" && db.pieFull) type = "pie";
     if (!datasets.some(d => d.data.some(v => v))) {
       body.append(el("small", {}, T("Нет данных за этот период")));
       return;
@@ -47,7 +48,7 @@ export function draw_chart(body) {
     const c = el("canvas");
     box.append(c);
     body.append(box);
-    const round = ["doughnut", "polarArea", "radar"].includes(type);
+    const round = ["doughnut", "pie", "polarArea", "radar"].includes(type);
     setChart(
       new Chart(c, {
         type,
@@ -99,8 +100,8 @@ export function draw_chart(body) {
   const line = (label, data, i, fill?) => ({
     label,
     data,
-    borderColor: COLORS[i % 16],
-    backgroundColor: COLORS[i % 16] + (fill ? "33" : ""),
+    borderColor: colorAt(i),
+    backgroundColor: colorAt(i) + (fill ? "33" : ""),
     fill: !!fill,
     tension: 0,
     pointRadius: data.length > 40 ? 0 : 3,
@@ -140,7 +141,7 @@ export function draw_chart(body) {
           el(
             "div",
             { class: "grow" },
-            el("span", { style: "color:" + COLORS[i % 16] }, "● "),
+            el("span", { style: "color:" + colorAt(i) }, "● "),
             cname(id) + " · " + ((s / catTotal) * 100).toFixed(1) + "%"
           ),
           el("div", { class: "sum" }, money(s))
@@ -170,7 +171,7 @@ export function draw_chart(body) {
     head(word + (drill ? ": " + cname(drill) : "") + " — " + money(catTotal));
     const labels = cats.map(c => cname(c[0])),
       data = cats.map(c => c[1] / 100),
-      colors = cats.map((c, i) => COLORS[i % 16]);
+      colors = cats.map((c, i) => colorAt(i));
     if (id === "bars")
       show("bar", labels, [bar(word, data, colors)], {
         axis: "y",
@@ -187,7 +188,7 @@ export function draw_chart(body) {
     show(
       "doughnut",
       g.map(a => aname(a[0])),
-      [{ data: g.map(a => a[1] / 100), backgroundColor: g.map((a, i) => COLORS[i % 16]) }]
+      [{ data: g.map(a => a[1] / 100), backgroundColor: g.map((a, i) => colorAt(i)) }]
     );
     table(g.map(([a, s]) => [aname(a), money(s), ((s / total) * 100).toFixed(1) + "%"]));
   } else if (id === "flow") {
@@ -235,15 +236,15 @@ export function draw_chart(body) {
     head(T("Скользящее среднее (") + n + ")");
     show("line", B.labels, [line(word, s, 9), line(T("Среднее"), m, 1)]);
   } else if (id === "stack" || id === "share") {
-    const top = cats.slice(0, 8).map(c => c[0]),
-      names = [...top.map(cname), ...(cats.length > 8 ? [T("Остальное")] : [])];
+    const top = cats.slice(0, joinSmall() ? 7 : cats.length).map(c => c[0]),
+      names = [...top.map(cname), ...(cats.length > top.length ? [T("Остальное")] : [])];
     const sets = top.map(c =>
       B.series(
         scoped.filter(x => catKey(x) === c),
         kind
       )
     );
-    if (cats.length > 8)
+    if (cats.length > top.length)
       sets.push(
         B.series(
           scoped.filter(x => !top.includes(catKey(x))),
@@ -259,8 +260,8 @@ export function draw_chart(body) {
     show(
       "bar",
       B.labels,
-      sets.map((d, i) => bar(names[i], d, COLORS[i])),
-      { stacked: true, height: 440, pct, max: pct ? 100 : 0 }
+      sets.map((d, i) => bar(names[i], d, names[i] === T("Остальное") ? REST_COLOR : colorAt(i))),
+      { stacked: true, height: 440 + legendRows(sets.length), pct, max: pct ? 100 : 0 }
     );
   } else if (id === "cum") {
     const run = a => {

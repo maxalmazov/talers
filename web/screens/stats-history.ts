@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { EXP, INC, MS, iso, parseD } from "../core/util";
-import { S, full, money } from "../core/model";
+import { S, db, full, money } from "../core/model";
 import { catMatch, inPeriod, pkey, sum } from "../core/period";
 import { catsOf } from "../core/categories";
 import { card, el, select } from "../ui/dom";
@@ -146,3 +146,7 @@ export function setDrill(value: typeof drill) {
 export function setChart(value: typeof chart) {
   chart = value;
 }
+/** Only the seven largest parts, the rest together: a choice of the user for the ready charts. */
+export const joinSmall = () => !!db.joinSmall;
+/** More room under a chart whose legend is long. */
+export const legendRows = n => Math.max(0, Math.ceil(n / 3) - 3) * 22;
