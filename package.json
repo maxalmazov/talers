@@ -10,7 +10,7 @@
     "format": "prettier --write \"web/**/*.ts\" \"types/**/*.ts\" \"assets/**/*.{css,html}\" assets/pc/bridge.js",
     "check": "prettier --check \"web/**/*.ts\" \"types/**/*.ts\" \"assets/**/*.{css,html}\" assets/pc/bridge.js && node tests/i18n_check.mjs && node tests/exports_check.mjs && tsc -p . && eslint . && node build-web.mjs",
     "i18n": "node tests/i18n_check.mjs",
-    "test": "node tests/plan_test.mjs && node tests/recur_test.mjs && node tests/merge_test.mjs && python3 tests/test_app.py && python3 tests/mm_test.py && python3 tests/plans_ui_test.py && python3 tests/payments_ui_test.py && python3 tests/nav_test.py && python3 tests/loan_pay_test.py && python3 tests/pc_test.py && python3 tests/sync_test.py && python3 tests/pc_ui_test.py && python3 tests/drive_test.py"
+    "test": "node tests/plan_test.mjs && node tests/recur_test.mjs && node tests/merge_test.mjs && python3 tests/test_app.py && python3 tests/mm_test.py && python3 tests/plans_ui_test.py && python3 tests/payments_ui_test.py && python3 tests/nav_test.py && python3 tests/loan_pay_test.py && python3 tests/loan_interest_test.py && python3 tests/pc_test.py && python3 tests/sync_test.py && python3 tests/pc_ui_test.py && python3 tests/drive_test.py"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

@@ -4,13 +4,17 @@ import { ADJ, EXP, INC, TRF, uid } from "../core/util";
 import { A, C, aname, db, money, today } from "../core/model";
 import { catName, emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
+import { payPartner } from "../core/loans";
 import { save } from "../data/storage";
 import { closeSheet, confirmBox, el, toast } from "../ui/dom";
+import { askDelete } from "../ui/widgets";
 import { calcValue } from "../ui/calc";
 import { noteSuggestions } from "../ui/notes";
 import { tagList, takePhoto } from "../ui/details";
 import {
   entryDefaults,
+  interestPick,
+  payNote,
   payableLoans,
   saveEntry,
   twoCurrencies,
@@ -60,7 +64,7 @@ const asText = (cents: number) =>
   String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") +
   (cents % 100 ? "," + String(cents % 100).padStart(2, "0") : "");
 
-const USER = "type acc to cat date note desc tags photos amt toAmt loan loanEarly".split(" ");
+const USER = "type acc to cat date note desc tags photos amt toAmt loan loanEarly int".split(" ");
 const fingerprint = f => JSON.stringify(USER.map(k => f[k] ?? ""));
 
 /** Opens the form: a new record with a preset, or a change of an existing one. */
@@ -124,6 +128,7 @@ function form(f, id: string | null, back = false, opened = false) {
       f[name] = input.value;
       errors[name].hidden = true;
       hint();
+      paintInterest();
     };
     input.onblur = () => {
       const s = sumTyped(input.value, cur);
@@ -164,7 +169,10 @@ function form(f, id: string | null, back = false, opened = false) {
     }),
     date = el("input", { type: "date", value: f.date, required: true, ariaLabel: T("Дата") });
   note.input.maxLength = 200;
-  date.onchange = () => (f.date = date.value || today);
+  date.onchange = () => {
+    f.date = date.value || today;
+    paintInterest();
+  };
   const desc = el("textarea", {
     rows: 2,
     maxLength: 2000,
@@ -226,8 +234,10 @@ function form(f, id: string | null, back = false, opened = false) {
             f.cat = c;
             errors.cat.hidden = true;
             paintOften();
+            paintInterest();
           }),
-          el("div", { class: "often" })
+          el("div", { class: "often" }),
+          el("div", { class: "whose" })
         )
       : null;
   const paintOften = () =>
@@ -244,6 +254,7 @@ function form(f, id: string | null, back = false, opened = false) {
               errors.cat.hidden = true;
               (category.querySelector(".combo") as any).set(catChosen(c));
               paintOften();
+              paintInterest();
             },
           },
           emoji(c) + " " + catName(C[c])
@@ -251,6 +262,26 @@ function form(f, id: string | null, back = false, opened = false) {
       )
     );
   paintOften();
+  /* several loans with one interest category: whose interest this is */
+  const paintInterest = () =>
+    category
+      ?.querySelector(".whose")
+      .replaceChildren(
+        ...[
+          interestPick(f, sumTyped(String(f.amt || ""), cur)?.cents || 0, "chip", paintInterest),
+        ].filter(Boolean)
+      );
+  paintInterest();
+  /* principal and interest in one window; this form is given up for it */
+  const wholePay = (o: Parameters<typeof late.loanPaySheet>[0]) => {
+    done = true;
+    closePanel();
+    late.loanPaySheet(o);
+  };
+  const half = payNote(id ? db.tx.find(x => x.id === id) : undefined, () =>
+    wholePay({ record: db.tx.find(x => x.id === id) })
+  );
+  if (half) half.classList.add("wide");
   const loans = payableLoans(),
     pays =
       f.type === TRF && loans.length
@@ -258,6 +289,25 @@ function form(f, id: string | null, back = false, opened = false) {
             "loan",
             T("Кредит"),
             true,
+            id
+              ? null
+              : el(
+                  "button",
+                  {
+                    type: "button",
+                    class: "chip",
+                    onclick: () =>
+                      wholePay({
+                        loan: f.loan || undefined,
+                        total: loans.some(l => l.cur !== cur)
+                          ? 0
+                          : sumTyped(String(f.amt || ""), cur)?.cents || 0,
+                        date: f.date,
+                        acc: f.acc,
+                      }),
+                  },
+                  T("Внести платёж: тело и проценты")
+                ),
             check(T("Перевод по кредиту"), !!f.loan, on => {
               f.loan = on ? (loans.find(l => l.acc === f.to) || loans[0]).id : "";
               if (on) f.to = loans.find(l => l.id === f.loan).acc;
@@ -399,6 +449,7 @@ function form(f, id: string | null, back = false, opened = false) {
           )
         )
       : null,
+    half,
     amount("amt", T("Сумма"), cur),
     twoCurrencies(f) ? amount("toAmt", T("Зачислено"), A[f.to].cur) : null,
     type,
@@ -519,6 +570,12 @@ export function tagCombo(pick: (id: string) => void, used: string[] = []) {
 /** Deletes records after asking; the panel about one of them closes. */
 export function askDeleteRecords(ids: string[], after?: () => void) {
   if (!ids.length) return;
+  const one = ids.length === 1 ? db.tx.find(x => x.id === ids[0]) : undefined;
+  if (payPartner(one))
+    return askDelete(one, () => {
+      after?.();
+      draw();
+    });
   confirmBox(
     ids.length === 1 ? T("Удалить эту запись?") : T("Удалить записей: {n}?", { n: ids.length }),
     () => {

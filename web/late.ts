@@ -21,8 +21,7 @@ export interface Late {
   syncReminders: typeof import("./screens/payments").syncReminders;
   upcomingBlock: typeof import("./screens/payments").upcomingBlock;
   dropLoanCharts: typeof import("./screens/loans").dropLoanCharts;
-  txLoan: typeof import("./core/loans").txLoan;
-  setTxLoan: typeof import("./core/loans").setTxLoan;
+  loanPaySheet: typeof import("./screens/loan-pay").loanPaySheet;
   loanList: typeof import("./core/loans").loans;
   loanName: typeof import("./screens/loans").loanName;
   loansBlock: typeof import("./screens/loans").loansBlock;

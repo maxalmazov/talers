@@ -23,6 +23,8 @@ interface Tx {
   tags?: string[];
   photos?: string[];
   mark?: string;
+  /** one loan payment made of two records (principal and interest): the same mark on both */
+  pay?: string;
   [key: string]: any;
 }
 

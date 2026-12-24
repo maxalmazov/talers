@@ -1077,13 +1077,17 @@ function summaryCard() {
 
 /** Loan payments of the loan planner in a period: shown in the calendar, but paid as records. */
 function loanDays(from: string, to: string) {
-  const out: { date: string; name: string; amount: number; cur: string }[] = [];
+  const out: { id: string; date: string; name: string; amount: number; cur: string }[] = [];
   for (const l of loans())
     for (const r of loanState(l).plan?.rows || [])
       if (r.date >= from && r.date <= to)
-        out.push({ date: r.date, name: l.name, amount: r.total, cur: l.cur });
+        out.push({ id: l.id, date: r.date, name: l.name, amount: r.total, cur: l.cur });
   return out;
 }
+
+/** The window for paying an installment: dated today when it is still ahead. */
+const payLoan = (x: { id: string; date: string }) =>
+  late.loanPaySheet({ loan: x.id, due: x.date, date: x.date < today ? x.date : today });
 
 function dayList(v: HTMLElement, d: string, list: Occurrence[]) {
   const mine = list.filter(o => o.when === d),
@@ -1096,7 +1100,7 @@ function dayList(v: HTMLElement, d: string, list: Occurrence[]) {
       ...loansHere.map(x =>
         el(
           "div",
-          { class: "item pay-row" },
+          { class: "item pay-row tap", onclick: () => payLoan(x) },
           el("span", { class: "pay-sig" }, "🏦"),
           el(
             "div",
@@ -1107,7 +1111,7 @@ function dayList(v: HTMLElement, d: string, list: Occurrence[]) {
               el("b", {}, x.name),
               el("b", { class: "out" }, "−" + money(x.amount, x.cur))
             ),
-            el("small", {}, T("По графику кредита · платится записью"))
+            el("small", {}, T("По графику кредита · нажмите, чтобы внести"))
           )
         )
       )
@@ -1234,7 +1238,7 @@ function weekView(v: HTMLElement) {
               ...ls.map(x =>
                 el(
                   "div",
-                  { class: "item pay-row" },
+                  { class: "item pay-row tap", onclick: () => payLoan(x) },
                   el("span", { class: "pay-sig" }, "🏦"),
                   el(
                     "div",

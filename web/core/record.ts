@@ -1,5 +1,5 @@
 import { N } from "../i18n";
-import { ADJ, TRF, uid } from "./util";
+import { ADJ, EXP, TRF, uid } from "./util";
 import { A, today, toByn } from "./model";
 
 /** What a new record is made of; amounts in minor units of the account's currency. */
@@ -16,6 +16,8 @@ export interface RecordInput {
   desc?: string;
   tags?: string[];
   photos?: string[];
+  /** the loan payment it is a part of */
+  pay?: string;
 }
 
 /**
@@ -37,6 +39,7 @@ export function makeRecord(f: RecordInput, id = uid(), t = Date.now()): Tx {
   if (f.desc?.trim()) x.desc = f.desc.trim();
   if (f.tags?.length) x.tags = [...f.tags].sort();
   if (f.photos?.length) x.photos = [...f.photos];
+  if (f.pay && (f.type === TRF || f.type === EXP)) x.pay = f.pay;
   if (f.type === TRF) {
     x.to = f.to;
     x.toAmt = f.toAmt ?? f.amt;

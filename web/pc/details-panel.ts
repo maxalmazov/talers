@@ -18,7 +18,7 @@ import {
 import { pkey } from "../core/period";
 import { emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
-import { loans, loanState, txLoan } from "../core/loans";
+import { loans, loanState, payPartner, txLoan } from "../core/loans";
 import { goalProgress, linkedTo } from "../core/goals";
 import { rules } from "../core/recurring";
 import { save } from "../data/storage";
@@ -66,7 +66,8 @@ export function recordPanel(id: string) {
   const x = db.tx.find(t => t.id === id);
   if (!x) return void closePanel();
   const cur = A[x.acc]?.cur || "BYN",
-    loan = x.type === TRF ? txLoan(x) : null,
+    loan = txLoan(x),
+    twin = payPartner(x),
     month = pkey(x.date),
     alike_ = db.tx.filter(
       t => t.id !== x.id && t.type === x.type && (x.note ? t.note === x.note : t.cat === x.cat)
@@ -107,6 +108,17 @@ export function recordPanel(id: string) {
         [T("Регулярный платёж"), paidRule(x.id)],
         [T("В этой категории за месяц"), x.cat && C[x.cat] ? money(inCat) : ""],
       ]),
+      ...(twin
+        ? [
+            el("h3", {}, T("Вторая часть платежа")),
+            el("div", { class: "mini" }, small(twin)),
+            el(
+              "button",
+              { type: "button", class: "sec", onclick: () => late.loanPaySheet({ record: x }) },
+              T("Изменить весь платёж")
+            ),
+          ]
+        : []),
       ...(x.photos?.length
         ? [el("div", { class: "thumbs" }, ...x.photos.map(n => pcPhoto(n)))]
         : []),

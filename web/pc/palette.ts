@@ -53,6 +53,7 @@ const commands = (): Hit[] =>
         go("payments");
       },
     ],
+    ...(loans().length ? [[N("Внести платёж по кредиту"), "", () => late.loanPaySheet()]] : []),
     [N("Горячие клавиши"), "?", () => showKeys()],
   ].map(([label, hint, run]: any) => ({
     group: T("Команды"),

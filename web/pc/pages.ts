@@ -17,9 +17,9 @@ import { builder, openBuilder } from "../screens/builder";
 import { askBudget, baseBudget, budgetFor, planCard } from "../screens/budget";
 import { LAYOUTS } from "../screens/settings";
 import { exchange, goalProgress, goals } from "../core/goals";
-import { loanBook, loanState, loans, rateOn } from "../core/loans";
+import { interestBook, interestPaid, loanBook, loanState, loans, rateOn } from "../core/loans";
 import { goalsScreen } from "../screens/goals";
-import { loansScreen } from "../screens/loans";
+import { loansScreen, looseInterest } from "../screens/loans";
 import { SCREENS, draw } from "../main";
 import { pcRow, pcSign, pcKind, pcTableOf, pcWhat } from "./bits";
 import { pcBlank } from "./filters";
@@ -414,6 +414,8 @@ export function pcLoans(v) {
   if (S.loan || !loans().length) return loansScreen(v);
   const bal = balances(),
     book = loanBook(),
+    ints = interestBook(),
+    year = today.slice(0, 4),
     rows = loans().map(l => [l, loanState(l, bal, book)] as const),
     total = rows.reduce((s, [l, st]) => s + exchange(st.owed, l.cur, "BYN"), 0),
     monthly = rows.reduce(
@@ -426,6 +428,16 @@ export function pcLoans(v) {
       { class: "pc-tiles" },
       card(el("small", {}, T("Долг сейчас")), el("div", { class: "big out" }, money(total))),
       card(el("small", {}, T("Следующие платежи")), el("div", { class: "big" }, money(monthly))),
+      card(
+        el("small", {}, T("Проценты в {year}", { year }) + " · " + T("все кредиты")),
+        el(
+          "div",
+          { class: "big" },
+          money(
+            rows.reduce((s, [l]) => s + exchange(interestPaid(l, year, ints) || 0, l.cur, "BYN"), 0)
+          )
+        )
+      ),
       card(
         el("small", {}, T("Проценты впереди")),
         el(
@@ -458,6 +470,7 @@ export function pcLoans(v) {
           [T("Ставка"), "r"],
           [T("Следующий платёж"), "r"],
           [T("Дата"), "r"],
+          [T("Проценты в {year}", { year }), "r"],
           [T("Проценты всего"), "r"],
           [T("Погашение по плану"), "r"],
           [T("Выплачено"), "bar"],
@@ -470,6 +483,7 @@ export function pcLoans(v) {
               [String(rateOn(l, today) / 100).replace(".", ",") + " %", "r"],
               [st.next ? money(st.next.total, l.cur) : "—", "r"],
               [st.next ? ru(st.next.date) : "—", "r"],
+              [money(interestPaid(l, year, ints) || 0, l.cur), "r"],
               [st.plan ? money(st.plan.interest, l.cur) : "—", "r"],
               [st.plan ? ru(st.plan.last) : "—", "r"],
               [[share(l.principal ? 1 - st.owed / l.principal : 0)], "bar"],
@@ -482,6 +496,12 @@ export function pcLoans(v) {
         )
       )
     )
+  );
+  v.append(
+    ...[
+      el("button", { class: "sec pc-pay", onclick: () => late.loanPaySheet() }, T("Внести платёж")),
+      looseInterest(ints),
+    ].filter(Boolean)
   );
 }
 const share = (part: number, over = false) => {

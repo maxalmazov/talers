@@ -3,10 +3,20 @@ import { makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, structuredCopy, uid } from "../core/util";
-import { A, C, S, aname, db, hasKids, index, money, root, today } from "../core/model";
+import { A, C, S, aname, db, hasKids, index, money, root, toByn, today } from "../core/model";
 import { catName, emoji, ordered } from "../core/categories";
-import { card, confirmBox, dateField, el, select, toast } from "../ui/dom";
-import { accSelect } from "../ui/widgets";
+import {
+  during,
+  guessInterest,
+  interestLoans,
+  loanById,
+  loans,
+  payPartner,
+  setTxLoan,
+  txLoan,
+} from "../core/loans";
+import { card, dateField, el, select, toast } from "../ui/dom";
+import { accSelect, askDelete } from "../ui/widgets";
 import { noteField } from "../ui/notes";
 import { calcSheet } from "../ui/calc";
 import { descField } from "../ui/details";
@@ -135,7 +145,7 @@ export function catGrid(f) {
   );
 }
 /** Loans a transfer can pay: those with an account of their own that is still there. */
-export const payableLoans = () => late.loanList().filter(l => l.acc && A[l.acc] && !A[l.acc].gone);
+export const payableLoans = () => loans().filter(l => l.acc && A[l.acc] && !A[l.acc].gone);
 /** Fills in what a record form does not have yet: from the record being changed, or by habit. */
 export function entryDefaults(f, old?: Tx) {
   f.acc ??= old
@@ -154,12 +164,104 @@ export function entryDefaults(f, old?: Tx) {
   if (old) f.base ??= structuredCopy(old);
   /* a transfer that pays a loan: which one, and whether it repays early */
   if (f.loan === undefined) {
-    const paid = old && old.type === TRF ? late.txLoan(old) : null;
+    const paid = old && old.type === TRF ? txLoan(old) : null;
     f.loan = paid ? paid.loan.id : "";
     f.loanEarly = !!paid?.early;
     f.loanWas = f.loan;
   }
+  /* an expense that is a loan's interest: whose; "" — of none; undefined — not said yet */
+  if (!("int" in f)) {
+    const here = old && old.type === EXP ? interestLoans(old.cat) : [];
+    f.int =
+      (old && old.type === EXP && txLoan(old)?.loan.id) ||
+      (here.length && here.every(l => l.marks[old.id]?.as === "not") ? "" : undefined);
+    f.intWas = f.int;
+  }
   return f;
+}
+/** The loans one interest category is shared by, and the one the form stands on (undefined: cannot tell). */
+export function interestChoice(f, cents: number) {
+  const here = f.type === EXP && f.cat ? interestLoans(f.cat) : [];
+  if (here.length < 2) return null;
+  const live = here.filter(l => during(l, f.date) || l.id === f.int),
+    among = live.length ? live : here,
+    { list, sure } = guessInterest(among, {
+      acc: f.acc,
+      date: f.date,
+      amt: cents,
+      byn: Math.round(toByn(cents, f.acc)),
+    }),
+    said = f.int === "" || among.some(l => l.id === f.int);
+  return {
+    among,
+    expected: new Map(list.map(g => [g.loan.id, g.expected])),
+    guessed: !said && cents > 0 && !!sure,
+    value: said ? (f.int as string) : cents > 0 ? sure?.id : undefined,
+  };
+}
+/** "Whose interest is it": the loans of the category as buttons, the likely one already on. */
+export function interestPick(f, cents: number, cls: string, redraw: () => void) {
+  const c = interestChoice(f, cents);
+  if (!c) return null;
+  const chip = (id: string, name: string) => {
+    const b = el(
+      "button",
+      {
+        type: "button",
+        class: cls + (c.value === id ? " on" : ""),
+        onclick: () => {
+          f.int = id;
+          redraw();
+        },
+      },
+      name
+    );
+    b.setAttribute("aria-pressed", String(c.value === id));
+    return b;
+  };
+  return el(
+    "div",
+    { class: "entry-loan int-pick" },
+    el("small", {}, T("Проценты по какому кредиту")),
+    el(
+      "div",
+      { class: "int-loans" },
+      ...c.among.map(l => {
+        const want = c.expected.get(l.id) || 0;
+        return chip(l.id, l.name + (want ? " · " + money(want, l.cur) : ""));
+      }),
+      chip("", T("Не по кредиту"))
+    ),
+    el(
+      "small",
+      { class: "plan-note" },
+      c.guessed
+        ? T("Выбрано по графику: ожидаемая сумма ближе всего. Можно поменять.")
+        : c.value === undefined
+          ? T(
+              "Рядом с кредитом — проценты по графику. Без выбора запись попадёт в «Проценты без кредита»."
+            )
+          : T("Рядом с кредитом — проценты по графику.")
+    )
+  );
+}
+/** A record that is half of a loan payment: the other half and the way to change both. */
+export function payNote(x: Tx | undefined, open: () => void) {
+  const twin = payPartner(x);
+  if (!twin) return null;
+  return el(
+    "div",
+    { class: "entry-loan" },
+    el(
+      "small",
+      {},
+      T("Часть платежа по кредиту. Вторая запись: ") +
+        (twin.type === TRF ? T("Тело") : T("Проценты")) +
+        " · " +
+        money(twin.amt, A[twin.acc]?.cur)
+    ),
+    el("button", { type: "button", class: "sec", onclick: open }, T("Изменить весь платёж"))
+  );
 }
 /** A typed amount in minor units, 0 when it is not one. */
 export const typedAmount = (s): number => {
@@ -212,6 +314,7 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
       desc: f.desc,
       tags: f.tags,
       photos: f.photos,
+      pay: "pay" in f ? f.pay : was && was.type === f.type ? was.pay : undefined,
     },
     was ? was.id : uid(),
     was ? was.t : Date.now()
@@ -240,9 +343,11 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
     else db.tx.push(put);
     if (put.type === TRF && payableLoans().length) {
       if (f.loan && payableLoans().find(l => l.id === f.loan)?.acc === put.to)
-        late.setTxLoan(put, f.loan, !!f.loanEarly);
-      else if (f.loanWas) late.setTxLoan(put, "", false);
+        setTxLoan(put, f.loan, !!f.loanEarly);
+      else if (f.loanWas) setTxLoan(put, "", false);
     }
+    if (put.type === EXP) setInterest(put, f, was);
+    if (!f.whole && was) moveTwin(was, put);
     db.lastAcc = put.acc;
   }
   if (!hold) {
@@ -252,10 +357,40 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
   if (clash) setTimeout(() => late.showConflicts());
   return { record: put, clash };
 }
+/* whose interest it is, when it was said or when several loans share the category */
+function setInterest(put: Tx, f, was?: Tx) {
+  const here = interestLoans(put.cat),
+    touched =
+      !was || ["amt", "date", "cat", "type"].some(k => was[k] !== put[k]) || f.int !== f.intWas;
+  if (!touched) return;
+  if (f.int) {
+    const l = loanById(f.int);
+    if (l && (put.pay || (here.includes(l) && (here.length > 1 || f.int !== f.intWas))))
+      setTxLoan(put, l.id, false);
+  } else if (f.int === "") here.length && setTxLoan(put, "", false);
+  else if (!was) {
+    /* what the form showed as chosen */
+    const id = interestChoice({ ...f, date: put.date, cat: put.cat }, put.amt)?.value;
+    if (id) setTxLoan(put, id, false);
+  }
+}
+/* the other half of a loan payment goes along with the date and the account */
+function moveTwin(was: Tx, put: Tx) {
+  const twin = put.pay && payPartner(put);
+  if (!twin) return;
+  if (was.date !== put.date && twin.date === was.date) twin.date = put.date;
+  if (
+    was.acc !== put.acc &&
+    twin.acc === was.acc &&
+    twin.to !== put.acc &&
+    A[was.acc]?.cur === A[put.acc]?.cur
+  )
+    twin.acc = put.acc;
+}
 /* fields the form cleared: named as undefined, so that they do not come back from the old record */
 const lost = (was: Tx, x: Tx) =>
   Object.fromEntries(
-    ["to", "toAmt", "cat", "desc", "tags", "photos"]
+    ["to", "toAmt", "cat", "desc", "tags", "photos", "pay"]
       .filter(k => k in was && !(k in x))
       .map(k => [k, undefined])
   );
@@ -281,6 +416,24 @@ export function addScreen(v) {
       });
     return i;
   };
+  /* the bank takes principal and interest at once: a window that writes both */
+  const wholePay = () =>
+    el(
+      "button",
+      {
+        type: "button",
+        class: "sec",
+        onclick: () =>
+          late.loanPaySheet({
+            loan: f.loan || f.int || interestChoice(f, typedAmount(f.amt))?.value || undefined,
+            total: loanList.some(l => l.cur !== A[f.acc].cur) ? 0 : typedAmount(f.amt),
+            date: f.date,
+            acc: f.acc,
+            done,
+          }),
+      },
+      T("Внести платёж: тело и проценты")
+    );
   function loanBox() {
     const pick = (id: string) => {
       f.loan = id;
@@ -291,6 +444,7 @@ export function addScreen(v) {
     return el(
       "div",
       { class: "entry-loan" },
+      old ? null : wholePay(),
       el(
         "label",
         { class: "check" },
@@ -365,6 +519,8 @@ export function addScreen(v) {
         )
       )
     );
+  const half = payNote(old || undefined, () => late.loanPaySheet({ record: old, done }));
+  if (half) v.append(half);
   late.blocks(v, "entry", {
     amount: () => [
       keypad("amt", T("Сумма"), A[f.acc].cur, {
@@ -380,7 +536,10 @@ export function addScreen(v) {
           })
         : null,
     ],
-    category: () => (f.type < TRF ? catGrid(f) : null),
+    category: () =>
+      f.type < TRF
+        ? [catGrid(f), interestPick(f, typedAmount(f.amt), "pill", () => late.draw())]
+        : null,
     account: () => [
       accSelect(f.acc, a => {
         f.acc = a;
@@ -391,13 +550,17 @@ export function addScreen(v) {
         ? accSelect(f.to, a => {
             f.to = a;
             /* a loan's payments go to its own account only */
-            if (f.loan && late.loanList().find(l => l.id === f.loan)?.acc !== a) f.loan = "";
+            if (f.loan && loans().find(l => l.id === f.loan)?.acc !== a) f.loan = "";
             late.draw();
           })
         : null,
       f.type === TRF && loanList.length ? loanBox() : null,
     ],
-    date: () => dateField(f.date, v => (f.date = v || today)),
+    date: () =>
+      dateField(f.date, v => {
+        f.date = v || today;
+        if (interestChoice(f, 1)) late.draw();
+      }),
     note: () => noteField(f),
     desc: () => descField(f),
   });
@@ -416,9 +579,7 @@ export function addScreen(v) {
             {
               class: "sec out",
               onclick: () => {
-                confirmBox(T("Удалить эту запись?"), () => {
-                  db.tx.splice(db.tx.indexOf(old), 1);
-                  save();
+                askDelete(old, () => {
                   done();
                   late.draw();
                 });

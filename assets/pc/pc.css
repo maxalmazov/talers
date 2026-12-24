@@ -1849,3 +1849,15 @@ body.pc[data-style="win95"] :is(.pc-sum, .pc-views) {
   background: var(--card);
   padding: 6px 10px;
 }
+/* whose interest: the chosen loan stands out on the tinted box */
+body.pc .int-loans .chip {
+  background: var(--card);
+}
+body.pc .int-loans .chip.on {
+  background: var(--accent);
+  color: #fff;
+}
+body.pc main > .pc-pay {
+  width: auto;
+  padding: 0 18px;
+}

@@ -2163,10 +2163,6 @@ export const DICT: Record<string, [string, string]> = {
     "The payment is marked paid, but its record was deleted. Pay again or skip it.",
     "Плацёж адзначаны аплачаным, але яго запіс выдалены. Аплаціце нанова або прапусціце.",
   ],
-  "По графику кредита · платится записью": [
-    "By the loan schedule · paid with a record",
-    "Па графіку крэдыту · плаціцца запісам",
-  ],
   "По дате": ["By date", "Па даце"],
   "По названию": ["By name", "Па назве"],
   "По расписанию": ["Scheduled", "Па раскладзе"],
@@ -2319,11 +2315,6 @@ export const DICT: Record<string, [string, string]> = {
   "Платежа нет": ["No payment", "Плацяжу няма"],
   Впереди: ["Ahead", "Наперадзе"],
   "Платежи по записям": ["Payments in the records", "Плацяжы па запісах"],
-  "Переводы на счёт «{acc}» сверяются с графиком: тело долга по плану и что пришло. Проценты — расходы в категории кредита.":
-    [
-      "Transfers to “{acc}” are checked against the schedule: planned principal and what arrived. Interest is the expenses in the loan's category.",
-      "Пераводы на рахунак «{acc}» звяраюцца з графікам: цела доўгу па плане і што прыйшло. Працэнты — выдаткі ў катэгорыі крэдыту.",
-    ],
   "На этом счёте несколько кредитов: перевод относится к тому, чей платёж ближе по дате и сумме; это можно поменять.":
     [
       "Several loans share this account: a transfer goes to the one whose payment is nearest in date and amount; you can change it.",
@@ -2646,4 +2637,95 @@ export const DICT: Record<string, [string, string]> = {
     "Keyboard entry, editing in the table, bulk actions and search with Ctrl+K",
     "Увод запісаў з клавіятуры, праўка ў табліцы, масавыя дзеянні і пошук па Ctrl+K",
   ],
+  /* loans: interest per loan, a payment of two records */
+  "Вторая часть платежа": ["The other half of the payment", "Другая частка плацяжу"],
+  "Изменить весь платёж": ["Change the whole payment", "Змяніць увесь плацёж"],
+  "Внести платёж: тело и проценты": [
+    "Add a payment: principal and interest",
+    "Унесці плацёж: цела і працэнты",
+  ],
+  "все кредиты": ["all loans", "усе крэдыты"],
+  "Внести платёж": ["Add a payment", "Унесці плацёж"],
+  "Внести платёж по кредиту": ["Add a loan payment", "Унесці плацёж па крэдыце"],
+  "Проценты по какому кредиту": ["Interest on which loan", "Працэнты па якім крэдыце"],
+  "Не по кредиту": ["Not a loan's", "Не па крэдыце"],
+  "Выбрано по графику: ожидаемая сумма ближе всего. Можно поменять.": [
+    "Chosen by the schedule: its expected sum is the closest. You can change it.",
+    "Выбрана па графіку: чаканая сума бліжэй за ўсё. Можна змяніць.",
+  ],
+  "Рядом с кредитом — проценты по графику. Без выбора запись попадёт в «Проценты без кредита».": [
+    "Next to each loan is its scheduled interest. Without a choice the record goes to “Interest without a loan”.",
+    "Побач з крэдытам — працэнты па графіку. Без выбару запіс трапіць у «Працэнты без крэдыту».",
+  ],
+  "Рядом с кредитом — проценты по графику.": [
+    "Next to each loan is its scheduled interest.",
+    "Побач з крэдытам — працэнты па графіку.",
+  ],
+  "Часть платежа по кредиту. Вторая запись: ": [
+    "Part of a loan payment. The other record: ",
+    "Частка плацяжу па крэдыце. Другі запіс: ",
+  ],
+  "Сначала укажите счёт долга в условиях кредита": [
+    "First set the debt account in the loan's terms",
+    "Спачатку ўкажыце рахунак доўгу ва ўмовах крэдыту",
+  ],
+  "Выберите категорию процентов": ["Choose the interest category", "Выберыце катэгорыю працэнтаў"],
+  "Сначала добавьте кредит": ["Add a loan first", "Спачатку дадайце крэдыт"],
+  "Вернуть по графику": ["Back to the schedule", "Вярнуць па графіку"],
+  "По графику на {date}: тело {body}, проценты {interest}.": [
+    "Scheduled for {date}: principal {body}, interest {interest}.",
+    "Па графіку на {date}: цела {body}, працэнты {interest}.",
+  ],
+  "Графика на эту дату нет: введите суммы сами.": [
+    "No schedule for this date: enter the sums yourself.",
+    "Графіка на гэту дату няма: увядзіце сумы самі.",
+  ],
+  "{sum} сверх графика — досрочное погашение": [
+    "{sum} over the schedule is an early repayment",
+    "{sum} звыш графіка — датэрміновае пагашэнне",
+  ],
+  "перевод {sum} на «{acc}»": ["transfer {sum} to “{acc}”", "перавод {sum} на «{acc}»"],
+  "расход {sum} в «{cat}»": ["expense {sum} in “{cat}”", "расход {sum} у «{cat}»"],
+  "по текущему курсу": ["at the current rate", "па бягучым курсе"],
+  "Списано со счёта": ["Charged to the account", "Спісана з рахунку"],
+  "Платёж по кредиту": ["Loan payment", "Плацёж па крэдыце"],
+  "Проценты и комиссия": ["Interest and fee", "Працэнты і камісія"],
+  "Платёж записан: ": ["Payment added: ", "Плацёж запісаны: "],
+  "Переводы на счёт «{acc}» сверяются с графиком: тело долга по плану и что пришло. Проценты — ниже, отдельно.":
+    [
+      "Transfers to “{acc}” are checked against the schedule: planned principal and what arrived. Interest is below, separately.",
+      "Пераводы на рахунак «{acc}» звяраюцца з графікам: цела доўгу па плане і што прыйшло. Працэнты — ніжэй, асобна.",
+    ],
+  "Проценты по записям": ["Interest in the records", "Працэнты па запісах"],
+  "Расходы в категории «{cat}».": ["Expenses in “{cat}”.", "Расходы ў катэгорыі «{cat}»."],
+  "Она общая для нескольких кредитов: запись относится к отмеченному в ней кредиту, без отметки — к тому, чьи проценты по графику ближе. Нажмите запись, чтобы поменять.":
+    [
+      "Several loans share it: a record belongs to the loan marked in it, without a mark to the one whose scheduled interest is closest. Tap a record to change that.",
+      "Яна агульная для некалькіх крэдытаў: запіс адносіцца да адзначанага ў ім крэдыту, без адзнакі — да таго, чые працэнты па графіку бліжэй. Націсніце запіс, каб змяніць.",
+    ],
+  "Записей пока нет.": ["No records yet.", "Запісаў пакуль няма."],
+  "За всё время": ["All time", "За ўвесь час"],
+  "определено по графику": ["matched by the schedule", "вызначана па графіку"],
+  "Последние 6": ["Last 6", "Апошнія 6"],
+  "Не относятся к кредитам": ["Not of any loan", "Не адносяцца да крэдытаў"],
+  "Проценты без кредита": ["Interest without a loan", "Працэнты без крэдыту"],
+  "Сумма не похожа на график ни одного кредита или похожа на несколько. Выберите кредит.": [
+    "The sum matches no loan's schedule, or several. Choose the loan.",
+    "Сума не падобная да графіка ніводнага крэдыту або падобная да некалькіх. Выберыце крэдыт.",
+  ],
+  "Не проценты по кредиту": ["Not loan interest", "Не працэнты па крэдыце"],
+  "Можно одну на все кредиты: проценты каждого считаются отдельно.": [
+    "One category can serve all loans: each loan's interest is counted separately.",
+    "Можна адну на ўсе крэдыты: працэнты кожнага лічацца асобна.",
+  ],
+  "По графику кредита · нажмите, чтобы внести": [
+    "By the loan's schedule · tap to add the payment",
+    "Па графіку крэдыту · націсніце, каб унесці",
+  ],
+  "Это часть платежа по кредиту: ещё есть запись «{what}», {sum}.": [
+    "This is part of a loan payment: there is also a record “{what}”, {sum}.",
+    "Гэта частка плацяжу па крэдыце: ёсць яшчэ запіс «{what}», {sum}.",
+  ],
+  "Удалить весь платёж": ["Delete the whole payment", "Выдаліць увесь плацёж"],
+  "Удалить только эту запись": ["Delete only this record", "Выдаліць толькі гэты запіс"],
 };

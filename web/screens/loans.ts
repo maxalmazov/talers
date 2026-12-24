@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { LOCALE, N, T } from "../i18n";
 import { EXP, ru } from "../core/util";
-import { A, C, S, aname, balances, db, money, today } from "../core/model";
+import { A, C, S, aname, balances, db, full, money, today } from "../core/model";
 import { catsOf } from "../core/categories";
 import { type Installment, type Schedule } from "../core/loancalc";
 import {
@@ -17,6 +17,9 @@ import {
   checkScenario,
   deleteLoan,
   dropRecon,
+  interestBook,
+  interestIn,
+  interestLoans,
   interestPaid,
   loanBook,
   loanById,
@@ -25,7 +28,6 @@ import {
   paidIn,
   paidSchedule,
   setTxLoan,
-  txLoan,
   loanState,
   loans,
   rateOn,
@@ -51,12 +53,6 @@ provide({
   },
   get dropLoanCharts() {
     return dropLoanCharts;
-  },
-  get txLoan() {
-    return txLoan;
-  },
-  get setTxLoan() {
-    return setTxLoan;
   },
   get loanList() {
     return loans;
@@ -238,7 +234,30 @@ export function loansScreen(v: HTMLElement) {
         add
       )
     );
-  v.append(card(...list.map(l => loanRow(l, bal)), add));
+  const book = interestBook(),
+    year = today.slice(0, 4),
+    byCur = new Map<string, number>();
+  for (const l of list)
+    byCur.set(l.cur, (byCur.get(l.cur) || 0) + (interestPaid(l, year, book) || 0));
+  v.append(
+    card(
+      ...list.map(l => loanRow(l, bal)),
+      kv([
+        [
+          T("Проценты в {year}", { year }) + (list.length > 1 ? " · " + T("все кредиты") : ""),
+          [...byCur].map(([c, k]) => money(k, c)).join(" + "),
+        ],
+      ]),
+      el(
+        "div",
+        { class: "goal-actions" },
+        el("button", { class: "main", onclick: () => late.loanPaySheet() }, T("Внести платёж")),
+        el("button", { class: "sec", onclick: () => loanForm() }, T("＋ Новый кредит"))
+      )
+    )
+  );
+  const loose = looseInterest(book);
+  if (loose) v.append(loose);
 }
 
 function loanScreen(v: HTMLElement, l: Loan) {
@@ -247,7 +266,8 @@ function loanScreen(v: HTMLElement, l: Loan) {
     st = loanState(l, bal, book),
     plan = st.plan,
     year = today.slice(0, 4),
-    paid = interestPaid(l, year);
+    ints = interestBook(),
+    paid = interestPaid(l, year, ints);
   const rows: [string, string][] = [
     [T("Сумма кредита"), money(l.principal, l.cur)],
     [
@@ -314,6 +334,11 @@ function loanScreen(v: HTMLElement, l: Loan) {
         : null,
       assumptions(),
       el(
+        "button",
+        { class: "main", onclick: () => late.loanPaySheet({ loan: l.id }) },
+        T("Внести платёж")
+      ),
+      el(
         "div",
         { class: "goal-actions" },
         el("button", { class: "sec", onclick: () => loanForm(l) }, T("Изменить")),
@@ -348,6 +373,7 @@ function loanScreen(v: HTMLElement, l: Loan) {
     )
   );
   if (l.acc) paidSection(v, l, book);
+  interestSection(v, l, ints);
   if (!plan) return;
   v.append(section(T("График платежей")), card(scheduleChart(plan, l.cur), scheduleTable(l, plan)));
   scenariosSection(v, l);
@@ -376,7 +402,7 @@ function paidSection(v: HTMLElement, l: Loan, book: LoanBook) {
       "small",
       { class: "plan-note" },
       T(
-        "Переводы на счёт «{acc}» сверяются с графиком: тело долга по плану и что пришло. Проценты — расходы в категории кредита.",
+        "Переводы на счёт «{acc}» сверяются с графиком: тело долга по плану и что пришло. Проценты — ниже, отдельно.",
         { acc: aname(l.acc!) }
       ) +
         (shared
@@ -502,9 +528,116 @@ function paidSection(v: HTMLElement, l: Loan, book: LoanBook) {
   v.append(box);
 }
 
-/** A transfer no loan took: apply it to a loan of the account or turn it down (and back). */
+/** Interest expenses of this loan, by the records; what cannot be told apart waits for the user. */
+function interestSection(v: HTMLElement, l: Loan, book: LoanBook) {
+  const mine = [...(book.by.get(l.id) || [])].sort((a, b) => b.tx.date.localeCompare(a.tx.date)),
+    shared = interestLoans(l.cat).length > 1,
+    all = !!S.loanIntAll;
+  if (!l.cat && !mine.length) return;
+  v.append(section(T("Проценты по записям")));
+  const box = card(
+    el(
+      "small",
+      { class: "plan-note" },
+      (l.cat && C[l.cat] ? T("Расходы в категории «{cat}».", { cat: full(l.cat) }) : "") +
+        (shared
+          ? " " +
+            T(
+              "Она общая для нескольких кредитов: запись относится к отмеченному в ней кредиту, без отметки — к тому, чьи проценты по графику ближе. Нажмите запись, чтобы поменять."
+            )
+          : "")
+    )
+  );
+  if (!mine.length) box.append(el("small", {}, T("Записей пока нет.")));
+  else
+    box.append(
+      kv([
+        [
+          T("За всё время"),
+          money(
+            mine.reduce((s, p) => s + p.amount, 0),
+            l.cur
+          ),
+        ],
+        [T("Записей"), String(mine.length)],
+      ]),
+      ...(all ? mine : mine.slice(0, 6)).map(p =>
+        el(
+          "div",
+          { class: "item tap row int-row", onclick: () => interestSheet(l, p) },
+          el(
+            "div",
+            { class: "grow" },
+            el("b", {}, ru(p.tx.date)),
+            el(
+              "small",
+              {},
+              aname(p.tx.acc) +
+                (p.tx.note ? " · " + p.tx.note : "") +
+                (p.how === "auto" ? " · " + T("определено по графику") : "")
+            )
+          ),
+          el("b", {}, money(p.amount, l.cur))
+        )
+      )
+    );
+  if (mine.length > 6)
+    box.append(
+      el(
+        "button",
+        {
+          class: "sec",
+          onclick: () => {
+            S.loanIntAll = !all;
+            late.draw();
+          },
+        },
+        all ? T("Последние 6") : T("Все записи") + " · " + mine.length
+      )
+    );
+  const theirs = (x: Tx) => interestLoans(x.cat).includes(l),
+    rejected = book.rejected.filter(theirs);
+  if (rejected.length)
+    box.append(
+      el(
+        "details",
+        {},
+        el("summary", {}, T("Не относятся к кредитам") + " · " + rejected.length),
+        ...rejected
+          .slice(-30)
+          .reverse()
+          .map(x => looseLine(l, x, true))
+      )
+    );
+  v.append(box);
+  const loose = looseInterest(book, theirs);
+  if (loose) v.append(loose);
+}
+/** Interest that could be of several loans. */
+export function looseInterest(book: LoanBook, only: (x: Tx) => boolean = () => true) {
+  const l = book.loose.filter(only).reverse();
+  if (!l.length) return null;
+  return card(
+    el("h2", {}, T("Проценты без кредита") + " · " + l.length),
+    el(
+      "small",
+      { class: "plan-note" },
+      T("Сумма не похожа на график ни одного кредита или похожа на несколько. Выберите кредит.")
+    ),
+    ...l.slice(0, 20).map(x => looseLine(interestLoans(x.cat)[0], x))
+  );
+}
+/** One interest record: whose it is. */
+function interestSheet(l: Loan, p: LoanPayment) {
+  sheet(T("Проценты") + " · " + l.name, txLine(l, p.tx, p));
+}
+
+/** The loans a record could belong to: of the same debt account or the same interest category. */
+const rivals = (l: Loan, x: Tx) =>
+  x.type === EXP ? interestLoans(x.cat) : loans().filter(o => o.acc === l.acc);
+/** A transfer or interest no loan took: apply it to a loan of the account or turn it down (and back). */
 function looseLine(l: Loan, x: Tx, rejected = false) {
-  const mine = loans().filter(o => o.acc === l.acc),
+  const mine = rivals(l, x),
     go = (fn: () => void) => () => {
       fn();
       save();
@@ -522,7 +655,7 @@ function looseLine(l: Loan, x: Tx, rejected = false) {
         el("b", {}, ru(x.date)),
         el("small", {}, T("со счёта ") + aname(x.acc) + (x.note ? " · " + x.note : ""))
       ),
-      el("b", {}, money(paidIn(l, x), l.cur))
+      el("b", {}, x.type === EXP ? money(interestIn(l, x), l.cur) : money(paidIn(l, x), l.cur))
     ),
     el(
       "div",
@@ -550,7 +683,7 @@ function looseLine(l: Loan, x: Tx, rejected = false) {
 
 /** One transfer with what can be said about it. */
 function txLine(l: Loan, x: Tx, p: LoanPayment | null, done?: () => void) {
-  const others = loans().filter(o => o.acc === l.acc && o !== l),
+  const others = rivals(l, x).filter(o => o !== l),
     redo = () => {
       save();
       done ? done() : closeSheet();
@@ -587,15 +720,17 @@ function txLine(l: Loan, x: Tx, p: LoanPayment | null, done?: () => void) {
             markPayment(l, x.id, "own");
             redo();
           })
-        : p.early
-          ? act(T("Обычный платёж"), () => {
-              markPayment(l, x.id, "own");
-              redo();
-            })
-          : act(T("Всё — досрочно"), () => {
-              markPayment(l, x.id, "early");
-              redo();
-            }),
+        : x.type === EXP
+          ? null
+          : p.early
+            ? act(T("Обычный платёж"), () => {
+                markPayment(l, x.id, "own");
+                redo();
+              })
+            : act(T("Всё — досрочно"), () => {
+                markPayment(l, x.id, "early");
+                redo();
+              }),
       ...others.map(o =>
         act(T("Это «{name}»", { name: o.name }), () => {
           markPayment(o, x.id, "own");
@@ -605,8 +740,14 @@ function txLine(l: Loan, x: Tx, p: LoanPayment | null, done?: () => void) {
       ),
       p
         ? act(
-            others.length ? T("Не этот кредит") : T("Не платёж по кредиту"),
+            x.type === EXP
+              ? T("Не проценты по кредиту")
+              : others.length
+                ? T("Не этот кредит")
+                : T("Не платёж по кредиту"),
             () => {
+              /* interest is turned down for every loan of the category: another one has its own button */
+              if (x.type === EXP) setTxLoan(x, "", false);
               markPayment(l, x.id, "not");
               redo();
             },
@@ -1347,6 +1488,11 @@ export function loanForm(l?: Loan) {
     ),
     el("small", {}, T("Категория процентов")),
     catSelect(cat, catsOf(EXP), T("Категория процентов"), x => (cat = x)),
+    el(
+      "small",
+      { class: "plan-note" },
+      T("Можно одну на все кредиты: проценты каждого считаются отдельно.")
+    ),
     el("small", {}, T("После досрочного погашения")),
     select(
       early,
@@ -1435,8 +1581,9 @@ export function loansBlock() {
     .map(([, st]) => st.plan!.last)
     .sort();
   if (ends.length) rows.push([T("Погашение по плану"), ru(ends[ends.length - 1])]);
+  const ints = interestBook();
   for (const [l] of states) {
-    const p = interestPaid(l, year);
+    const p = interestPaid(l, year, ints);
     if (p !== null) rows.push([T("Проценты в {year}", { year }) + " · " + l.name, money(p, l.cur)]);
   }
   let best: [Loan, number, string] | null = null;

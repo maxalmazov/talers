@@ -19,8 +19,8 @@ import {
  * Loans in the data (db.loans, a setting like any other: SQLite "meta", JSON and Drive backups,
  * never in Money Manager files). Schedules are worked out by loancalc.ts and never stored; no
  * record is ever created from a schedule. Actual payments are the existing records: transfers to
- * the loan's account repay principal, expenses in its interest category pay interest — the same
- * reading as the "Loan service" chart (stats-loan.ts).
+ * the loan's account repay principal, expenses in its interest category pay interest. Several loans
+ * may share the category: see interestBook.
  */
 
 export type { Installment, LoanKind, RateChange, Schedule, Strategy };
@@ -78,7 +78,7 @@ export interface Loan {
   recon: Reconciliation[];
   scenarios: Scenario[];
   created: string;
-  /** what the user said about transfers to the account, by record id */
+  /** what the user said about transfers to the account and interest expenses, by record id */
   marks: Record<string, PayMark>;
   /** what an early repayment shortens: the term (default) or the payment */
   earlyStrategy?: Strategy;
@@ -231,7 +231,8 @@ export function paidIn(l: Loan, x: Tx): number {
   return Math.round(x.byn / ((db.rates[l.cur] || 1) as number));
 }
 /** The loan's own period: from the start to a month and a half after its last payment. */
-const during = (l: Loan, date: string) => date >= l.start && dayNo(date) <= dayNo(maturity(l)) + 45;
+export const during = (l: Loan, date: string) =>
+  date >= l.start && dayNo(date) <= dayNo(maturity(l)) + 45;
 
 /**
  * Who each transfer to a loan account belongs to. A loan the user marked takes it; otherwise the
@@ -351,8 +352,153 @@ export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallm
   return out;
 }
 
-/** The loan a transfer pays, as the book reads it, or null. */
-export function txLoan(x: Tx, book: LoanBook = loanBook()): { loan: Loan; early: boolean } | null {
+/* ===== Interest: expenses in the category of one loan or of several ===== */
+
+/** The loans whose interest category holds this one; a loan set to the subcategory itself goes first. */
+export function interestLoans(cat: string | undefined, all: Loan[] = loans()): Loan[] {
+  if (!cat) return [];
+  const exact = all.filter(l => l.cat === cat);
+  return exact.length ? exact : all.filter(l => l.cat && l.cat === root(cat));
+}
+/** An expense in the loan's currency. */
+export const interestIn = (l: Loan, x: Pick<Tx, "acc" | "amt" | "byn">): number =>
+  A[x.acc] && A[x.acc].cur === l.cur
+    ? x.amt
+    : Math.round(x.byn / ((db.rates[l.cur] || 1) as number));
+
+/** The schedule's row a date belongs to: the current plan's, before its start the contract's. */
+type Rows = Map<string, { dates: string[]; plan: Map<string, Installment>; base: Installment[] }>;
+function rowAt(
+  l: Loan,
+  date: string,
+  seen: Rows
+): { row?: Installment; k: number; dates: string[] } {
+  let r = seen.get(l.id);
+  if (!r) {
+    const plan = loanState(l).plan;
+    r = {
+      dates: contractDates(l),
+      plan: new Map((plan?.rows || []).map(x => [x.date, x])),
+      base: contractRows(l),
+    };
+    seen.set(l.id, r);
+  }
+  const k = slotOf(l, r.dates, date);
+  return { row: r.plan.get(r.dates[k]) || r.base[k], k, dates: r.dates };
+}
+
+export interface InterestGuess {
+  loan: Loan;
+  /** interest the schedule expects around that date (with the fee of the payment, if any) */
+  expected: number;
+  /** how far the record is from it: relative difference of the sums + days ÷ 30 */
+  score: number;
+}
+/**
+ * Whose interest an expense looks like, the likeliest first. `sure` only when the sum is within 30%
+ * of the schedule and no other loan is nearly as close; otherwise the user is asked.
+ */
+export function guessInterest(
+  among: Loan[],
+  x: Pick<Tx, "acc" | "amt" | "byn" | "date">,
+  seen: Rows = new Map()
+): { list: InterestGuess[]; sure: Loan | null } {
+  const off = new Map<string, number>(),
+    list = among
+      .map(l => {
+        const { row, k, dates } = rowAt(l, x.date, seen),
+          sum = interestIn(l, x),
+          want = row ? [row.interest, row.interest + row.fee].filter(w => w > 0) : [],
+          gap = (w: number) => Math.abs(sum - w) / Math.max(sum, w),
+          best = want.sort((a, b) => gap(a) - gap(b))[0] || 0,
+          inside = l.due === "by" && x.date <= dates[k] && (k === 0 || x.date > dates[k - 1]);
+        off.set(l.id, best ? gap(best) : 1);
+        return {
+          loan: l,
+          expected: row ? row.interest + row.fee : 0,
+          score: off.get(l.id)! + (inside ? 0 : Math.abs(dayNo(dates[k]) - dayNo(x.date)) / 30),
+        };
+      })
+      .sort((a, b) => a.score - b.score),
+    [a, b] = list;
+  return {
+    list,
+    sure: a && off.get(a.loan.id)! <= 0.3 && (!b || b.score - a.score >= 0.1) ? a.loan : null,
+  };
+}
+
+type InterestOwner = { loan: Loan; how: LoanPayment["how"] } | "loose" | "not" | null;
+/**
+ * The loan an interest expense belongs to: the one the user marked; the only one of the category;
+ * with several, the only one running on that day or the one its schedule points to. "loose": it
+ * cannot be told; "not": turned down, or no loan of the category was running; null: no interest.
+ */
+function interestOwner(x: Tx, all: Loan[], seen: Rows): InterestOwner {
+  if (x.type !== EXP) return null;
+  const here = interestLoans(x.cat, all),
+    own = (l: Loan) => !!l.marks[x.id] && l.marks[x.id].as !== "not",
+    marked = here.find(own) || (x.pay ? all.find(own) : undefined);
+  if (marked) return { loan: marked, how: "mark" };
+  if (!here.length) return null;
+  const free = here.filter(l => l.marks[x.id]?.as !== "not");
+  if (!free.length) return "not";
+  if (here.length === 1) return { loan: here[0], how: "only" };
+  const live = free.filter(l => during(l, x.date));
+  if (!live.length) return "not";
+  /* the rest were turned down or not running */
+  if (live.length === 1) return { loan: live[0], how: "only" };
+  const { sure } = guessInterest(live, x, seen);
+  return sure ? { loan: sure, how: "auto" } : "loose";
+}
+/** Interest expenses shared out between the loans, like loanBook does with transfers. */
+export function interestBook(all: Loan[] = loans()): LoanBook {
+  const by = new Map<string, LoanPayment[]>(all.map(l => [l.id, []])),
+    loose: Tx[] = [],
+    rejected: Tx[] = [],
+    seen: Rows = new Map();
+  if (all.length)
+    for (const x of db.tx) {
+      const o = interestOwner(x, all, seen);
+      if (o === "loose") loose.push(x);
+      else if (o === "not") rejected.push(x);
+      else if (o)
+        by.get(o.loan.id)!.push({ tx: x, amount: interestIn(o.loan, x), early: 0, how: o.how });
+    }
+  return { by, loose, rejected };
+}
+
+/* ===== One payment written as two records ===== */
+
+/** The other record of the same loan payment. */
+export const payPartner = (x: Tx | undefined): Tx | undefined =>
+  x?.pay ? db.tx.find(y => y.pay === x.pay && y.id !== x.id) : undefined;
+
+/**
+ * What the schedule expects of a payment made on a date, or of the installment `due`: principal and
+ * interest (with the payment's fee). An installment that has transfers already gives way to the next.
+ */
+export function plannedSplit(l: Loan, date: string, due = "") {
+  const seen: Rows = new Map(),
+    at = rowAt(l, due || date, seen);
+  let { row } = at;
+  const paid = (loanBook().by.get(l.id) || []).some(p => slotOf(l, at.dates, p.tx.date) === at.k);
+  if (!due && paid && date > at.dates[at.k] && at.dates[at.k + 1])
+    row = rowAt(l, at.dates[at.k + 1], seen).row;
+  return {
+    date: row?.date || "",
+    body: row ? row.principal : 0,
+    interest: row ? row.interest + row.fee : 0,
+  };
+}
+
+/** The loan a record pays, principal or interest, as the books read it, or null. */
+export function txLoan(x: Tx, book?: LoanBook): { loan: Loan; early: boolean } | null {
+  if (x.type === EXP) {
+    const o = interestOwner(x, loans(), new Map());
+    return o && typeof o === "object" ? { loan: o.loan, early: false } : null;
+  }
+  if (x.type !== TRF) return null;
+  book ??= loanBook();
   for (const l of loans()) {
     const p = (book.by.get(l.id) || []).find(q => q.tx.id === x.id);
     if (p) return { loan: l, early: p.early > 0 };
@@ -360,17 +506,19 @@ export function txLoan(x: Tx, book: LoanBook = loanBook()): { loan: Loan; early:
   return null;
 }
 
-/** From the record form: this transfer pays that loan (early or not), or no loan at all. */
+/** From the record form: this transfer or interest belongs to that loan (early or not), or to none. */
 export function setTxLoan(x: Tx, loanId: string, early: boolean) {
   const l = loanId ? loanById(loanId) : undefined;
-  if (l) return markPayment(l, x.id, early ? "early" : "own");
-  for (const o of loans()) if (o.acc && o.acc === x.to) o.marks[x.id] = { as: "not" };
+  /* only a part of it repaid early: still that part */
+  if (l)
+    return markPayment(l, x.id, early ? "early" : "own", early ? l.marks[x.id]?.early : undefined);
+  const here = x.type === EXP ? interestLoans(x.cat) : loans().filter(o => o.acc && o.acc === x.to);
+  for (const o of here) o.marks[x.id] = { as: "not" };
 }
 
-/** Marks a transfer: this loan's payment, an early repayment (of `early`, all when missing) or another loan's. */
+/** Marks a transfer or an interest expense: this loan's payment, an early repayment (of `early`, all when missing) or another loan's. */
 export function markPayment(l: Loan, txId: string, as: PayMark["as"] | "", early?: number) {
-  for (const o of loans())
-    if (o !== l && o.acc === l.acc && as && as !== "not") delete o.marks[txId];
+  for (const o of loans()) if (o !== l && as && as !== "not") delete o.marks[txId];
   if (!as) delete l.marks[txId];
   else l.marks[txId] = early != null && as === "early" ? { as, early } : { as };
 }
@@ -476,34 +624,21 @@ export function rateOn(l: Loan, date: string): number {
   return rate;
 }
 
-/** What the records say was paid in a month: principal to the account, interest in the category, in the loan's currency. */
+/** What the records say was paid in a month, principal and interest, in the loan's currency. */
 export function actualIn(l: Loan, month: string): { principal: number; interest: number } | null {
   if (!l.acc || !A[l.acc]) return null;
-  const rate = (db.rates[l.cur] || 1) as number;
-  let principal = 0,
-    interest = 0;
-  for (const p of loanBook().by.get(l.id) || [])
-    if (monthOf(p.tx.date) === month) principal += p.amount;
-  for (const x of db.tx)
-    if (
-      monthOf(x.date) === month &&
-      l.cat &&
-      x.type === EXP &&
-      (x.cat === l.cat || root(x.cat) === l.cat)
-    )
-      interest += Math.round(x.byn / rate);
-  return { principal, interest };
+  const sum = (b: LoanBook) =>
+    (b.by.get(l.id) || [])
+      .filter(p => monthOf(p.tx.date) === month)
+      .reduce((s, p) => s + p.amount, 0);
+  return { principal: sum(loanBook()), interest: sum(interestBook()) };
 }
 
 /** Interest actually paid in a year (records), or null without an interest category. */
-export function interestPaid(l: Loan, year: string): number | null {
-  if (!l.cat) return null;
-  const rate = (db.rates[l.cur] || 1) as number;
-  return db.tx
-    .filter(
-      x => x.date.startsWith(year) && x.type === EXP && (x.cat === l.cat || root(x.cat) === l.cat)
-    )
-    .reduce((s, x) => s + Math.round(x.byn / rate), 0);
+export function interestPaid(l: Loan, year: string, book = interestBook()): number | null {
+  const mine = book.by.get(l.id) || [];
+  if (!l.cat && !mine.length) return null;
+  return mine.filter(p => p.tx.date.startsWith(year)).reduce((s, p) => s + p.amount, 0);
 }
 
 export interface LoanInput {

@@ -4429,3 +4429,54 @@ label.check input {
   font-weight: 400;
   font-size: 12px;
 }
+/* a loan payment: the whole sum and its parts; whose interest an expense is */
+.pay-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.pay-split > label:first-child {
+  grid-column: 1 / -1;
+}
+.pay-split input {
+  margin: 0;
+  font-weight: 600;
+}
+.pay-split > label:first-child input {
+  font-size: 22px;
+}
+.pay-hint .link {
+  padding: 4px 0;
+}
+#sheet > label.check {
+  margin: 8px 0;
+}
+#sheet > label.check[hidden] {
+  display: none;
+}
+.int-loans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 6px;
+}
+.int-loans > button {
+  width: auto;
+}
+.int-loans > button.on {
+  background: var(--accent);
+  color: #fff;
+}
+.entry-loan > .sec {
+  margin: 4px 0 8px;
+  background: var(--card);
+  color: var(--accent);
+}
+.stack {
+  display: grid;
+  gap: 8px;
+}
+.stack > button {
+  margin: 0;
+}

@@ -53,6 +53,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/loan_interest_test.py`: one interest category for several loans, payments of two records.
 - `tests/sync_test.py`: the phone and a computer at once; `tests/pc_ui_test.py`: the computer's interface.
 - `tests/pc_test.py`: the computer connection with the real `WebServer.java` (`PC_DATA=file.json` for own data).
 - `tests/drive_test.py`: `Drive.java` and `Staging.java` against a fake Drive: generations, failures, checksums,
@@ -230,6 +231,19 @@ schedule then restarts from it over the contract's remaining payments. Earlier c
 the contract when none is left (the debt then comes from the loan account). Records are untouched.
 Installments are labelled planned or past; the actual payments of a month are shown next to the planned ones, never
 split into principal and interest by guessing.
+
+**Interest and whole payments (v57).** One interest category can serve any number of loans. `interestBook()` gives an
+expense in it to the loan the user marked (the same `marks` by record id), else to the only loan of the category, else
+to the only one running on that day, else to the one whose scheduled interest is close (within 30%) and clearly closer
+than any other's (`guessInterest`); the rest is "Interest without a loan", to be applied or turned down. Yearly and
+monthly interest of a loan come from there. The record form shows the loans of a shared category with their scheduled
+interest and the guess chosen; saving a new record keeps the choice as a mark. "Add a payment"
+(`web/screens/loan-pay.ts`, from the loan, the calendar, a transfer, Ctrl+K) writes two ordinary records at once: a
+transfer of the principal to the debt account and an expense of the interest, linked by the same `pay` value (kept in
+the record's extra fields, not in Money Manager files). Whole sum, principal and interest are suggested by the schedule
+and can all be typed: the one typed longest ago is worked out from the other two. The form and the details of either
+record open the payment as a whole; its date and account change on both, deleting asks about one or both. When the
+paying account is in another currency, the charged sum is shared between the records in proportion.
 
 **Payments in the records (v53).** Transfers to the loan account from another account are the loan's payments. Several
 loans can share one account: a transfer belongs to the loan the user marked, otherwise to the only loan whose period
