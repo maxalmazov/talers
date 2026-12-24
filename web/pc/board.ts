@@ -46,7 +46,7 @@ import {
 import { pcSel } from "./drop";
 import { emoji } from "../core/categories";
 import { goalProgress, goals } from "../core/goals";
-import { loanState, loans } from "../core/loans";
+import { loanState, openLoans } from "../core/loans";
 import { occurrences, overdue, rules } from "../core/recurring";
 import { shiftDays } from "../core/recurcalc";
 import { budgetFor } from "../screens/budget";
@@ -389,7 +389,7 @@ export const PC_LISTS: Record<string, [string, number, () => HTMLElement[]]> = {
     1,
     () => {
       const open = goTab("payments");
-      if (!rules().length && !loans().length)
+      if (!rules().length && !openLoans().length)
         return [
           nothingYet(
             T("Аренда, подписки, зарплата: приложение напомнит о каждой дате."),
@@ -401,7 +401,7 @@ export const PC_LISTS: Record<string, [string, number, () => HTMLElement[]]> = {
         soon = occurrences(today, shiftDays(today, 30)).filter(o =>
           ["due", "upcoming"].includes(o.status)
         ),
-        debts = loans()
+        debts = openLoans()
           .map(l => [l, loanState(l).next] as const)
           .filter(([, n]) => n);
       const rows = [
@@ -480,7 +480,7 @@ export const PC_LISTS: Record<string, [string, number, () => HTMLElement[]]> = {
     1,
     () => {
       const aims = goals().filter(g => g.status === "active"),
-        debts = loans();
+        debts = openLoans();
       if (!aims.length && !debts.length)
         return [
           nothingYet(

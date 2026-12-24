@@ -1,10 +1,10 @@
 import { late } from "../late";
 import { T } from "../i18n";
-import { EXP, INC, TRF } from "../core/util";
+import { EXP, INC } from "../core/util";
 import { A, C, S, balances, cname, db, index, money, num, root } from "../core/model";
 import { accIds, sum } from "../core/period";
 import { byName, catName, emoji, ordered } from "../core/categories";
-import { payPartner } from "../core/loans";
+import { partName, payPartners } from "../core/loans";
 import { card, closePop, confirmBox, el, picker, popup, toast } from "./dom";
 
 /* Budgets (monthly, all accounts) */
@@ -301,8 +301,8 @@ export function askDelete(x: Tx, after: () => void) {
       late.save();
       after();
     },
-    twin = payPartner(x);
-  if (!twin) return confirmBox(T("Удалить эту запись?"), () => drop([x]));
+    twins = payPartners(x);
+  if (!twins.length) return confirmBox(T("Удалить эту запись?"), () => drop([x]));
   const act = (cls: string, name: string, l: Tx[] | null) =>
     el(
       "button",
@@ -320,15 +320,14 @@ export function askDelete(x: Tx, after: () => void) {
     el(
       "p",
       {},
-      T("Это часть платежа по кредиту: ещё есть запись «{what}», {sum}.", {
-        what: twin.type === TRF ? T("Тело") : T("Проценты"),
-        sum: money(twin.amt, A[twin.acc]?.cur),
+      T("Это часть платежа по кредиту. Кроме неё есть: {what}.", {
+        what: twins.map(t => T(partName(t)) + " " + money(t.amt, A[t.acc]?.cur)).join(", "),
       })
     ),
     el(
       "div",
       { class: "stack" },
-      act("main", T("Удалить весь платёж"), [x, twin]),
+      act("main", T("Удалить весь платёж"), [x, ...twins]),
       act("sec", T("Удалить только эту запись"), [x]),
       act("sec", T("Отмена"), null)
     )

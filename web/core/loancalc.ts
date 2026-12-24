@@ -11,7 +11,8 @@
  * - a differentiated loan repays principal ÷ payments each time, the last one takes the rest;
  * - an extra payment goes entirely to principal on the date of the regular payment it is made with;
  *   after it either the payment is worked out again over the remaining payments ("payment") or the
- *   payment stays and the loan ends sooner ("term");
+ *   payment stays and the loan ends sooner ("term"), or the principal is paid ahead ("ahead"): the
+ *   schedule of principal stays, the next payments are interest only until it catches up;
  * - a monthly fee is added to every payment, a one-off fee is paid at the start;
  * - a floating rate is a list of changes by date: a new rate applies to the interest of every
  *   period (from one payment date to the next) that starts on or after its date; when it changes,
@@ -22,7 +23,7 @@
  */
 
 export type LoanKind = "annuity" | "diff";
-export type Strategy = "payment" | "term";
+export type Strategy = "payment" | "term" | "ahead";
 
 export interface LoanTerms {
   /** principal the schedule starts from (the original one, or what is left at `from`) */
@@ -42,6 +43,8 @@ export interface LoanTerms {
   initialFee?: number;
   /** a floating rate: from a date (YYYY-MM-DD) on, another annual rate in basis points */
   rateChanges?: RateChange[];
+  /** "ahead" only: the principal that should be left after each payment; missing: this loan's own schedule */
+  targets?: number[];
 }
 
 export interface RateChange {
@@ -177,7 +180,8 @@ export function schedule(t: LoanTerms, x?: Extra): Schedule {
   checkExtra(x);
   const strategy = x?.strategy || "term",
     fee = t.fee || 0,
-    rows: Installment[] = [];
+    rows: Installment[] = [],
+    targets = strategy === "ahead" ? (t.targets ?? schedule(t).rows.map(r => r.end)) : null;
   let rate = rateFor(t, 1),
     balance = t.principal,
     left = t.payments,
@@ -194,7 +198,8 @@ export function schedule(t: LoanTerms, x?: Extra): Schedule {
       interest = monthInterest(balance, rate),
       last = left <= 1;
     let principal: number;
-    if (t.kind === "annuity") {
+    if (targets) principal = last ? balance : Math.max(0, balance - (targets[n - 1] ?? 0));
+    else if (t.kind === "annuity") {
       if (!last && payment <= interest) throw new LoanError("payment does not cover interest");
       principal = last ? balance : Math.min(balance, payment - interest);
     } else principal = last ? balance : Math.min(balance, part);
@@ -217,7 +222,7 @@ export function schedule(t: LoanTerms, x?: Extra): Schedule {
     left--;
     if (balance > 0 && left <= 0) left = 1; // safety: a schedule never ends with principal left
     if (n > 2400) throw new LoanError("schedule too long");
-    if (extra > 0 && balance > 0) {
+    if (extra > 0 && balance > 0 && !targets) {
       /* the extra payment changes what is left to repay */
       if (strategy === "payment") {
         if (t.kind === "annuity") payment = annuityPayment(balance, rate, left);

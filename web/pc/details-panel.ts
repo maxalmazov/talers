@@ -18,7 +18,7 @@ import {
 import { pkey } from "../core/period";
 import { emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
-import { loans, loanState, payPartner, txLoan } from "../core/loans";
+import { loans, loanState, payPartners, txLoan } from "../core/loans";
 import { goalProgress, linkedTo } from "../core/goals";
 import { rules } from "../core/recurring";
 import { save } from "../data/storage";
@@ -67,7 +67,7 @@ export function recordPanel(id: string) {
   if (!x) return void closePanel();
   const cur = A[x.acc]?.cur || "BYN",
     loan = txLoan(x),
-    twin = payPartner(x),
+    twins = payPartners(x),
     month = pkey(x.date),
     alike_ = db.tx.filter(
       t => t.id !== x.id && t.type === x.type && (x.note ? t.note === x.note : t.cat === x.cat)
@@ -108,10 +108,10 @@ export function recordPanel(id: string) {
         [T("Регулярный платёж"), paidRule(x.id)],
         [T("В этой категории за месяц"), x.cat && C[x.cat] ? money(inCat) : ""],
       ]),
-      ...(twin
+      ...(twins.length
         ? [
-            el("h3", {}, T("Вторая часть платежа")),
-            el("div", { class: "mini" }, small(twin)),
+            el("h3", {}, T("Вместе в одном платеже")),
+            el("div", { class: "mini" }, ...twins.map(small)),
             el(
               "button",
               { type: "button", class: "sec", onclick: () => late.loanPaySheet({ record: x }) },
@@ -203,7 +203,7 @@ export function accountPanel(id: string) {
         .flatMap(x => moves(x))
         .filter(m => m[0] === id && m[1] * sign > 0)
         .reduce((s, m) => s + Math.abs(m[1]), 0),
-    own = loans().filter(l => l.acc === id),
+    own = loans().filter(l => l.acc === id && !l.closed),
     aims = linkedTo(id);
   openPanel({
     key: "acc:" + id,

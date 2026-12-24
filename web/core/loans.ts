@@ -80,18 +80,21 @@ export interface Loan {
   created: string;
   /** what the user said about transfers to the account and interest expenses, by record id */
   marks: Record<string, PayMark>;
-  /** what an early repayment shortens: the term (default) or the payment */
+  /** what an early repayment changes: the term (default), the payment, or the next payments' principal */
   earlyStrategy?: Strategy;
   /** "by": the payment is due by the payment day, any day of the period counts; default "day": on that day */
   due?: "day" | "by";
+  /** repaid and put away: the last day of the loan and when it was closed */
+  closed?: { date: string; at: string };
 }
 
 /**
  * A transfer to the loan account, as the user marked it: "own" — a payment of this loan;
  * "early" — of this loan, `early` of it (all of it when missing) repays early; "not" — not this loan.
+ * An expense: "own" — interest, "fine" — a penalty for being late, "not".
  */
 export interface PayMark {
-  as: "own" | "early" | "not";
+  as: "own" | "early" | "fine" | "not";
   early?: number;
 }
 
@@ -107,7 +110,7 @@ export function loans(): Loan[] {
     for (const s of l.scenarios) {
       if (!Array.isArray(s.regular)) s.regular = [];
       if (!Array.isArray(s.once)) s.once = [];
-      if (s.strategy !== "payment") s.strategy = "term";
+      if (s.strategy !== "payment" && s.strategy !== "ahead") s.strategy = "term";
     }
     if (l.kind !== "diff") l.kind = "annuity";
     l.fee ||= 0;
@@ -115,6 +118,8 @@ export function loans(): Loan[] {
   }
   return db.loans;
 }
+/** Loans still being repaid. */
+export const openLoans = (): Loan[] => loans().filter(l => !l.closed);
 export const loanById = (id: string): Loan | undefined => loans().find(l => l.id === id);
 
 /** The last date of the contract's schedule. */
@@ -144,6 +149,14 @@ export function currentTerms(l: Loan): LoanTerms | null {
     payments: l.term - done,
     first: paymentDate(l.first, done, l.day),
     initialFee: 0,
+    /* paid ahead: the principal keeps to the contract, whatever is owed now */
+    ...(l.earlyStrategy === "ahead"
+      ? {
+          targets: contractRows(l)
+            .slice(done)
+            .map(x => x.end),
+        }
+      : {}),
   };
 }
 
@@ -188,6 +201,8 @@ export interface LoanPayment {
   early: number;
   /** how it came to this loan: marked by the user, the only loan on the account, or matched */
   how: "mark" | "only" | "auto";
+  /** a penalty, not interest */
+  fine?: boolean;
 }
 export interface LoanBook {
   by: Map<string, LoanPayment[]>;
@@ -232,7 +247,7 @@ export function paidIn(l: Loan, x: Tx): number {
 }
 /** The loan's own period: from the start to a month and a half after its last payment. */
 export const during = (l: Loan, date: string) =>
-  date >= l.start && dayNo(date) <= dayNo(maturity(l)) + 45;
+  date >= l.start && (l.closed ? date <= l.closed.date : dayNo(date) <= dayNo(maturity(l)) + 45);
 
 /**
  * Who each transfer to a loan account belongs to. A loan the user marked takes it; otherwise the
@@ -284,6 +299,33 @@ export function loanBook(all: Loan[] = loans()): LoanBook {
   return { by, loose, rejected };
 }
 
+/**
+ * "Ahead" loans: what was paid in each contract period over the principal due then, by the number of
+ * the payment from 0. The surplus lowers what is due next, so nothing has to be marked.
+ */
+function paidAhead(l: Loan, book: LoanBook): Map<number, number> {
+  const out = new Map<number, number>(),
+    r = l.recon[l.recon.length - 1],
+    from = r ? paymentsBy(l, r.date) : 0,
+    ds = contractDates(l),
+    rows = contractRows(l),
+    paid = new Map<number, number>();
+  for (const p of book.by.get(l.id) || []) {
+    if (r && p.tx.date <= r.date) continue;
+    const k = slotOf(l, ds, p.tx.date);
+    paid.set(k, (paid.get(k) || 0) + p.amount);
+  }
+  let left = r ? r.balance : l.principal;
+  for (let k = from; k <= Math.max(-1, ...paid.keys()) && k < rows.length; k++) {
+    const due = Math.max(0, left - rows[k].end),
+      over = Math.min(left - due, (paid.get(k) || 0) - due),
+      extra = over > Math.max(100, due / 100) ? over : 0;
+    if (extra) out.set(k, extra);
+    left -= due + extra;
+  }
+  return out;
+}
+
 /** Early repayments of the records, as extra payments of the current schedule. */
 export function actualExtra(l: Loan, book: LoanBook = loanBook()): Extra | undefined {
   const t = currentTerms(l);
@@ -292,6 +334,11 @@ export function actualExtra(l: Loan, book: LoanBook = loanBook()): Extra | undef
     done = r ? paymentsBy(l, r.date) : 0,
     ds = contractDates(l),
     once: { n: number; amount: number }[] = [];
+  if (l.earlyStrategy === "ahead") {
+    for (const [k, amount] of paidAhead(l, book))
+      if (k >= done) once.push({ n: k - done + 1, amount });
+    return { strategy: "ahead", once };
+  }
   for (const p of book.by.get(l.id) || []) {
     if (!p.early || (r && p.tx.date <= r.date)) continue;
     const k = slotOf(l, ds, p.tx.date);
@@ -330,18 +377,21 @@ export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallm
   const firstPaid = buckets.findIndex(b => b.length),
     from = Math.max(firstPaid, r ? paymentsBy(l, r.date) : 0),
     next = ds.findIndex(d => d >= today),
-    to = next < 0 ? ds.length - 1 : next;
+    to = l.closed ? lastSlot(l, ds, buckets) : next < 0 ? ds.length - 1 : next,
+    ahead = l.earlyStrategy === "ahead" ? paidAhead(l, book) : null;
   const out: PaidInstallment[] = [];
   for (let k = from; k <= to; k++) {
     const pays = buckets[k],
-      early = pays.reduce((a, p) => a + p.early, 0),
+      early = ahead ? ahead.get(k) || 0 : pays.reduce((a, p) => a + p.early, 0),
       paid = pays.reduce((a, p) => a + p.amount, 0) - early,
       want = planned.get(ds[k]) ?? base[k]?.principal ?? 0,
       tol = Math.max(100, Math.round(want / 100)),
       status: PaidInstallment["status"] = !pays.length
-        ? ds[k] < today
-          ? "missed"
-          : "ahead"
+        ? !want && ds[k] < today
+          ? "ok"
+          : ds[k] < today
+            ? "missed"
+            : "ahead"
         : paid < want - tol
           ? "less"
           : paid > want + tol
@@ -350,6 +400,13 @@ export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallm
     out.push({ n: k + 1, date: ds[k], planned: want, paid, early, payments: pays, status });
   }
   return out;
+}
+
+/** The last contract payment of a closed loan: the last one due by then or paid at all. */
+function lastSlot(l: Loan, ds: string[], buckets: unknown[][]): number {
+  const due = ds.filter(d => d <= l.closed!.date).length - 1,
+    paid = buckets.reduce((a: number, b, k) => (b.length ? k : a), 0);
+  return Math.max(0, due, paid);
 }
 
 /* ===== Interest: expenses in the category of one loan or of several ===== */
@@ -437,12 +494,16 @@ function interestOwner(x: Tx, all: Loan[], seen: Rows): InterestOwner {
   if (x.type !== EXP) return null;
   const here = interestLoans(x.cat, all),
     own = (l: Loan) => !!l.marks[x.id] && l.marks[x.id].as !== "not",
-    marked = here.find(own) || (x.pay ? all.find(own) : undefined);
+    /* a penalty may be written in a category of its own, a payment's half anywhere */
+    marked = here.find(own) || all.find(l => l.marks[x.id]?.as === "fine" || (!!x.pay && own(l)));
   if (marked) return { loan: marked, how: "mark" };
   if (!here.length) return null;
   const free = here.filter(l => l.marks[x.id]?.as !== "not");
   if (!free.length) return "not";
-  if (here.length === 1) return { loan: here[0], how: "only" };
+  if (here.length === 1) {
+    const c = here[0].closed;
+    return c && x.date > c.date ? "not" : { loan: here[0], how: "only" };
+  }
   const live = free.filter(l => during(l, x.date));
   if (!live.length) return "not";
   /* the rest were turned down or not running */
@@ -462,16 +523,26 @@ export function interestBook(all: Loan[] = loans()): LoanBook {
       if (o === "loose") loose.push(x);
       else if (o === "not") rejected.push(x);
       else if (o)
-        by.get(o.loan.id)!.push({ tx: x, amount: interestIn(o.loan, x), early: 0, how: o.how });
+        by.get(o.loan.id)!.push({
+          tx: x,
+          amount: interestIn(o.loan, x),
+          early: 0,
+          how: o.how,
+          ...(o.loan.marks[x.id]?.as === "fine" ? { fine: true } : {}),
+        });
     }
   return { by, loose, rejected };
 }
 
 /* ===== One payment written as two records ===== */
 
-/** The other record of the same loan payment. */
-export const payPartner = (x: Tx | undefined): Tx | undefined =>
-  x?.pay ? db.tx.find(y => y.pay === x.pay && y.id !== x.id) : undefined;
+/** The other records of the same loan payment. */
+export const payPartners = (x: Tx | undefined): Tx[] =>
+  x?.pay ? db.tx.filter(y => y.pay === x.pay && y.id !== x.id) : [];
+export const isFine = (x: Tx): boolean => loans().some(l => l.marks[x.id]?.as === "fine");
+/** What a record of a payment is, to be translated. */
+export const partName = (x: Tx): string =>
+  x.type === TRF ? N("Тело") : isFine(x) ? N("Штраф") : N("Проценты");
 
 /**
  * What the schedule expects of a payment made on a date, or of the installment `due`: principal and
@@ -481,7 +552,10 @@ export function plannedSplit(l: Loan, date: string, due = "") {
   const seen: Rows = new Map(),
     at = rowAt(l, due || date, seen);
   let { row } = at;
-  const paid = (loanBook().by.get(l.id) || []).some(p => slotOf(l, at.dates, p.tx.date) === at.k);
+  /* with no principal due (paid ahead) the interest alone is the payment */
+  const paid = [loanBook(), ...(row && !row.principal ? [interestBook()] : [])].some(b =>
+    (b.by.get(l.id) || []).some(p => !p.fine && slotOf(l, at.dates, p.tx.date) === at.k)
+  );
   if (!due && paid && date > at.dates[at.k] && at.dates[at.k + 1])
     row = rowAt(l, at.dates[at.k + 1], seen).row;
   return {
@@ -509,7 +583,8 @@ export function txLoan(x: Tx, book?: LoanBook): { loan: Loan; early: boolean } |
 /** From the record form: this transfer or interest belongs to that loan (early or not), or to none. */
 export function setTxLoan(x: Tx, loanId: string, early: boolean) {
   const l = loanId ? loanById(loanId) : undefined;
-  /* only a part of it repaid early: still that part */
+  /* only a part of it repaid early: still that part; a penalty stays one */
+  if (l && x.type === EXP && l.marks[x.id]?.as === "fine") return markPayment(l, x.id, "fine");
   if (l)
     return markPayment(l, x.id, early ? "early" : "own", early ? l.marks[x.id]?.early : undefined);
   const here = x.type === EXP ? interestLoans(x.cat) : loans().filter(o => o.acc && o.acc === x.to);
@@ -548,6 +623,7 @@ export function loanState(
   } catch (e) {
     error = e instanceof LoanError ? e.message : String(e);
   }
+  if (l.closed) return { terms, plan, owed: 0, owedFrom: "repaid", next: null, error };
   const next = plan?.rows.find(r => r.date >= today) || null,
     acc = l.acc && A[l.acc] && A[l.acc].cur === l.cur ? l.acc : "",
     shared = !!acc && loans().filter(x => x.acc === acc).length > 1;
@@ -629,7 +705,7 @@ export function actualIn(l: Loan, month: string): { principal: number; interest:
   if (!l.acc || !A[l.acc]) return null;
   const sum = (b: LoanBook) =>
     (b.by.get(l.id) || [])
-      .filter(p => monthOf(p.tx.date) === month)
+      .filter(p => !p.fine && monthOf(p.tx.date) === month)
       .reduce((s, p) => s + p.amount, 0);
   return { principal: sum(loanBook()), interest: sum(interestBook()) };
 }
@@ -638,7 +714,182 @@ export function actualIn(l: Loan, month: string): { principal: number; interest:
 export function interestPaid(l: Loan, year: string, book = interestBook()): number | null {
   const mine = book.by.get(l.id) || [];
   if (!l.cat && !mine.length) return null;
-  return mine.filter(p => p.tx.date.startsWith(year)).reduce((s, p) => s + p.amount, 0);
+  return mine.filter(p => !p.fine && p.tx.date.startsWith(year)).reduce((s, p) => s + p.amount, 0);
+}
+
+/* ===== A closed loan: what the contract asked for and what was really paid ===== */
+
+/** The day a loan would be closed on: its last recorded payment, or today. */
+export function lastPaid(l: Loan): string {
+  const all = [loanBook(), interestBook()].flatMap(b => b.by.get(l.id) || []).map(p => p.tx.date);
+  return (
+    all
+      .filter(d => d <= today)
+      .sort()
+      .pop() || today
+  );
+}
+/** Nothing left to pay by the records or by a check, a trifle aside. */
+export function repaid(l: Loan, st: LoanState = loanState(l)): boolean {
+  if (l.closed) return false;
+  if (st.owedFrom === "repaid") return true;
+  /* an account that never held the debt is empty too: something must have been paid */
+  return (
+    (st.owedFrom === "account" || st.owedFrom === "records") &&
+    st.owed <= Math.max(100, l.principal / 1000) &&
+    (loanBook().by.get(l.id) || []).length > 0
+  );
+}
+export function closeLoan(l: Loan, date: string): string {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || date > today) return N("Неверная дата");
+  if (date < l.start) return N("Дата раньше выдачи кредита");
+  l.closed = { date, at: today };
+  return "";
+}
+export const reopenLoan = (l: Loan) => void delete l.closed;
+
+export interface ReportRow {
+  /** contract payment number, from 1 */
+  n: number;
+  date: string;
+  plan: { principal: number; interest: number };
+  fact: { principal: number; interest: number; fine: number };
+  /** the day the principal due was all there (or the last transfer), "" without any */
+  paidOn: string;
+  /** days after the payment date; 0 in time */
+  late: number;
+  missed: boolean;
+}
+export interface LoanReport {
+  rows: ReportRow[];
+  /** by the contract, all of it; interest includes the fees of payments */
+  contract: { principal: number; interest: number; total: number; months: number; last: string };
+  /** by the records */
+  fact: {
+    principal: number;
+    interest: number;
+    fines: number;
+    total: number;
+    months: number;
+    last: string;
+  };
+  /** contract payments that were not needed */
+  spared: { months: number; principal: number; interest: number };
+  /** payments with interest due, and how many of them have it in the records */
+  due: number;
+  covered: number;
+  /** the records hold all of the principal */
+  whole: boolean;
+  /** early repayments marked (or, paid ahead, worked out) */
+  early: number;
+  earlyTimes: number;
+  /** interest (and fees) saved by paying early, by the model of the schedule */
+  saved: number;
+  late: number;
+  lateMost: number;
+  missed: number;
+}
+/** The contract next to the records, for a closed loan; null when the terms give no schedule. */
+export function loanReport(l: Loan): LoanReport | null {
+  const base = contractRows(l),
+    end = l.closed?.date || today;
+  if (!base.length) return null;
+  const book = loanBook(),
+    ds = contractDates(l),
+    slots = () => ds.map(() => [] as LoanPayment[]),
+    [body, cost] = [slots(), slots()];
+  for (const p of book.by.get(l.id) || []) body[slotOf(l, ds, p.tx.date)].push(p);
+  for (const p of interestBook().by.get(l.id) || []) cost[slotOf(l, ds, p.tx.date)].push(p);
+  const sum = (a: LoanPayment[]) => a.reduce((s, p) => s + p.amount, 0),
+    to = lastSlot(
+      { ...l, closed: l.closed || { date: end, at: end } },
+      ds,
+      ds.map((d, k) => [...body[k], ...cost[k]])
+    ),
+    /* the principal due as the app worked it out then, early repayments counted */
+    due = new Map(paidSchedule(l, book).map(r => [r.n, r]));
+  const rows: ReportRow[] = [];
+  for (let k = 0; k <= to; k++) {
+    const pays = [...body[k]].sort((a, b) => a.tx.date.localeCompare(b.tx.date)),
+      r = due.get(k + 1),
+      want = r ? r.planned : 0,
+      enough = want - Math.max(100, want / 100);
+    let had = 0,
+      paidOn = "";
+    for (const p of pays) {
+      paidOn = p.tx.date;
+      had += p.amount;
+      if (had >= enough) break;
+    }
+    rows.push({
+      n: k + 1,
+      date: ds[k],
+      plan: { principal: base[k].principal, interest: base[k].interest + base[k].fee },
+      fact: {
+        principal: sum(pays),
+        interest: sum(cost[k].filter(p => !p.fine)),
+        fine: sum(cost[k].filter(p => p.fine)),
+      },
+      paidOn,
+      late: paidOn && want > 0 ? Math.max(0, dayNo(paidOn) - dayNo(ds[k])) : 0,
+      missed: r?.status === "missed",
+    });
+  }
+  const total = (f: (r: ReportRow) => number, of = rows) => of.reduce((s, r) => s + f(r), 0),
+    rest = base.slice(to + 1),
+    interest = base.reduce((s, r) => s + r.interest + r.fee, 0),
+    fact = {
+      principal: total(r => r.fact.principal),
+      interest: total(r => r.fact.interest),
+      fines: total(r => r.fact.fine),
+    };
+  /* early repayments put into the contract's schedule from its first day */
+  const own = { ...l, recon: [] },
+    once =
+      l.earlyStrategy === "ahead"
+        ? [...paidAhead(own, book)].map(([k, amount]) => ({ n: k + 1, amount }))
+        : (book.by.get(l.id) || [])
+            .filter(p => p.early)
+            .map(p => ({ n: slotOf(l, ds, p.tx.date) + 1, amount: p.early }));
+  let model = interest;
+  try {
+    model = schedule(contractTerms(l), { strategy: l.earlyStrategy || "term", once })
+      .rows.slice(0, to + 1)
+      .reduce((s, r) => s + r.interest + r.fee, 0);
+  } catch {
+    // no model: nothing is claimed as saved
+  }
+  const asked = rows.filter(r => r.plan.interest > 0);
+  return {
+    rows,
+    contract: {
+      principal: l.principal,
+      interest: interest + l.initialFee,
+      total: l.principal + interest + l.initialFee,
+      months: l.term,
+      last: ds[ds.length - 1],
+    },
+    fact: {
+      ...fact,
+      total: fact.principal + fact.interest + fact.fines,
+      months: to + 1,
+      last: end,
+    },
+    spared: {
+      months: rest.length,
+      principal: rest.reduce((s, r) => s + r.principal, 0),
+      interest: rest.reduce((s, r) => s + r.interest + r.fee, 0),
+    },
+    due: asked.length,
+    covered: asked.filter(r => r.fact.interest > 0).length,
+    whole: Math.abs(fact.principal - l.principal) <= Math.max(100, l.principal / 100),
+    early: once.reduce((s, o) => s + o.amount, 0),
+    earlyTimes: once.length,
+    saved: Math.max(0, interest - model),
+    late: rows.filter(r => r.late > 0).length,
+    lateMost: Math.max(0, ...rows.map(r => r.late)),
+    missed: rows.filter(r => r.missed).length,
+  };
 }
 
 export interface LoanInput {

@@ -10,9 +10,11 @@ import {
   interestBook,
   loanById,
   loanState,
+  isFine,
   loans,
+  openLoans,
   markPayment,
-  payPartner,
+  payPartners,
   plannedSplit,
   txLoan,
 } from "../core/loans";
@@ -41,6 +43,9 @@ export interface LoanPayInput {
   /** minor units of the loan's currency */
   body: number;
   interest: number;
+  /** a penalty for being late, on top of the payment */
+  fine?: number;
+  fineCat?: string;
   /** the part of the principal over the schedule that repays early */
   early: number;
   cat: string;
@@ -48,23 +53,22 @@ export interface LoanPayInput {
   /** what the account was charged, minor units of its currency; missing: by the current rate */
   charged?: number;
   /** the records of a payment being changed */
-  old?: { body?: Tx; interest?: Tx };
+  old?: { body?: Tx; interest?: Tx; fine?: Tx };
 }
 
 /** What is wrong with a payment, as a translated text, or "". */
 function wrong(p: LoanPayInput): string {
   if (!p.loan.acc || !A[p.loan.acc] || A[p.loan.acc].gone)
     return T("Сначала укажите счёт долга в условиях кредита");
-  if (
-    ![p.body, p.interest].every(k => Number.isSafeInteger(k) && k >= 0) ||
-    p.body + p.interest <= 0
-  )
+  const parts = [p.body, p.interest, p.fine || 0];
+  if (!parts.every(k => Number.isSafeInteger(k) && k >= 0) || !parts.some(k => k > 0))
     return T("Введите сумму, например 12,50");
   if (p.charged !== undefined && !(Number.isSafeInteger(p.charged) && p.charged > 0))
     return T("Введите сумму, например 12,50");
   if (!A[p.acc]) return T("Выберите счёт");
   if (p.acc === p.loan.acc) return T("Выберите два разных счёта");
   if (p.interest && (!C[p.cat] || hasKids(p.cat))) return T("Выберите категорию процентов");
+  if (p.fine && (!C[p.fineCat!] || hasKids(p.fineCat))) return T("Выберите категорию штрафа");
   return "";
 }
 /** More principal than the schedule wants, by more than rounding. */
@@ -77,10 +81,14 @@ export function saveLoanPay(p: LoanPayInput): string {
   if (why) return why;
   const l = p.loan,
     to = l.acc!,
-    pay = p.old?.body?.pay || p.old?.interest?.pay || uid(),
-    all = p.charged ?? exchange(p.body + p.interest, l.cur, A[p.acc].cur),
-    share = Math.round((all * p.body) / (p.body + p.interest)),
-    both = p.body > 0 && p.interest > 0;
+    fine = p.fine || 0,
+    olds = [p.old?.body, p.old?.interest, p.old?.fine].filter(x => !!x),
+    pay = olds.find(x => x.pay)?.pay || uid(),
+    whole = p.body + p.interest + fine,
+    all = p.charged ?? exchange(whole, l.cur, A[p.acc].cur),
+    share = Math.round((all * p.body) / whole),
+    shareFine = Math.round((all * fine) / whole),
+    linked = [p.body, p.interest, fine].filter(k => k > 0).length > 1;
   const write = (old: Tx | undefined, sum: number, own: Record<string, any>) => {
     if (sum <= 0) {
       if (old) db.tx.splice(db.tx.indexOf(old), 1);
@@ -91,8 +99,8 @@ export function saveLoanPay(p: LoanPayInput): string {
         acc: p.acc,
         date: p.date,
         amt: text(sum),
-        note: old && p.note === (p.old?.body || p.old?.interest)?.note ? old.note : p.note,
-        pay: both ? pay : undefined,
+        note: old && p.note === olds[0]?.note ? old.note : p.note,
+        pay: linked ? pay : undefined,
         whole: true,
         ...own,
       },
@@ -109,7 +117,9 @@ export function saveLoanPay(p: LoanPayInput): string {
   });
   if (body?.record && !body.clash && p.early > 0)
     markPayment(l, body.record.id, "early", Math.min(p.early, p.body));
-  write(p.old?.interest, all - share, { type: EXP, cat: p.cat, int: l.id });
+  write(p.old?.interest, all - share - shareFine, { type: EXP, cat: p.cat, int: l.id });
+  const penalty = write(p.old?.fine, shareFine, { type: EXP, cat: p.fineCat, int: l.id });
+  if (penalty?.record && !penalty.clash) markPayment(l, penalty.record.id, "fine");
   if (p.interest && !l.cat) l.cat = p.cat;
   index();
   save();
@@ -121,6 +131,14 @@ function usualCat(l: Loan): string {
   if (l.cat && C[l.cat] && !hasKids(l.cat)) return l.cat;
   const mine = interestBook().by.get(l.id) || [];
   return mine.length ? mine[mine.length - 1].tx.cat || "" : "";
+}
+/** Where penalties went last time. */
+function usualFineCat(): string {
+  const all = [...interestBook().by.values()]
+    .flat()
+    .filter(p => p.fine)
+    .sort((a, b) => a.tx.date.localeCompare(b.tx.date));
+  return all.pop()?.tx.cat || "";
 }
 
 export interface LoanPayPreset {
@@ -138,13 +156,18 @@ export interface LoanPayPreset {
 
 /** The window of a loan payment: the whole sum and its two parts, any of them can be typed. */
 export function loanPaySheet(o: LoanPayPreset = {}) {
-  const list = loans();
+  const list = o.record ? loans() : openLoans();
   if (!list.length) return toast(T("Сначала добавьте кредит"));
-  const parts = o.record ? [o.record, payPartner(o.record)].filter(x => !!x) : [],
+  const parts = o.record ? [o.record, ...payPartners(o.record)] : [],
     old = parts.length
-      ? { body: parts.find(x => x.type === TRF), interest: parts.find(x => x.type === EXP) }
+      ? {
+          body: parts.find(x => x.type === TRF),
+          interest: parts.find(x => x.type === EXP && !isFine(x)),
+          fine: parts.find(x => x.type === EXP && isFine(x)),
+        }
       : undefined,
-    of = old && (txLoan(old.body || old.interest!) || (old.interest && txLoan(old.interest)));
+    first = old && (old.body || old.interest || old.fine),
+    of = parts.map(x => txLoan(x)).find(x => !!x);
   const soonest = () => {
     const bal = balances(),
       next = (l: Loan) => loanState(l, bal).next?.date || "9";
@@ -156,18 +179,21 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     .find(x => x.type === TRF && x.to === l.acc && x.acc !== l.acc);
   const usable = (a?: string) => (a && A[a] && !A[a].gone && a !== l.acc ? a : "");
   const st = {
-    date: old ? (old.body || old.interest)!.date : o.date || today,
+    date: first ? first.date : o.date || today,
     acc:
-      (old && (old.body || old.interest)!.acc) ||
+      first?.acc ||
       usable(o.acc) ||
       usable(lastFrom?.acc) ||
       usable(db.lastAcc) ||
       db.accounts.find(a => usable(a.id))?.id ||
       "",
     cat: old?.interest?.cat || usualCat(l),
-    note: old ? (old.body || old.interest)!.note || "" : l.name,
+    note: first ? first.note || "" : l.name,
     noteTyped: !!old,
     early: true,
+    fine: old?.fine ? exchange(old.fine.amt, A[old.fine.acc].cur, l.cur) : 0,
+    fineCat: old?.fine?.cat || usualFineCat(),
+    fineOpen: !!old?.fine,
   };
   /* oldest first: typing one of the three works out the one typed longest ago */
   type Part = "body" | "interest" | "total";
@@ -183,6 +209,9 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     order = ["body", "interest", "total"];
     typed = false;
   };
+  /* the sums before the field in hand was touched: every key is worked out from them, not from the last one */
+  let was = { ...sums },
+    wasOrder = [...order];
   const settle = (k: Part) => {
     order = [...order.filter(x => x !== k), k];
     const s = sums,
@@ -191,22 +220,25 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     else {
       const other = free === "body" ? "interest" : "body";
       s[free] = s.total - s[other];
-      /* one part cannot be more than the whole: what was typed stays, the other gives way */
+      /* a part over the whole makes the whole bigger; a whole under the interest is all interest */
       if (s[free] < 0) {
-        s[free] = 0;
-        if (k === "total") s[other] = s.total;
-        else s.total = s[other];
+        if (k === "total") {
+          s[free] = 0;
+          s[other] = s.total;
+        } else {
+          s[free] = was[free];
+          s.total = s.body + s.interest;
+        }
       }
     }
   };
   look();
   if (old) {
-    const both = [old.body, old.interest].filter(x => !!x),
-      inLoan = (x: Tx) => exchange(x.amt, A[x.acc].cur, l.cur);
+    const inLoan = (x: Tx) => exchange(x.amt, A[x.acc].cur, l.cur);
     sums.body = old.body ? exchange(old.body.toAmt ?? old.body.amt, A[old.body.to!].cur, l.cur) : 0;
     sums.interest = old.interest ? inLoan(old.interest) : 0;
     sums.total = sums.body + sums.interest;
-    typed = both.length > 0;
+    typed = true;
     /* over the schedule and not marked: the user has said it is no early repayment */
     if (old.body && plan.body > 0 && beyond(sums.body, plan.body))
       st.early = l.marks[old.body.id]?.as === "early";
@@ -219,7 +251,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     }
   }
   let charged: number | undefined =
-    old && A[st.acc].cur !== l.cur ? (old.body?.amt || 0) + (old.interest?.amt || 0) : undefined;
+    old && A[st.acc].cur !== l.cur ? parts.reduce((s, x) => s + x.amt, 0) : undefined;
 
   const paint = () => {
     const boxes = {} as Record<Part, HTMLInputElement>;
@@ -234,11 +266,17 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         ariaLabel: name + ", " + sym(l.cur),
       });
       i.dataset.part = k;
+      i.onfocus = () => {
+        was = { ...sums };
+        wasOrder = [...order];
+      };
       i.oninput = () => {
         const v = i.value.trim() ? parseAmount(i.value) : 0;
         typed = true;
         sums[k] = v;
         if (!Number.isNaN(v) && v >= 0) {
+          Object.assign(sums, was, { [k]: v });
+          order = [...wasOrder];
           settle(k);
           for (const q of ["body", "interest", "total"] as const)
             if (q !== k) boxes[q].value = shown(sums[q]);
@@ -248,8 +286,9 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       boxes[k] = i;
       return field(name + ", " + sym(l.cur), i);
     };
-    const over = () => sums.body - plan.body,
-      isOver = () => plan.body > 0 && beyond(sums.body, plan.body);
+    const ahead = l.earlyStrategy === "ahead",
+      over = () => sums.body - plan.body,
+      isOver = () => !!plan.date && (plan.body > 0 || ahead) && beyond(sums.body, plan.body);
     const hint = el("small", { class: "plan-note" }),
       reset = el(
         "button",
@@ -274,6 +313,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         }),
         earlyText
       ),
+      aheadNote = el("small", { class: "plan-note" }),
       result = el("small", { class: "plan-note", role: "status" });
     const tell = () => {
       hint.textContent = plan.date
@@ -285,11 +325,17 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         : T("Графика на эту дату нет: введите суммы сами.");
       reset.hidden =
         !typed || !plan.date || (sums.body === plan.body && sums.interest === plan.interest);
-      earlyBox.hidden = !isOver();
+      earlyBox.hidden = ahead || !isOver();
+      aheadNote.hidden = !ahead || !isOver();
+      aheadNote.textContent = T(
+        "{sum} сверх графика пойдёт в счёт следующих платежей: их тело станет меньше.",
+        { sum: money(Math.max(0, over()), l.cur) }
+      );
       earlyText.textContent = T("{sum} сверх графика — досрочное погашение", {
         sum: money(Math.max(0, over()), l.cur),
       });
-      const ok = sums.body >= 0 && sums.interest >= 0 && sums.body + sums.interest > 0;
+      const ok =
+        sums.body >= 0 && sums.interest >= 0 && sums.body + sums.interest + (st.fine || 0) > 0;
       result.textContent = !ok
         ? ""
         : [
@@ -303,6 +349,12 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
               ? T("расход {sum} в «{cat}»", {
                   sum: money(sums.interest, l.cur),
                   cat: C[st.cat] ? full(st.cat) : "?",
+                })
+              : "",
+            st.fine > 0
+              ? T("штраф {sum} в «{cat}»", {
+                  sum: money(st.fine, l.cur),
+                  cat: C[st.fineCat] ? full(st.fineCat) : "?",
                 })
               : "",
           ]
@@ -322,6 +374,17 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         ariaLabel: T("Списано со счёта"),
       });
     debit.oninput = () => (charged = debit.value.trim() ? parseAmount(debit.value) : undefined);
+    const fine = el("input", {
+      inputMode: "decimal",
+      autocomplete: "off",
+      value: st.fine ? shown(st.fine) : "",
+      placeholder: "0",
+    });
+    fine.dataset.part = "fine";
+    fine.oninput = () => {
+      st.fine = fine.value.trim() ? parseAmount(fine.value) : 0;
+      tell();
+    };
     const fresh = () => {
       look();
       if (!typed) bySchedule();
@@ -342,7 +405,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
               fresh();
             }
           )
-        : el("b", {}, "🏦 " + l.name),
+        : el("b", { class: "pay-loan" }, "🏦 " + l.name),
       hasDebt
         ? null
         : el(
@@ -376,6 +439,30 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       ),
       el("div", { class: "pay-hint" }, hint, reset),
       earlyBox,
+      aheadNote,
+      ...(st.fineOpen
+        ? [
+            field(T("Штраф или пеня") + ", " + sym(l.cur), fine),
+            catSelect(st.fineCat, catsOf(EXP), T("Категория штрафа"), c => {
+              st.fineCat = c;
+              tell();
+            }),
+          ]
+        : [
+            el(
+              "button",
+              {
+                type: "button",
+                class: "link",
+                onclick: () => {
+                  st.fineOpen = true;
+                  st.fineCat ||= st.cat;
+                  paint();
+                },
+              },
+              T("＋ Штраф за просрочку")
+            ),
+          ]),
       foreign ? field(T("Списано со счёта") + ", " + sym(A[st.acc].cur), debit) : null,
       el("small", {}, T("Категория процентов")),
       catSelect(st.cat, catsOf(EXP), T("Категория процентов"), c => {
@@ -396,14 +483,16 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
               acc: st.acc,
               body: sums.body,
               interest: sums.interest,
-              early: st.early && isOver() ? over() : 0,
+              fine: st.fine,
+              fineCat: st.fineCat,
+              early: !ahead && st.early && isOver() ? over() : 0,
               cat: st.cat,
               note: st.note.trim(),
               charged,
               old,
             });
             if (why) return toast(why);
-            toast(T("Платёж записан: ") + money(sums.body + sums.interest, l.cur));
+            toast(T("Платёж записан: ") + money(sums.body + sums.interest + st.fine, l.cur));
             closeSheet();
             o.done?.();
             late.draw();

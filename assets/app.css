@@ -4446,6 +4446,10 @@ label.check input {
 .pay-split > label:first-child input {
   font-size: 22px;
 }
+.pay-loan {
+  display: block;
+  margin-bottom: 10px;
+}
 .pay-hint .link {
   padding: 4px 0;
 }
@@ -4479,4 +4483,18 @@ label.check input {
 }
 .stack > button {
   margin: 0;
+}
+/* a closed loan: totals and the table of plan and fact */
+.report-sum,
+.report-table {
+  margin-top: 10px;
+}
+.report-sum td:first-child,
+.report-sum th:first-child {
+  text-align: left;
+  white-space: normal;
+}
+.plan-table tr.sum td {
+  font-weight: 700;
+  border-top: 2px solid var(--line, var(--soft));
 }

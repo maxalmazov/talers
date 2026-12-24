@@ -4,7 +4,7 @@ import { ADJ, EXP, INC, TRF, uid } from "../core/util";
 import { A, C, aname, db, money, today } from "../core/model";
 import { catName, emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
-import { payPartner } from "../core/loans";
+import { payPartners } from "../core/loans";
 import { save } from "../data/storage";
 import { closeSheet, confirmBox, el, toast } from "../ui/dom";
 import { askDelete } from "../ui/widgets";
@@ -282,7 +282,7 @@ function form(f, id: string | null, back = false, opened = false) {
     wholePay({ record: db.tx.find(x => x.id === id) })
   );
   if (half) half.classList.add("wide");
-  const loans = payableLoans(),
+  const loans = payableLoans(f.loan),
     pays =
       f.type === TRF && loans.length
         ? field(
@@ -571,7 +571,7 @@ export function tagCombo(pick: (id: string) => void, used: string[] = []) {
 export function askDeleteRecords(ids: string[], after?: () => void) {
   if (!ids.length) return;
   const one = ids.length === 1 ? db.tx.find(x => x.id === ids[0]) : undefined;
-  if (payPartner(one))
+  if (payPartners(one).length)
     return askDelete(one, () => {
       after?.();
       draw();

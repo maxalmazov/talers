@@ -11,7 +11,8 @@ import {
   interestLoans,
   loanById,
   loans,
-  payPartner,
+  partName,
+  payPartners,
   setTxLoan,
   txLoan,
 } from "../core/loans";
@@ -144,8 +145,9 @@ export function catGrid(f) {
     el("div", { class: "cats" }, ...items, shown.length === parents.length ? addTile("") : null)
   );
 }
-/** Loans a transfer can pay: those with an account of their own that is still there. */
-export const payableLoans = () => loans().filter(l => l.acc && A[l.acc] && !A[l.acc].gone);
+/** Loans a transfer can pay: open, with an account of their own that is still there; and `keep`. */
+export const payableLoans = (keep = "") =>
+  loans().filter(l => l.acc && A[l.acc] && (l.id === keep || (!l.closed && !A[l.acc].gone)));
 /** Fills in what a record form does not have yet: from the record being changed, or by habit. */
 export function entryDefaults(f, old?: Tx) {
   f.acc ??= old
@@ -192,6 +194,8 @@ export function interestChoice(f, cents: number) {
       byn: Math.round(toByn(cents, f.acc)),
     }),
     said = f.int === "" || among.some(l => l.id === f.int);
+  /* one of them still open: nothing to choose from */
+  if (among.length < 2 && f.int !== "") return null;
   return {
     among,
     expected: new Map(list.map(g => [g.loan.id, g.expected])),
@@ -247,18 +251,16 @@ export function interestPick(f, cents: number, cls: string, redraw: () => void) 
 }
 /** A record that is half of a loan payment: the other half and the way to change both. */
 export function payNote(x: Tx | undefined, open: () => void) {
-  const twin = payPartner(x);
-  if (!twin) return null;
+  const twins = payPartners(x);
+  if (!twins.length) return null;
   return el(
     "div",
     { class: "entry-loan" },
     el(
       "small",
       {},
-      T("Часть платежа по кредиту. Вторая запись: ") +
-        (twin.type === TRF ? T("Тело") : T("Проценты")) +
-        " · " +
-        money(twin.amt, A[twin.acc]?.cur)
+      T("Часть платежа по кредиту. Вместе с ней: ") +
+        twins.map(t => T(partName(t)) + " · " + money(t.amt, A[t.acc]?.cur)).join(", ")
     ),
     el("button", { type: "button", class: "sec", onclick: open }, T("Изменить весь платёж"))
   );
@@ -341,8 +343,8 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
   if (!clash && put) {
     if (old) db.tx[db.tx.indexOf(old)] = put;
     else db.tx.push(put);
-    if (put.type === TRF && payableLoans().length) {
-      if (f.loan && payableLoans().find(l => l.id === f.loan)?.acc === put.to)
+    if (put.type === TRF && (f.loan || f.loanWas)) {
+      if (f.loan && payableLoans(f.loan).find(l => l.id === f.loan)?.acc === put.to)
         setTxLoan(put, f.loan, !!f.loanEarly);
       else if (f.loanWas) setTxLoan(put, "", false);
     }
@@ -376,16 +378,16 @@ function setInterest(put: Tx, f, was?: Tx) {
 }
 /* the other half of a loan payment goes along with the date and the account */
 function moveTwin(was: Tx, put: Tx) {
-  const twin = put.pay && payPartner(put);
-  if (!twin) return;
-  if (was.date !== put.date && twin.date === was.date) twin.date = put.date;
-  if (
-    was.acc !== put.acc &&
-    twin.acc === was.acc &&
-    twin.to !== put.acc &&
-    A[was.acc]?.cur === A[put.acc]?.cur
-  )
-    twin.acc = put.acc;
+  for (const twin of payPartners(put)) {
+    if (was.date !== put.date && twin.date === was.date) twin.date = put.date;
+    if (
+      was.acc !== put.acc &&
+      twin.acc === was.acc &&
+      twin.to !== put.acc &&
+      A[was.acc]?.cur === A[put.acc]?.cur
+    )
+      twin.acc = put.acc;
+  }
 }
 /* fields the form cleared: named as undefined, so that they do not come back from the old record */
 const lost = (was: Tx, x: Tx) =>
@@ -398,7 +400,7 @@ const lost = (was: Tx, x: Tx) =>
 export function addScreen(v) {
   const old = S.edit && db.tx.find(x => x.id === S.edit),
     f = entryDefaults(S.form, old || undefined);
-  const loanList = payableLoans();
+  const loanList = payableLoans(f.loan);
   if (f.type < TRF && f.cat && C[f.cat]?.type !== f.type) f.cat = "";
   const input = (key, props) => {
     const i = el("input", props);

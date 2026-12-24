@@ -9,12 +9,14 @@ import {
   type LoanBook,
   type LoanInput,
   type LoanPayment,
+  type LoanReport,
   type PaidInstallment,
   type Scenario,
   type ScenarioInput,
   actualIn,
   checkLoan,
   checkScenario,
+  closeLoan,
   deleteLoan,
   dropRecon,
   interestBook,
@@ -24,6 +26,11 @@ import {
   loanBook,
   loanById,
   loanComparison,
+  loanReport,
+  lastPaid,
+  openLoans,
+  reopenLoan,
+  repaid,
   markPayment,
   paidIn,
   paidSchedule,
@@ -78,7 +85,19 @@ const kv = (rows: [string, string][]) =>
   );
 const pct = (bp: number) => (bp / 100).toLocaleString(LOCALE, { maximumFractionDigits: 2 }) + " %";
 const kindName = (k: string) => (k === "diff" ? T("Дифференцированный") : T("Аннуитетный"));
-const strategyName = (s: string) => (s === "payment" ? T("Уменьшить платёж") : T("Сократить срок"));
+const strategyName = (s: string) =>
+  s === "payment"
+    ? T("Уменьшить платёж")
+    : s === "ahead"
+      ? T("В счёт следующих платежей")
+      : T("Сократить срок");
+const strategies: [string, string][] = [
+  ["term", N("Сокращается срок, платёж прежний")],
+  ["payment", N("Уменьшается платёж, срок прежний")],
+  ["ahead", N("В счёт следующих платежей: их тело уже оплачено")],
+];
+const strategyOf = (x: string): "term" | "payment" | "ahead" =>
+  x === "payment" || x === "ahead" ? x : "term";
 const assumptions = () =>
   el(
     "small",
@@ -217,11 +236,11 @@ export function loansScreen(v: HTMLElement) {
     if (l) return loanScreen(v, l);
     S.loan = "";
   }
-  const list = loans(),
+  const list = openLoans(),
     bal = balances();
   const add = el("button", { class: "main", onclick: () => loanForm() }, T("＋ Новый кредит"));
-  if (!list.length)
-    return v.append(
+  if (!list.length) {
+    v.append(
       card(
         el("h2", {}, T("Кредиты")),
         el(
@@ -234,6 +253,10 @@ export function loansScreen(v: HTMLElement) {
         add
       )
     );
+    const old = closedList();
+    if (old) v.append(old);
+    return;
+  }
   const book = interestBook(),
     year = today.slice(0, 4),
     byCur = new Map<string, number>();
@@ -258,9 +281,341 @@ export function loansScreen(v: HTMLElement) {
   );
   const loose = looseInterest(book);
   if (loose) v.append(loose);
+  const old = closedList();
+  if (old) v.append(old);
 }
 
+/** Closed loans, the last one first; null without any. */
+export function closedList() {
+  const list = loans()
+    .filter(l => l.closed)
+    .sort((a, b) => b.closed!.date.localeCompare(a.closed!.date));
+  if (!list.length) return null;
+  return card(
+    el("h2", {}, T("Закрытые кредиты") + " · " + list.length),
+    ...list.map(l => {
+      const r = loanReport(l);
+      return el(
+        "div",
+        {
+          class: "item tap goal-row",
+          onclick: () => {
+            S.loan = l.id;
+            late.draw();
+          },
+        },
+        el("div", { class: "goal-icon" }, "✅"),
+        el(
+          "div",
+          { class: "grow" },
+          el("b", {}, l.name),
+          el(
+            "small",
+            {},
+            money(l.principal, l.cur) +
+              " · " +
+              T("закрыт {date}", { date: ru(l.closed!.date) }) +
+              (r && r.spared.months > 0
+                ? " · " + T("раньше срока на {n} мес.", { n: r.spared.months })
+                : "") +
+              (r && r.fact.fines
+                ? " · " + T("штрафы {sum}", { sum: money(r.fact.fines, l.cur) })
+                : "")
+          )
+        )
+      );
+    })
+  );
+}
+
+/** Asks for the day the loan ended; warns when the records still show a debt. */
+function closeForm(l: Loan) {
+  const st = loanState(l),
+    date = el("input", {
+      type: "date",
+      value: lastPaid(l),
+      max: today,
+      ariaLabel: T("Дата закрытия"),
+    }),
+    error = el("p", { class: "out", hidden: true, role: "alert" });
+  sheet(
+    T("Закрыть кредит") + " · " + l.name,
+    el(
+      "p",
+      { class: "plan-note" },
+      T(
+        "Кредит уйдёт из активных, календаря и выбора в записях. График, платежи и итоги останутся; его можно вернуть."
+      )
+    ),
+    repaid(l, st)
+      ? null
+      : el(
+          "p",
+          { class: "out" },
+          st.owedFrom === "plan"
+            ? T("По плану ещё осталось {sum}.", { sum: money(st.owed, l.cur) })
+            : T("По записям ещё осталось {sum}. Проверьте, все ли платежи внесены.", {
+                sum: money(st.owed, l.cur),
+              })
+        ),
+    field(T("Дата закрытия"), date),
+    error,
+    el(
+      "button",
+      {
+        type: "button",
+        class: "main",
+        onclick: () => {
+          const why = closeLoan(l, date.value);
+          if (why) {
+            error.textContent = T(why);
+            error.hidden = false;
+            return;
+          }
+          save();
+          closeSheet();
+          late.draw();
+          scrollTo(0, 0);
+        },
+      },
+      T("Закрыть кредит")
+    )
+  );
+}
+
+/** A closed loan: what it cost against the contract, payment by payment. */
+function closedScreen(v: HTMLElement, l: Loan) {
+  const r = loanReport(l),
+    sum = (n: number) => money(n, l.cur),
+    diff = (n: number) => (n > 0 ? "+" : "") + sum(n);
+  v.append(
+    card(
+      el(
+        "div",
+        { class: "row" },
+        el("h2", { class: "grow" }, l.name),
+        el("span", { class: "plan-tag st-ok" }, "✓ " + T("Закрыт"))
+      ),
+      kv([
+        [T("Сумма кредита"), sum(l.principal)],
+        [T("Ставка"), pct(l.rateBp) + (l.rates.length ? " · " + T("плавающая") : "")],
+        [T("Выдан"), ru(l.start)],
+        [T("Закрыт"), ru(l.closed!.date)],
+        [T("Срок по договору"), l.term + " " + T("мес.") + " · " + T("до ") + ru(maturity(l))],
+      ]),
+      el(
+        "div",
+        { class: "goal-actions" },
+        el(
+          "button",
+          {
+            class: "sec",
+            onclick: () => {
+              reopenLoan(l);
+              save();
+              late.draw();
+            },
+          },
+          T("Вернуть в активные")
+        ),
+        el("button", { class: "sec", onclick: () => closeForm(l) }, T("Дата закрытия")),
+        el("button", { class: "sec", onclick: () => loanForm(l) }, T("Условия")),
+        deleteButton(l)
+      )
+    )
+  );
+  if (!r) return;
+  const full_ = r.covered === r.due && r.due > 0,
+    rows: [string, string, string, string][] = [
+      [
+        T("Тело"),
+        sum(r.contract.principal),
+        sum(r.fact.principal),
+        diff(r.fact.principal - r.contract.principal),
+      ],
+      [
+        l.fee || l.initialFee ? T("Проценты и комиссии") : T("Проценты"),
+        sum(r.contract.interest),
+        sum(r.fact.interest),
+        diff(r.fact.interest - r.contract.interest),
+      ],
+      [T("Штрафы"), "—", sum(r.fact.fines), diff(r.fact.fines)],
+      [T("Всего"), sum(r.contract.total), sum(r.fact.total), diff(r.fact.total - r.contract.total)],
+      [
+        T("Платежей"),
+        String(r.contract.months),
+        String(r.fact.months),
+        String(r.fact.months - r.contract.months).replace("-", "−"),
+      ],
+      [T("Последний платёж"), ru(r.contract.last), ru(r.fact.last), ""],
+    ];
+  const facts: [string, string][] = [];
+  if (r.spared.months > 0)
+    facts.push([T("Закрыт раньше срока"), T("на {n} мес.", { n: r.spared.months })]);
+  if (r.early)
+    facts.push([T("Досрочные погашения"), sum(r.early) + " · " + T("раз: ") + r.earlyTimes]);
+  facts.push([
+    l.fee
+      ? T("Сэкономлено на процентах и комиссиях, расчёт")
+      : T("Сэкономлено на процентах, расчёт"),
+    r.saved ? sum(r.saved) : "—",
+  ]);
+  if (full_)
+    facts.push([
+      T("Проценты по записям против договора"),
+      r.fact.interest <= r.contract.interest
+        ? T("меньше на {sum}", { sum: sum(r.contract.interest - r.fact.interest) })
+        : T("больше на {sum}", { sum: sum(r.fact.interest - r.contract.interest) }),
+    ]);
+  facts.push(
+    [T("Штрафы и пени"), r.fact.fines ? sum(r.fact.fines) : T("не отмечены")],
+    [
+      T("Позже даты платежа"),
+      r.late
+        ? T("платежей: {n}, самое большее на {d} дн.", { n: r.late, d: r.lateMost })
+        : T("не было"),
+    ]
+  );
+  if (r.missed) facts.push([T("Без записи о платеже"), String(r.missed)]);
+  v.append(
+    section(T("Итоги")),
+    card(
+      kv(facts),
+      el(
+        "div",
+        { class: "table-scroll" },
+        el(
+          "table",
+          { class: "plan-table report-sum" },
+          el(
+            "tr",
+            {},
+            ...["", T("По договору"), T("Оплачено"), T("Разница")].map(h => el("th", {}, h))
+          ),
+          ...rows.map(c =>
+            el("tr", { class: c[0] === T("Всего") ? "sum" : "" }, ...c.map(x => el("td", {}, x)))
+          )
+        )
+      ),
+      ...[
+        r.whole
+          ? null
+          : T(
+              "Переводов на счёт долга в записях {fact} из {plan}: часть платежей могла быть не внесена, поэтому разница не полная.",
+              { fact: sum(r.fact.principal), plan: sum(l.principal) }
+            ),
+        full_
+          ? null
+          : T(
+              "Проценты записаны для {n} платежей из {m}. Экономия посчитана по графику, а не по записям.",
+              { n: r.covered, m: r.due }
+            ),
+        T(
+          "Расчёт экономии: график договора с вашими досрочными погашениями, до даты закрытия. Штраф отмечается при внесении платежа или в записи процентов."
+        ),
+      ]
+        .filter(x => !!x)
+        .map(x => el("small", { class: "plan-note" }, x))
+    ),
+    section(T("План и факт")),
+    card(reportTable(l, r))
+  );
+  if (l.acc) paidSection(v, l, loanBook());
+  interestSection(v, l, interestBook());
+}
+function reportTable(l: Loan, r: LoanReport) {
+  const sum = (n: number) => (n ? money(n, l.cur) : "—"),
+    total = (f: (x: LoanReport["rows"][0]) => number) => r.rows.reduce((s, x) => s + f(x), 0),
+    fines = r.fact.fines > 0,
+    line = (cls: string, ...c: string[]) =>
+      el("tr", { class: cls }, ...c.map(x => el("td", {}, x)));
+  return el(
+    "div",
+    { class: "table-scroll" },
+    el(
+      "table",
+      { class: "plan-table report-table" },
+      el(
+        "tr",
+        {},
+        ...[
+          T("№"),
+          T("Дата"),
+          T("Тело, план"),
+          T("Тело, факт"),
+          T("Проценты, план"),
+          T("Проценты, факт"),
+          ...(fines ? [T("Штраф")] : []),
+          T("Оплачено"),
+        ].map(h => el("th", {}, h))
+      ),
+      ...r.rows.map(x =>
+        line(
+          x.missed ? "st-missed" : x.late || x.fact.fine ? "st-less" : "",
+          String(x.n),
+          ru(x.date),
+          sum(x.plan.principal),
+          sum(x.fact.principal),
+          sum(x.plan.interest),
+          sum(x.fact.interest),
+          ...(fines ? [sum(x.fact.fine)] : []),
+          x.paidOn
+            ? ru(x.paidOn) + (x.late ? " · " + T("+{d} дн.", { d: x.late }) : "")
+            : x.missed
+              ? T("нет записи")
+              : "—"
+        )
+      ),
+      line(
+        "sum",
+        "",
+        T("Итого"),
+        sum(total(x => x.plan.principal)),
+        sum(total(x => x.fact.principal)),
+        sum(total(x => x.plan.interest)),
+        sum(total(x => x.fact.interest)),
+        ...(fines ? [sum(r.fact.fines)] : []),
+        ""
+      ),
+      r.spared.months
+        ? line(
+            "past",
+            "+" + r.spared.months,
+            T("не понадобились"),
+            sum(r.spared.principal),
+            "—",
+            sum(r.spared.interest),
+            "—",
+            ...(fines ? ["—"] : []),
+            ""
+          )
+        : ""
+    )
+  );
+}
+const deleteButton = (l: Loan) =>
+  el(
+    "button",
+    {
+      class: "sec out",
+      onclick: () =>
+        confirmBox(
+          T("Удалить кредит «{name}» со сценариями? Записи и счета не изменятся.", {
+            name: l.name,
+          }),
+          () => {
+            deleteLoan(l);
+            S.loan = "";
+            save();
+            late.draw();
+          }
+        ),
+    },
+    T("Удалить")
+  );
+
 function loanScreen(v: HTMLElement, l: Loan) {
+  if (l.closed) return closedScreen(v, l);
   const bal = balances(),
     book = loanBook(),
     st = loanState(l, bal, book),
@@ -308,7 +663,20 @@ function loanScreen(v: HTMLElement, l: Loan) {
     if (l.fee || l.initialFee) rows.push([T("Комиссии"), money(plan.fees, l.cur)]);
   }
   if (paid !== null) rows.push([T("Уплачено процентов в {year}", { year }), money(paid, l.cur)]);
-  const last = l.recon[l.recon.length - 1];
+  const last = l.recon[l.recon.length - 1],
+    done = repaid(l, st);
+  if (done)
+    v.append(
+      card(
+        el("b", {}, "✓ " + T("Похоже, кредит выплачен")),
+        el(
+          "p",
+          { class: "plan-note" },
+          T("Закройте его: появятся итоги, сколько вышло на самом деле и что удалось сэкономить.")
+        ),
+        el("button", { class: "main", onclick: () => closeForm(l) }, T("Закрыть кредит"))
+      )
+    );
   v.append(
     card(
       el(
@@ -350,25 +718,10 @@ function loanScreen(v: HTMLElement, l: Loan) {
           },
           T("Сверить с фактом")
         ),
-        el(
-          "button",
-          {
-            class: "sec out",
-            onclick: () =>
-              confirmBox(
-                T("Удалить кредит «{name}» со сценариями? Записи и счета не изменятся.", {
-                  name: l.name,
-                }),
-                () => {
-                  deleteLoan(l);
-                  S.loan = "";
-                  save();
-                  late.draw();
-                }
-              ),
-          },
-          T("Удалить")
-        )
+        done
+          ? null
+          : el("button", { class: "sec", onclick: () => closeForm(l) }, T("Закрыть кредит")),
+        deleteButton(l)
       )
     )
   );
@@ -548,17 +901,14 @@ function interestSection(v: HTMLElement, l: Loan, book: LoanBook) {
           : "")
     )
   );
+  const of = (fine: boolean) =>
+    mine.filter(p => !!p.fine === fine).reduce((s, p) => s + p.amount, 0);
   if (!mine.length) box.append(el("small", {}, T("Записей пока нет.")));
   else
     box.append(
       kv([
-        [
-          T("За всё время"),
-          money(
-            mine.reduce((s, p) => s + p.amount, 0),
-            l.cur
-          ),
-        ],
+        [T("За всё время"), money(of(false), l.cur)],
+        ...(of(true) ? ([[T("Штрафы и пени"), money(of(true), l.cur)]] as [string, string][]) : []),
         [T("Записей"), String(mine.length)],
       ]),
       ...(all ? mine : mine.slice(0, 6)).map(p =>
@@ -574,6 +924,7 @@ function interestSection(v: HTMLElement, l: Loan, book: LoanBook) {
               {},
               aname(p.tx.acc) +
                 (p.tx.note ? " · " + p.tx.note : "") +
+                (p.fine ? " · " + T("штраф") : "") +
                 (p.how === "auto" ? " · " + T("определено по графику") : "")
             )
           ),
@@ -721,16 +1072,22 @@ function txLine(l: Loan, x: Tx, p: LoanPayment | null, done?: () => void) {
             redo();
           })
         : x.type === EXP
-          ? null
-          : p.early
-            ? act(T("Обычный платёж"), () => {
-                markPayment(l, x.id, "own");
-                redo();
-              })
-            : act(T("Всё — досрочно"), () => {
-                markPayment(l, x.id, "early");
-                redo();
-              }),
+          ? act(p.fine ? T("Это проценты") : T("Это штраф или пеня"), () => {
+              delete l.marks[x.id];
+              markPayment(l, x.id, p.fine ? "own" : "fine");
+              redo();
+            })
+          : l.earlyStrategy === "ahead"
+            ? null
+            : p.early
+              ? act(T("Обычный платёж"), () => {
+                  markPayment(l, x.id, "own");
+                  redo();
+                })
+              : act(T("Всё — досрочно"), () => {
+                  markPayment(l, x.id, "early");
+                  redo();
+                }),
       ...others.map(o =>
         act(T("Это «{name}»", { name: o.name }), () => {
           markPayment(o, x.id, "own");
@@ -810,10 +1167,7 @@ function paidSheet(l: Loan, r: PaidInstallment) {
           T(
             "Досрочное погашение уменьшает долг сверх графика; график дальше пересчитывается: {how}.",
             {
-              how:
-                (l.earlyStrategy || "term") === "payment"
-                  ? T("уменьшается платёж")
-                  : T("сокращается срок"),
+              how: l.earlyStrategy === "payment" ? T("уменьшается платёж") : T("сокращается срок"),
             }
           )
         )
@@ -1257,8 +1611,9 @@ function scenarioForm(l: Loan, s?: Scenario) {
       [
         ["term", T("Сократить срок: платёж прежний, кредит закончится раньше")],
         ["payment", T("Уменьшить платёж: срок прежний, платёж меньше")],
+        ["ahead", T("В счёт следующих платежей: их тело уже оплачено")],
       ],
-      x => (strategy = x === "payment" ? "payment" : "term")
+      x => (strategy = strategyOf(x))
     ),
     el("b", {}, T("Каждый месяц")),
     el(
@@ -1391,7 +1746,7 @@ export function loanForm(l?: Loan) {
   };
   const end = el("small", { class: "plan-note" }),
     changes = rateLines("date", l?.rates || []);
-  let early: "term" | "payment" = l?.earlyStrategy === "payment" ? "payment" : "term";
+  let early = strategyOf(l?.earlyStrategy || "");
   let due: "day" | "by" = l?.due === "by" ? "by" : "day";
   let kind = l?.kind || "annuity",
     cur = l?.cur || "BYN",
@@ -1496,11 +1851,15 @@ export function loanForm(l?: Loan) {
     el("small", {}, T("После досрочного погашения")),
     select(
       early,
-      [
-        ["term", T("Сокращается срок, платёж прежний")],
-        ["payment", T("Уменьшается платёж, срок прежний")],
-      ],
-      x => (early = x === "payment" ? "payment" : "term")
+      strategies.map(([k, name]) => [k, T(name)]),
+      x => (early = strategyOf(x))
+    ),
+    el(
+      "small",
+      { class: "plan-note" },
+      T(
+        "«В счёт следующих платежей»: заплатили тело за два месяца — в следующем платеже только проценты, срок и дальнейшие платежи прежние. Проценты считаются с фактического остатка долга."
+      )
     ),
     el(
       "small",
@@ -1554,7 +1913,7 @@ export function loanForm(l?: Loan) {
 
 /** Home screen block: debt, next payment, payoff, interest this year, a scenario's saving. */
 export function loansBlock() {
-  const list = loans();
+  const list = openLoans();
   if (!list.length) return null;
   const bal = balances(),
     year = today.slice(0, 4),

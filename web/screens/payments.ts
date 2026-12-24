@@ -41,7 +41,7 @@ import {
   expectedTotals,
   updateRule,
 } from "../core/recurring";
-import { loanState, loans } from "../core/loans";
+import { loanState, openLoans } from "../core/loans";
 import { card, closeSheet, confirmBox, el, notify, section, select, sheet, toast } from "../ui/dom";
 import { accSelect, catSelect } from "../ui/widgets";
 import { persist, save } from "../data/storage";
@@ -1078,7 +1078,7 @@ function summaryCard() {
 /** Loan payments of the loan planner in a period: shown in the calendar, but paid as records. */
 function loanDays(from: string, to: string) {
   const out: { id: string; date: string; name: string; amount: number; cur: string }[] = [];
-  for (const l of loans())
+  for (const l of openLoans())
     for (const r of loanState(l).plan?.rows || [])
       if (r.date >= from && r.date <= to)
         out.push({ id: l.id, date: r.date, name: l.name, amount: r.total, cur: l.cur });

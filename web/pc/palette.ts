@@ -4,7 +4,7 @@ import { EXP, INC, TRF, ru } from "../core/util";
 import { C, S, aname, balances, db, full, money } from "../core/model";
 import { emoji } from "../core/categories";
 import { goals } from "../core/goals";
-import { loans } from "../core/loans";
+import { loans, openLoans } from "../core/loans";
 import { rules } from "../core/recurring";
 import { el, icon } from "../ui/dom";
 import { fold } from "../ui/notes";
@@ -53,7 +53,7 @@ const commands = (): Hit[] =>
         go("payments");
       },
     ],
-    ...(loans().length ? [[N("Внести платёж по кредиту"), "", () => late.loanPaySheet()]] : []),
+    ...(openLoans().length ? [[N("Внести платёж по кредиту"), "", () => late.loanPaySheet()]] : []),
     [N("Горячие клавиши"), "?", () => showKeys()],
   ].map(([label, hint, run]: any) => ({
     group: T("Команды"),

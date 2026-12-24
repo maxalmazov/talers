@@ -392,5 +392,83 @@ eq(
   "moves never go below zero"
 );
 
+/* paid ahead: twice the principal now, interest only next, then the schedule as if nothing happened */
+{
+  const t = {
+      principal: 1200000,
+      rateBp: 1200,
+      payments: 12,
+      kind: "annuity",
+      first: "2026-02-10",
+      day: 10,
+    },
+    base = L.schedule(t).rows,
+    x = L.schedule(t, { strategy: "ahead", once: [{ n: 3, amount: base[3].principal }] });
+  eq(x.rows.length, 12, "ahead: the term stays");
+  eq(x.rows[2].end, base[3].end, "ahead: the balance of the next payment already");
+  eq(x.rows[3].principal, 0, "ahead: interest only");
+  eq(
+    x.rows[3].interest,
+    L.monthInterest(base[3].end, 1200),
+    "ahead: interest on what is really owed"
+  );
+  eq(
+    x.rows.slice(4).map(r => r.payment),
+    base.slice(4).map(r => r.payment),
+    "ahead: later payments as before"
+  );
+  eq(
+    base.reduce((s, r) => s + r.interest, 0) - x.interest,
+    base[3].interest - x.rows[3].interest,
+    "ahead: a month's interest is saved"
+  );
+  /* one and a half: half of the next principal is left */
+  const h = L.schedule(t, {
+    strategy: "ahead",
+    once: [{ n: 1, amount: Math.round(base[1].principal / 2) }],
+  });
+  eq(
+    h.rows[1].principal,
+    base[1].principal - Math.round(base[1].principal / 2),
+    "ahead: the rest of the next principal"
+  );
+  /* a plan that starts later keeps to the contract through its targets */
+  const late = L.schedule(
+    {
+      ...t,
+      principal: base[5].end,
+      payments: 8,
+      first: base[4].date,
+      targets: base.slice(4).map(r => r.end),
+    },
+    { strategy: "ahead" }
+  );
+  eq(
+    late.rows.slice(0, 3).map(r => r.principal),
+    [0, 0, base[6].principal],
+    "ahead: targets of the contract"
+  );
+  for (let k = 0; k < 200; k++) {
+    const kind = rnd(2) ? "annuity" : "diff",
+      n = 2 + rnd(60),
+      p = {
+        principal: 10000 + rnd(9000000),
+        rateBp: rnd(3000),
+        payments: n,
+        kind,
+        first: "2026-01-31",
+        day: 31,
+      },
+      once = [...Array(rnd(5))].map(() => ({ n: 1 + rnd(n), amount: rnd(p.principal) })),
+      a = L.schedule(p, { strategy: "ahead", once }),
+      b = L.schedule(p);
+    eq(a.principal, p.principal, "ahead: repays exactly the principal");
+    ok(a.rows.length <= n && a.interest <= b.interest, "ahead: never longer or dearer");
+    ok(
+      a.rows.every((r, i) => r.end <= b.rows[i].end && r.principal >= 0),
+      "ahead: never behind the schedule"
+    );
+  }
+}
 console.log(checks + " checks");
 console.log("plan: ok");

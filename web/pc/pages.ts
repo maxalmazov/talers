@@ -17,9 +17,9 @@ import { builder, openBuilder } from "../screens/builder";
 import { askBudget, baseBudget, budgetFor, planCard } from "../screens/budget";
 import { LAYOUTS } from "../screens/settings";
 import { exchange, goalProgress, goals } from "../core/goals";
-import { interestBook, interestPaid, loanBook, loanState, loans, rateOn } from "../core/loans";
+import { interestBook, interestPaid, loanBook, loanState, openLoans, rateOn } from "../core/loans";
 import { goalsScreen } from "../screens/goals";
-import { loansScreen, looseInterest } from "../screens/loans";
+import { closedList, loansScreen, looseInterest } from "../screens/loans";
 import { SCREENS, draw } from "../main";
 import { pcRow, pcSign, pcKind, pcTableOf, pcWhat } from "./bits";
 import { pcBlank } from "./filters";
@@ -411,12 +411,12 @@ export function pcStats(v) {
 }
 /* loans side by side: what is owed, what each costs, when it ends */
 export function pcLoans(v) {
-  if (S.loan || !loans().length) return loansScreen(v);
+  if (S.loan || !openLoans().length) return loansScreen(v);
   const bal = balances(),
     book = loanBook(),
     ints = interestBook(),
     year = today.slice(0, 4),
-    rows = loans().map(l => [l, loanState(l, bal, book)] as const),
+    rows = openLoans().map(l => [l, loanState(l, bal, book)] as const),
     total = rows.reduce((s, [l, st]) => s + exchange(st.owed, l.cur, "BYN"), 0),
     monthly = rows.reduce(
       (s, [l, st]) => s + (st.next ? exchange(st.next.total, l.cur, "BYN") : 0),
@@ -501,6 +501,7 @@ export function pcLoans(v) {
     ...[
       el("button", { class: "sec pc-pay", onclick: () => late.loanPaySheet() }, T("Внести платёж")),
       looseInterest(ints),
+      closedList(),
     ].filter(Boolean)
   );
 }
