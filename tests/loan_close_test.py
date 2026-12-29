@@ -109,7 +109,7 @@ with sync_playwright() as p:
     g.evaluate(f"loanPaySheet({{loan:'{H}', date:'2026-12-10'}})"); g.wait_for_timeout(100)
     assert g.input_value("#sheet input[data-part=body]") == str(P[10] / 100).replace(".", ",").removesuffix(",0")
     g.fill("#sheet input[data-part=body]", "2000"); assert g.input_value("#sheet input[data-part=interest]") not in ("0", ""), "more principal than the whole payment: the interest stays"
-    assert "пойдёт в счёт следующих" in g.inner_text("#sheet") and not g.is_visible("#sheet label.check")
+    assert "пойдёт в счёт следующих" in g.inner_text("#sheet") and not g.is_visible("#sheet input[data-part=early]")
     g.click("#sheet button:has-text('Штраф за просрочку')"); g.fill("#sheet input[data-part=fine]", "3,5"); assert "штраф 3,50" in g.inner_text("#sheet")
     g.click("#sheet button.main"); g.wait_for_timeout(100)
     assert g.evaluate(f"interestBook().by.get('{H}').filter(p=>p.fine).map(p=>p.amount)") == [350]
@@ -117,5 +117,20 @@ with sync_playwright() as p:
     g.evaluate("closeSheet()"); g.click("main button:has-text('Изменить')"); g.wait_for_timeout(100)
     assert "В счёт следующих платежей: их тело уже оплачено" in g.inner_text("#sheet")
     g.locator("#sheet button.main").click(); assert g.evaluate(f"{home}.earlyStrategy") == "ahead"
+    # scenarios are deleted from the list, whatever state the loan is in
+    g.evaluate(f"""(() => {{ const l = {home}; for (const n of ['A','B','C','D']) saveScenario(l, {{name:n, strategy:'term', regular:[{{from:'2026-12', amount:10000}}], once:[], rates:[]}}); save(); S.tab='loans'; S.loan='{H}'; draw(); }})()""")
+    names = lambda: g.evaluate(f"{home}.scenarios.map(s=>s.name)"); gone = lambda n: g.locator("main .scen-row", has_text=n).locator("button:has-text('Удалить')").click()
+    gone("A"); g.click("#pop button:has-text('Отмена')"); assert names() == ["A", "B", "C", "D"]
+    gone("A"); g.click("#pop button.main"); g.wait_for_timeout(100); assert names() == ["B", "C", "D"] and g.locator("main .scen-row").count() == 3
+    # from the form, also when the loan was replaced meanwhile by a change from another device
+    g.locator("main .scen-row", has_text="B").locator("button:has-text('Изменить')").click()
+    g.evaluate("db.loans = JSON.parse(JSON.stringify(db.loans))"); g.click("#sheet button:has-text('Удалить сценарий')"); g.click("#pop button.main"); g.wait_for_timeout(100)
+    assert names() == ["C", "D"] and not g.is_visible("#sheet")
+    # one that cannot be worked out does not lock the others in
+    g.evaluate(f"{home}.scenarios[0].regular[0].amount = -5; draw()"); assert "Не удалось рассчитать" in g.inner_text("main")
+    gone("C"); g.click("#pop button.main"); g.wait_for_timeout(100); assert names() == ["D"] and "Не удалось" not in g.inner_text("main")
+    # nor does a repaid loan
+    g.evaluate(f"reconcile({home}, 0, today, 'typed'); save(); draw()"); gone("D"); g.click("#pop button.main"); g.wait_for_timeout(100); assert names() == []
+    g.reload(); g.wait_for_timeout(400); assert names() == []
     assert errors == [], errors
     print("closing loans, penalties, principal paid ahead: ok")

@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { EXP, MONTHS, MS, TRF, pad } from "../core/util";
-import { A, C, S, aname, balances, db, money, num, root, toByn } from "../core/model";
+import { A, C, S, aname, balances, db, money, num, root, toByn, shownBalance } from "../core/model";
 import { keyShift, pkey } from "../core/period";
 import { catsOf } from "../core/categories";
 import { el } from "../ui/dom";
@@ -75,7 +75,7 @@ export function loanChart(body, { show, table, head, bar }) {
     i = sums(interest),
     total = a => a.reduce((s, x) => s + x, 0);
   const bal = balances(),
-    left = accs.reduce((s, a) => s + Math.min(0, toByn(bal[a] || 0, a)), 0),
+    left = accs.reduce((s, a) => s + Math.min(0, toByn(shownBalance(A[a], bal[a]), a)), 0),
     recent = p.filter(Boolean).slice(-3),
     avg = recent.length ? total(recent) / recent.length : 0;
   show(

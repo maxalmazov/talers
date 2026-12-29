@@ -12,6 +12,7 @@ import { calcValue } from "../ui/calc";
 import { noteSuggestions } from "../ui/notes";
 import { tagList, takePhoto } from "../ui/details";
 import {
+  earlyPart,
   entryDefaults,
   interestPick,
   payNote,
@@ -64,7 +65,8 @@ const asText = (cents: number) =>
   String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") +
   (cents % 100 ? "," + String(cents % 100).padStart(2, "0") : "");
 
-const USER = "type acc to cat date note desc tags photos amt toAmt loan loanEarly int".split(" ");
+const USER =
+  "type acc to cat date note desc tags photos amt toAmt loan loanEarly loanEarlySum int".split(" ");
 const fingerprint = f => JSON.stringify(USER.map(k => f[k] ?? ""));
 
 /** Opens the form: a new record with a preset, or a change of an existing one. */
@@ -328,7 +330,13 @@ function form(f, id: string | null, back = false, opened = false) {
                   },
                 })
               : null,
-            f.loan ? check(T("Досрочное погашение"), !!f.loanEarly, on => (f.loanEarly = on)) : null
+            f.loan
+              ? check(T("Досрочное погашение"), !!f.loanEarly, on => {
+                  f.loanEarly = on;
+                  again("loan");
+                })
+              : null,
+            f.loan && f.loanEarly ? earlyPart(f) : null
           )
         : null;
   const from = field(

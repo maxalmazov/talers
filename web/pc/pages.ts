@@ -1,11 +1,25 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { colorAt, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
-import { C, S, aname, balances, db, full, money, num, root, toByn, today } from "../core/model";
+import {
+  C,
+  S,
+  aname,
+  balances,
+  db,
+  full,
+  money,
+  num,
+  root,
+  toByn,
+  today,
+  worthOf,
+  shownBalance,
+} from "../core/model";
 import { pkey } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
 import { card, el } from "../ui/dom";
-import { catSelect, progress } from "../ui/widgets";
+import { catSelect, progress, creditNote } from "../ui/widgets";
 import { digits } from "../core/currency";
 import { home, wc } from "../screens/home";
 import { openEntry } from "../screens/records";
@@ -68,7 +82,13 @@ export function pcHome(v) {
         .filter(a => !wc("accounts").zero || b[a.id])
         .map(a =>
           pcRow(
-            [aname(a.id), [money(b[a.id] || 0, a.cur), "r " + ((b[a.id] || 0) < 0 ? "out" : "")]],
+            [
+              [[aname(a.id), creditNote(a, b[a.id])], ""],
+              [
+                money(shownBalance(a, b[a.id]), a.cur),
+                "r " + (shownBalance(a, b[a.id]) < 0 ? "out" : ""),
+              ],
+            ],
             () => pcOpenAccount(a.id)
           )
         )
@@ -214,7 +234,7 @@ export function pcAccounts(v) {
         el(
           "td",
           { class: "r" },
-          money(l.filter(counted).reduce((s, a) => s + toByn(b[a.id] || 0, a.id), 0))
+          money(l.filter(counted).reduce((s, a) => s + toByn(worthOf(a, b[a.id]), a.id), 0))
         ),
         el("td", { colSpan: 2 })
       )
@@ -245,6 +265,7 @@ export function pcAccounts(v) {
                 a.name,
                 a.hidden ? el("small", {}, " · " + T("скрытый")) : null,
                 a.excluded ? el("small", {}, " · " + T("вне итогов")) : null,
+                creditNote(a, b[a.id]),
               ],
               "",
             ],
@@ -252,8 +273,11 @@ export function pcAccounts(v) {
             [i ? "+" + num(i, digits(cur)) : "", "r in"],
             [e ? "−" + num(e, digits(cur)) : "", "r out"],
             [String(counts[a.id] || 0), "r"],
-            [money(b[a.id] || 0, a.cur), "r " + ((b[a.id] || 0) < 0 ? "out" : "")],
-            [cur === "BYN" ? "" : money(toByn(b[a.id] || 0, a.id)), "r"],
+            [
+              money(shownBalance(a, b[a.id]), a.cur),
+              "r " + (shownBalance(a, b[a.id]) < 0 ? "out" : ""),
+            ],
+            [cur === "BYN" ? "" : money(toByn(shownBalance(a, b[a.id]), a.id)), "r"],
             [[edit], "r"],
           ],
           () => late.accountPanel(a.id)
@@ -293,8 +317,8 @@ export function pcAccounts(v) {
   );
   const hist = netByMonth(live.filter(counted), 12),
     parts: any[][] = live
-      .filter(a => counted(a) && toByn(b[a.id] || 0, a.id) > 0)
-      .map(a => [a, toByn(b[a.id], a.id)] as any[])
+      .filter(a => counted(a) && toByn(worthOf(a, b[a.id]), a.id) > 0)
+      .map(a => [a, toByn(worthOf(a, b[a.id]), a.id)] as any[])
       .sort((x, y) => y[1] - x[1]);
   if (parts.length > 8)
     parts.splice(7, parts.length, [null, parts.slice(7).reduce((s, x) => s + x[1], 0)]);

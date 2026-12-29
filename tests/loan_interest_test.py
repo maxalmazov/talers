@@ -123,7 +123,7 @@ with sync_playwright() as p:
     g.click("main button:has-text('Изменить весь платёж')"); g.wait_for_timeout(150)
     assert val() == ["710,5", "230,5", "480"], val()
     put("body", str((want["body"] + 100000) / 100)); put("interest", "495")
-    assert g.is_visible("#sheet label.check:has-text('сверх графика')")
+    assert g.input_value("#sheet input[data-part=early]") == "1000", "what is over the schedule is suggested as early"
     g.click("#sheet button.main"); g.wait_for_timeout(150)
     assert g.evaluate("db.tx.length") == n0 + 2
     a3, b3 = [g.evaluate(f"db.tx.find(x=>x.id==='{i}')") for i in (a["id"], b["id"])]
@@ -148,6 +148,38 @@ with sync_playwright() as p:
     # from an account in dollars: what was charged is shared out, the debt gets its own currency
     assert bad(acc="usd", body=20000, interest=10000, charged=10100) == ""
     a, b = new(2); assert (a["amt"], a["toAmt"], b["amt"]) == (6733, 20000, 3367), (a, b)
+
+    # an ordinary transfer divided by hand: principal, the early part, interest; the whole stays
+    g.evaluate(f"""(() => {{ db.tx.push({{id:'t1',date:'2026-09-10',t:50,type:2,acc:'card',to:'tel',amt:90000,toAmt:90000,byn:90000,note:'bank'}}); index(); save(); S.tab='loans'; S.loan='{T}'; draw(); }})()""")
+    g.evaluate("loanPaySheet({record: db.tx.find(x => x.id === 't1')})"); g.wait_for_timeout(100)
+    early = "#sheet input[data-part=early]"
+    assert g.input_value("#sheet input[data-part=total]") == "900" and g.input_value(early) == "", "nothing was marked: said so, not assumed"
+    assert "Сверх графика" in g.inner_text("#sheet")
+    put("interest", "20"); assert val() == ["900", "880", "20"]
+    g.fill(early, "881"); g.click("#sheet button.main:has-text('Сохранить')"); assert g.is_visible(early) and g.evaluate("db.tx.find(x=>x.id==='t1').amt") == 90000, "more than the principal"
+    g.fill(early, "500"); assert "По графику 380,00" in g.inner_text("#sheet") and "досрочно 500,00" in g.inner_text("#sheet")
+    g.click("#sheet button.main:has-text('Сохранить')"); g.wait_for_timeout(100)
+    t1 = g.evaluate("db.tx.find(x=>x.id==='t1')"); twin = g.evaluate("payPartners(db.tx.find(x=>x.id==='t1'))")
+    assert t1["amt"] == 88000 and len(twin) == 1 and (twin[0]["amt"], twin[0]["type"], twin[0]["cat"]) == (2000, 1, "int"), (t1, twin)
+    assert g.evaluate(f"{tel}.marks.t1") == {"as": "early", "early": 50000}
+    # opened again it shows what was said; less than over the schedule is respected
+    g.evaluate("loanPaySheet({record: db.tx.find(x => x.id === 't1')})"); assert g.input_value(early) == "500" and val() == ["900", "880", "20"]
+    g.fill(early, "0"); g.click("#sheet button.main:has-text('Сохранить')"); assert g.evaluate(f"{tel}.marks.t1") == {"as": "own"}
+    g.evaluate("loanPaySheet({record: db.tx.find(x => x.id === 't1')})"); assert g.input_value(early) == ""; g.evaluate("closeSheet()")
+    # interest written on its own that day is found and linked, not doubled
+    n1 = g.evaluate("db.tx.length"); g.evaluate("(() => { const { pay } = db.tx.find(t => t.id === 't1'); for (const x of db.tx) if (x.pay === pay) delete x.pay; index(); save() })()")
+    g.evaluate("loanPaySheet({record: db.tx.find(x => x.id === 't1')})"); assert "найдена вторая часть" in g.inner_text("#sheet") and val()[2] == "20"
+    g.click("#sheet button.main:has-text('Сохранить')"); g.wait_for_timeout(100)
+    assert g.evaluate("db.tx.length") == n1 and len(g.evaluate("payPartners(db.tx.find(x=>x.id==='t1'))")) == 1
+    # the button is where payments are looked at; the record form has the early part too
+    g.evaluate("draw()"); g.locator("main tr.tap, main .item.tap", has_text="15.09.2026").first.click(); g.wait_for_timeout(100)
+    g.locator("#sheet button:has-text('Разделить')").first.click(); assert g.is_visible(early); g.evaluate("closeSheet()")
+    g.evaluate("openEntry(db.tx.find(x=>x.id==='t1'))"); g.wait_for_timeout(150)
+    g.click("main .entry-loan label.check:has-text('Досрочное погашение') input"); part = "main .entry-loan label:has-text('Из него досрочно') input"
+    g.fill(part, "881"); g.click("main .actions .main"); g.wait_for_timeout(100); assert g.evaluate(f"{tel}.marks.t1.as") == "own" and g.is_visible(part)
+    g.fill(part, "300,5"); g.click("main .actions .main"); g.wait_for_timeout(100); assert g.evaluate(f"{tel}.marks.t1") == {"as": "early", "early": 30050}
+    g.evaluate("openEntry(db.tx.find(x=>x.id==='t1'))"); g.wait_for_timeout(150); assert g.input_value(part) == "300,5"
+    g.fill(part, ""); g.click("main .actions .main"); g.wait_for_timeout(100); assert g.evaluate(f"{tel}.marks.t1") == {"as": "early"}, "empty: all of it"
 
     # everything survives a restart
     before = g.evaluate(book); g.reload(); g.wait_for_timeout(500); assert g.evaluate(book) == before

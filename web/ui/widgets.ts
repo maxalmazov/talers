@@ -1,7 +1,20 @@
 import { late } from "../late";
 import { T } from "../i18n";
 import { EXP, INC } from "../core/util";
-import { A, C, S, balances, cname, db, index, money, num, root } from "../core/model";
+import {
+  A,
+  C,
+  S,
+  balances,
+  cname,
+  db,
+  index,
+  money,
+  num,
+  root,
+  creditText,
+  credit,
+} from "../core/model";
 import { accIds, sum } from "../core/period";
 import { byName, catName, emoji, ordered } from "../core/categories";
 import { partName, payPartners } from "../core/loans";
@@ -210,7 +223,7 @@ export function accSelect(value, on, { all = false, multi = false, empty = "" } 
           },
         },
         el("b", {}, a.name),
-        el("small", {}, money(bal[a.id] || 0, a.cur))
+        el("small", {}, creditText(a, bal[a.id]) || money(bal[a.id] || 0, a.cur))
       );
       return t;
     };
@@ -296,6 +309,29 @@ export function swipeName(a, x?) {
           : T("Не прочитано")
         : T("Нет действия");
 }
+/** Under an account with a limit: what is used of it as a bar, what can still be used in words. */
+export function creditBar(a: Account, raw?: number) {
+  const c = credit(a, raw);
+  if (!c) return null;
+  const bar = el("i", { class: c.left < 0 ? "over" : "" });
+  bar.style.width = Math.max(0, Math.min(100, (c.debt / c.limit) * 100)) + "%";
+  return el(
+    "div",
+    { class: "credit" },
+    el("div", { class: "progress" }, bar),
+    el(
+      "small",
+      { class: c.left < 0 ? "out" : "" },
+      (c.debt > 0 ? T("погасить {sum}", { sum: money(c.debt, a.cur) }) + " · " : "") +
+        (c.left < 0 ? T("сверх лимита {sum}", { sum: money(-c.left, a.cur) }) : creditText(a, raw))
+    )
+  );
+}
+/** The same in one line, for tables. */
+export const creditNote = (a: Account, raw?: number) => {
+  const t = creditText(a, raw);
+  return t ? el("small", {}, " · " + t) : null;
+};
 /** Deletes a record after asking; of a loan payment made of two, one or both. */
 export function askDelete(x: Tx, after: () => void) {
   const drop = (l: Tx[]) => {

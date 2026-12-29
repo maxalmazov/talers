@@ -1,4 +1,4 @@
-import { provide } from "../late";
+import { late, provide } from "../late";
 import { T } from "../i18n";
 import {
   REST_COLOR,
@@ -16,6 +16,7 @@ import {
 import { A, S, aname, cname, db, full, money, root, today } from "../core/model";
 import { pkey, range } from "../core/period";
 import { el } from "../ui/dom";
+import { applyScale, scaleButton } from "../ui/scale";
 import { curName } from "../core/currency";
 import { chart, setChart } from "./stats-history";
 
@@ -343,6 +344,16 @@ export function renderCustom(body, g) {
       /* the names of many parts take rows under the picture and must not squeeze it */
       legend = sets.length > 1 || type === "polarArea",
       names = legend ? (type === "polarArea" ? d.labels.length : sets.length) : 0;
+    if (!round)
+      body.append(
+        scaleButton(g.scale, s => {
+          g.scale = s;
+          if (!s) delete g.scale;
+          /* in the builder it is saved with the chart */
+          if (db.custom?.includes(g)) late.save();
+          late.draw();
+        })
+      );
     const box = el("div", { class: "box" }),
       c = el("canvas");
     box.style.height =
@@ -356,31 +367,37 @@ export function renderCustom(body, g) {
     box.append(c);
     body.append(box);
     setChart(
-      new Chart(c, {
-        type,
-        data: { labels: d.labels, datasets: sets },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          indexAxis: h ? "y" : "x",
-          scales: round
-            ? {}
-            : {
-                x: { stacked: g.type === "stack", ticks: { maxRotation: 60 } },
-                y: { stacked: g.type === "stack", ticks: { autoSkip: !h } },
+      new Chart(
+        c,
+        applyScale(
+          {
+            type,
+            data: { labels: d.labels, datasets: sets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              indexAxis: h ? "y" : "x",
+              scales: round
+                ? {}
+                : {
+                    x: { stacked: g.type === "stack", ticks: { maxRotation: 60 } },
+                    y: { stacked: g.type === "stack", ticks: { autoSkip: !h } },
+                  },
+              plugins: {
+                legend: {
+                  display: legend,
+                  position: "bottom",
+                  labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8 },
+                },
+                tooltip: {
+                  callbacks: { label: i => (i.dataset.label || i.label) + ": " + fmt(i.raw) },
+                },
               },
-          plugins: {
-            legend: {
-              display: legend,
-              position: "bottom",
-              labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8 },
-            },
-            tooltip: {
-              callbacks: { label: i => (i.dataset.label || i.label) + ": " + fmt(i.raw) },
             },
           },
-        },
-      })
+          g.scale
+        )
+      )
     );
   }
   const sliced = isSliced(g.type),

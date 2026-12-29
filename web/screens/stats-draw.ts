@@ -1,7 +1,7 @@
 import { late } from "../late";
 import { T } from "../i18n";
 import { REST_COLOR, colorAt, EXP, INC, MS, WD, iso, pad, parseD, ru } from "../core/util";
-import { S, aname, cname, db, group, money, moves, root, toByn } from "../core/model";
+import { S, aname, cname, db, group, money, moves, root, toByn, A, worthThen } from "../core/model";
 import {
   accIds,
   between,
@@ -16,6 +16,7 @@ import {
   ybounds,
 } from "../core/period";
 import { el } from "../ui/dom";
+import { applyScale, hasScale, scaleButton } from "../ui/scale";
 import { record } from "./records";
 import { extraChart } from "./stats-extra";
 import { buckets, chart, drill, joinSmall, legendRows, setChart, setDrill } from "./stats-history";
@@ -43,6 +44,16 @@ export function draw_chart(body) {
       body.append(el("small", {}, T("Нет данных за этот период")));
       return;
     }
+    const scale = db.scales?.[S.chart];
+    if (hasScale(type))
+      body.append(
+        scaleButton(scale, s => {
+          db.scales = { ...db.scales, [S.chart]: s };
+          if (!s) delete db.scales[S.chart];
+          late.save();
+          late.draw();
+        })
+      );
     const box = el("div", { class: "box" });
     if (extra.height) box.style.height = extra.height + "px";
     const c = el("canvas");
@@ -50,51 +61,57 @@ export function draw_chart(body) {
     body.append(box);
     const round = ["doughnut", "pie", "polarArea", "radar"].includes(type);
     setChart(
-      new Chart(c, {
-        type,
-        data: { labels, datasets },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 350 },
-          indexAxis: extra.axis || "x",
-          interaction: {
-            mode: round || extra.axis ? "nearest" : "index",
-            intersect: !!(round || extra.axis),
-          },
-          scales: round
-            ? {}
-            : {
-                x: { stacked: !!extra.stacked, ticks: { maxRotation: 60, autoSkip: true } },
-                y: {
-                  stacked: !!extra.stacked,
-                  beginAtZero: true,
-                  ticks: { autoSkip: !extra.axis },
-                  ...(extra.max ? { max: extra.max } : {}),
+      new Chart(
+        c,
+        applyScale(
+          {
+            type,
+            data: { labels, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 350 },
+              indexAxis: extra.axis || "x",
+              interaction: {
+                mode: round || extra.axis ? "nearest" : "index",
+                intersect: !!(round || extra.axis),
+              },
+              scales: round
+                ? {}
+                : {
+                    x: { stacked: !!extra.stacked, ticks: { maxRotation: 60, autoSkip: true } },
+                    y: {
+                      stacked: !!extra.stacked,
+                      beginAtZero: true,
+                      ticks: { autoSkip: !extra.axis },
+                      ...(extra.max ? { max: extra.max } : {}),
+                    },
+                  },
+              plugins: {
+                legend: {
+                  display: datasets.length > 1 || type === "polarArea",
+                  position: "bottom",
+                  labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8 },
+                },
+                tooltip: {
+                  callbacks: {
+                    label: i =>
+                      (i.dataset.label || i.label) +
+                      ": " +
+                      (extra.pct
+                        ? i.raw.toFixed(1) + "%"
+                        : extra.plain
+                          ? String(i.raw)
+                          : money(i.raw * 100)),
+                  },
                 },
               },
-          plugins: {
-            legend: {
-              display: datasets.length > 1 || type === "polarArea",
-              position: "bottom",
-              labels: { usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8 },
-            },
-            tooltip: {
-              callbacks: {
-                label: i =>
-                  (i.dataset.label || i.label) +
-                  ": " +
-                  (extra.pct
-                    ? i.raw.toFixed(1) + "%"
-                    : extra.plain
-                      ? String(i.raw)
-                      : money(i.raw * 100)),
-              },
+              onClick: extra.click,
             },
           },
-          onClick: extra.click,
-        },
-      })
+          scale
+        )
+      )
     );
   };
   const line = (label, data, i, fill?) => ({
@@ -337,7 +354,7 @@ export function draw_chart(body) {
     while (p < src.length && src[p].date < r[0]) step(src[p++]);
     for (const k of B.keys) {
       while (p < src.length && src[p].date <= r[1] && B.key(src[p].date) <= k) step(src[p++]);
-      ids.forEach(a => series[a].push(toByn(run[a] || 0, a) / 100));
+      ids.forEach(a => series[a].push(toByn(worthThen(A[a], run[a]), a) / 100));
     }
     if (id === "balance") {
       head(T("Капитал, Br"));

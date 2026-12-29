@@ -16,6 +16,7 @@ import {
   actualIn,
   checkLoan,
   checkScenario,
+  deleteScenario,
   closeLoan,
   deleteLoan,
   dropRecon,
@@ -727,7 +728,11 @@ function loanScreen(v: HTMLElement, l: Loan) {
   );
   if (l.acc) paidSection(v, l, book);
   interestSection(v, l, ints);
-  if (!plan) return;
+  if (!plan) {
+    /* repaid or impossible to work out: the scenarios can still be deleted */
+    if (l.scenarios.length) v.append(section(T("Сценарии")), card(...scenarioList(l)));
+    return;
+  }
   v.append(section(T("График платежей")), card(scheduleChart(plan, l.cur), scheduleTable(l, plan)));
   scenariosSection(v, l);
 }
@@ -1088,6 +1093,9 @@ function txLine(l: Loan, x: Tx, p: LoanPayment | null, done?: () => void) {
                   markPayment(l, x.id, "early");
                   redo();
                 }),
+      p && !p.fine
+        ? act(T("Разделить: тело, досрочно, проценты"), () => late.loanPaySheet({ record: x }))
+        : null,
       ...others.map(o =>
         act(T("Это «{name}»", { name: o.name }), () => {
           markPayment(o, x.id, "own");
@@ -1394,6 +1402,42 @@ function reconcileForm(l: Loan, fromAccount: number | null) {
   );
 }
 
+/** The scenarios by name, each with a way to change and to delete it. */
+const scenarioList = (l: Loan) =>
+  l.scenarios.map(s =>
+    el(
+      "div",
+      { class: "row item scen-row" },
+      el("div", { class: "grow" }, s.name, el("small", {}, " " + strategyName(s.strategy))),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "link",
+          ariaLabel: T("Изменить") + ": " + s.name,
+          onclick: () => scenarioForm(l, s),
+        },
+        T("Изменить")
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          class: "link out",
+          ariaLabel: T("Удалить сценарий") + ": " + s.name,
+          onclick: () => askDeleteScenario(l, s),
+        },
+        T("Удалить")
+      )
+    )
+  );
+const askDeleteScenario = (l: Loan, s: Scenario) =>
+  confirmBox(T("Удалить сценарий «{name}»?", { name: s.name }), () => {
+    deleteScenario(l, s.id);
+    save();
+    closeSheet();
+    late.draw();
+  });
 function scenariosSection(v: HTMLElement, l: Loan) {
   v.append(section(T("Досрочное погашение")));
   let cmp;
@@ -1401,7 +1445,10 @@ function scenariosSection(v: HTMLElement, l: Loan) {
     cmp = loanComparison(l);
   } catch {
     return v.append(
-      card(el("p", { class: "out" }, T("Не удалось рассчитать сценарии: проверьте доплаты.")))
+      card(
+        el("p", { class: "out" }, T("Не удалось рассчитать сценарии: проверьте доплаты.")),
+        ...scenarioList(l)
+      )
     );
   }
   const base = cmp[0].schedule,
@@ -1539,6 +1586,7 @@ function scenariosSection(v: HTMLElement, l: Loan) {
           ...rows
         )
       ),
+      ...scenarioList(l),
       box,
       el(
         "small",
@@ -1669,7 +1717,7 @@ function scenarioForm(l: Loan, s?: Scenario) {
             error.hidden = false;
             return;
           }
-          saveScenario(l, input, s?.id);
+          saveScenario(loanById(l.id) || l, input, s?.id);
           save();
           closeSheet();
           late.draw();
@@ -1682,12 +1730,7 @@ function scenarioForm(l: Loan, s?: Scenario) {
           "button",
           {
             class: "sec out",
-            onclick: () => {
-              l.scenarios = l.scenarios.filter(x => x !== s);
-              save();
-              closeSheet();
-              late.draw();
-            },
+            onclick: () => askDeleteScenario(l, s),
           },
           T("Удалить сценарий")
         )

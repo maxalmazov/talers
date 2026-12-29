@@ -14,6 +14,7 @@ import {
   root,
   toByn,
   today,
+  shownBalance,
 } from "../core/model";
 import { pkey } from "../core/period";
 import { emoji } from "../core/categories";
@@ -23,6 +24,7 @@ import { goalProgress, linkedTo } from "../core/goals";
 import { rules } from "../core/recurring";
 import { save } from "../data/storage";
 import { el } from "../ui/dom";
+import { creditBar } from "../ui/widgets";
 import { tagNames } from "../ui/details";
 import { accountSheet, typeName } from "../screens/accounts-edit";
 import { draw } from "../main";
@@ -196,6 +198,7 @@ export function accountPanel(id: string) {
   if (!a || a.gone) return void closePanel();
   const b = balances(),
     cur = a.cur || "BYN",
+    shown = shownBalance(a, b[id]),
     list = db.tx.filter(x => x.acc === id || x.to === id),
     now = list.filter(x => pkey(x.date) === pkey(today)),
     flow = (sign: number) =>
@@ -210,11 +213,12 @@ export function accountPanel(id: string) {
     title: aname(id),
     redraw: () => accountPanel(id),
     body: [
-      el("div", { class: "big " + ((b[id] || 0) < 0 ? "out" : "") }, money(b[id] || 0, cur)),
+      el("div", { class: "big " + (shown < 0 ? "out" : "") }, money(shown, cur)),
+      creditBar(a, b[id]),
       facts([
         [T("Тип счёта"), typeName(a.group)],
         [T("Валюта"), cur],
-        [T("В рублях"), cur === "BYN" ? "" : "≈ " + money(toByn(b[id] || 0, id))],
+        [T("В рублях"), cur === "BYN" ? "" : "≈ " + money(toByn(shown, id))],
         [T("Пришло за месяц"), "+" + num(flow(1), digits(cur)) + " " + sym(cur)],
         [T("Ушло за месяц"), "−" + num(flow(-1), digits(cur)) + " " + sym(cur)],
         [T("Записей"), String(list.length)],

@@ -16,11 +16,13 @@ import {
   root,
   toByn,
   today,
+  worthOf,
+  shownBalance,
 } from "../core/model";
 import { keyShift, pbounds, pkey, sum } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
 import { card, closePop, closeSheet, el, popup, sheet, slideIn, switchRow } from "../ui/dom";
-import { progress } from "../ui/widgets";
+import { progress, creditBar } from "../ui/widgets";
 import { save } from "../data/storage";
 import { CURS, ratesBlock } from "../data/rates";
 
@@ -175,7 +177,7 @@ export function home(v) {
     month = wc("balance").follow ? homeMonth() : pkey(today),
     m = db.tx.filter(x => pkey(x.date) === month),
     spent = x => x.type === EXP;
-  const total = live.filter(late.counted).reduce((s, a) => s + toByn(b[a.id] || 0, a.id), 0);
+  const total = live.filter(late.counted).reduce((s, a) => s + toByn(worthOf(a, b[a.id]), a.id), 0);
   const un = unreadCard();
   if (un) v.append(un);
   const render = {
@@ -341,14 +343,14 @@ export function home(v) {
             a =>
               !a.hidden &&
               (!w.ids.length || w.ids.includes(a.id)) &&
-              (!w.zero || Math.abs(b[a.id] || 0) > 0)
+              (!w.zero || Math.abs(shownBalance(a, b[a.id])) > 0)
           )
           .map(a =>
             el(
               "div",
               { class: "row item" },
-              el("div", { class: "grow" }, a.name),
-              el("div", { class: "sum" }, money(b[a.id] || 0, a.cur))
+              el("div", { class: "grow" }, a.name, creditBar(a, b[a.id])),
+              el("div", { class: "sum" }, money(shownBalance(a, b[a.id]), a.cur))
             )
           )
       );

@@ -212,7 +212,9 @@ try:
         before = g.evaluate("db.tx.length"); g.locator(".bulk .out").click(); assert "4" in g.inner_text("#pop") and g.evaluate("db.tx.length") == before
         g.click("#pop .main"); g.wait_for_timeout(100); assert g.evaluate("db.tx.length") == before - 4 and g.evaluate("picked.size") == 0; saved(g)
         rows.nth(0).focus(); g.keyboard.press(" "); g.keyboard.press("Shift+ArrowDown"); assert g.evaluate("picked.size") == 2
-        g.keyboard.press("Control+a"); assert g.evaluate("picked.size === pcList().length"); g.keyboard.press("Escape"); assert g.evaluate("picked.size") == 0
+        g.keyboard.press("Control+a"); assert g.evaluate("picked.size === pcList().length")
+        if g.evaluate("panelKey()"): g.keyboard.press("Escape"); assert g.evaluate("!panelKey() && picked.size > 0"), "the open panel goes first"
+        g.keyboard.press("Escape"); assert g.evaluate("picked.size") == 0
         g.evaluate("Object.assign(pcR, pcBlank()); draw()")
         g.locator(".pc-records tr[data-id=in] input").click(); g.locator(".pc-records tr[data-id=tr] input").click()
         assert "разные виды" in g.inner_text(".bulk"); g.keyboard.press("Escape")

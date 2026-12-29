@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { EXP, INC, MONTHS, TRF, WD, ru } from "../core/util";
-import { A, C, S, aname, cname, db, money, today } from "../core/model";
+import { A, C, S, aname, cname, db, money, today, worthOf, shownBalance } from "../core/model";
 import { catsOf } from "../core/categories";
 import {
   type DayRule,
@@ -1439,7 +1439,7 @@ function forecastView(v: HTMLElement) {
     fc = forecast(to),
     accs = db.accounts.filter(a => !a.gone && !a.excluded),
     totalByn = fc.days.map((_, i) =>
-      accs.reduce((s, a) => s + (fc.balance[a.id]?.[i] || 0) * (db.rates[a.cur] || 1), 0)
+      accs.reduce((s, a) => s + worthOf(a, fc.balance[a.id]?.[i]) * (db.rates[a.cur] || 1), 0)
     );
   const custom = el("input", {
     type: "date",
@@ -1521,7 +1521,7 @@ function forecastView(v: HTMLElement) {
           el("th", {}, T("Минимум"))
         ),
         ...accs.map(a => {
-          const l = fc.balance[a.id] || [0],
+          const l = (fc.balance[a.id] || [0]).map(v => shownBalance(a, v)),
             min = Math.min(...l),
             at = fc.days[l.indexOf(min)];
           return el(

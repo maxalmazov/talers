@@ -11,6 +11,7 @@ import {
   loanById,
   loanState,
   isFine,
+  loanBook,
   loans,
   openLoans,
   markPayment,
@@ -65,6 +66,7 @@ function wrong(p: LoanPayInput): string {
     return T("Введите сумму, например 12,50");
   if (p.charged !== undefined && !(Number.isSafeInteger(p.charged) && p.charged > 0))
     return T("Введите сумму, например 12,50");
+  if (!(p.early >= 0 && p.early <= p.body)) return T("Досрочная часть больше тела платежа");
   if (!A[p.acc]) return T("Выберите счёт");
   if (p.acc === p.loan.acc) return T("Выберите два разных счёта");
   if (p.interest && (!C[p.cat] || hasKids(p.cat))) return T("Выберите категорию процентов");
@@ -168,6 +170,18 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       : undefined,
     first = old && (old.body || old.interest || old.fine),
     of = parts.map(x => txLoan(x)).find(x => !!x);
+  /* the other half written on its own that day belongs to the same payment */
+  let joined: Tx | undefined;
+  if (old && of && !(old.body && old.interest)) {
+    const book = old.body ? interestBook() : loanBook();
+    joined = (book.by.get(of.loan.id) || []).find(
+      p => !p.fine && !p.tx.pay && p.tx.date === o.record!.date && p.tx.acc === o.record!.acc
+    )?.tx;
+    if (joined) {
+      old[old.body ? "interest" : "body"] = joined;
+      parts.push(joined);
+    }
+  }
   const soonest = () => {
     const bal = balances(),
       next = (l: Loan) => loanState(l, bal).next?.date || "9";
@@ -190,7 +204,8 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     cat: old?.interest?.cat || usualCat(l),
     note: first ? first.note || "" : l.name,
     noteTyped: !!old,
-    early: true,
+    /* the part of the principal repaid early; null: what is over the schedule */
+    early: null as number | null,
     fine: old?.fine ? exchange(old.fine.amt, A[old.fine.acc].cur, l.cur) : 0,
     fineCat: old?.fine?.cat || usualFineCat(),
     fineOpen: !!old?.fine,
@@ -208,6 +223,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     sums.total = plan.body + plan.interest;
     order = ["body", "interest", "total"];
     typed = false;
+    st.early = null;
   };
   /* the sums before the field in hand was touched: every key is worked out from them, not from the last one */
   let was = { ...sums },
@@ -240,8 +256,9 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     sums.total = sums.body + sums.interest;
     typed = true;
     /* over the schedule and not marked: the user has said it is no early repayment */
-    if (old.body && plan.body > 0 && beyond(sums.body, plan.body))
-      st.early = l.marks[old.body.id]?.as === "early";
+    if (old.body && plan.body > 0 && beyond(sums.body, plan.body)) st.early = 0;
+    const said = (loanBook().by.get(l.id) || []).find(p => p.tx === old.body)?.early;
+    if (said) st.early = said;
   } else {
     bySchedule();
     if (o.total && o.total > 0) {
@@ -289,6 +306,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
     const ahead = l.earlyStrategy === "ahead",
       over = () => sums.body - plan.body,
       isOver = () => !!plan.date && (plan.body > 0 || ahead) && beyond(sums.body, plan.body);
+    const earlyOf = () => st.early ?? (isOver() ? over() : 0);
     const hint = el("small", { class: "plan-note" }),
       reset = el(
         "button",
@@ -302,19 +320,17 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         },
         T("Вернуть по графику")
       ),
-      earlyText = el("span", {}),
-      earlyBox = el(
-        "label",
-        { class: "check" },
-        el("input", {
-          type: "checkbox",
-          checked: st.early,
-          onchange: e => (st.early = e.target.checked),
-        }),
-        earlyText
-      ),
+      early = el("input", { inputMode: "decimal", autocomplete: "off", placeholder: "0" }),
+      earlyText = el("small", { class: "plan-note" }),
+      earlyBox = el("div", {}, field(T("Из тела досрочно") + ", " + sym(l.cur), early), earlyText),
       aheadNote = el("small", { class: "plan-note" }),
       result = el("small", { class: "plan-note", role: "status" });
+    early.dataset.part = "early";
+    early.oninput = () => {
+      st.early = early.value.trim() ? parseAmount(early.value) : 0;
+      typed = true;
+      tell();
+    };
     const tell = () => {
       hint.textContent = plan.date
         ? T("По графику на {date}: тело {body}, проценты {interest}.", {
@@ -324,16 +340,30 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
           })
         : T("Графика на эту дату нет: введите суммы сами.");
       reset.hidden =
-        !typed || !plan.date || (sums.body === plan.body && sums.interest === plan.interest);
-      earlyBox.hidden = ahead || !isOver();
+        !typed ||
+        !plan.date ||
+        (sums.body === plan.body && sums.interest === plan.interest && !st.early);
+      earlyBox.hidden = ahead;
+      if (st.early === null) early.value = isOver() ? shown(over()) : "";
+      else if (document.activeElement !== early) early.value = st.early ? shown(st.early) : "";
       aheadNote.hidden = !ahead || !isOver();
       aheadNote.textContent = T(
         "{sum} сверх графика пойдёт в счёт следующих платежей: их тело станет меньше.",
         { sum: money(Math.max(0, over()), l.cur) }
       );
-      earlyText.textContent = T("{sum} сверх графика — досрочное погашение", {
-        sum: money(Math.max(0, over()), l.cur),
-      });
+      earlyText.textContent =
+        earlyOf() > sums.body
+          ? T("Досрочная часть больше тела платежа")
+          : earlyOf() > 0
+            ? T("По графику {body}, досрочно {early}.", {
+                body: money(sums.body - earlyOf(), l.cur),
+                early: money(earlyOf(), l.cur),
+              })
+            : isOver()
+              ? T("Сверх графика {sum}. Без отметки остаток графика не пересчитается.", {
+                  sum: money(over(), l.cur),
+                })
+              : "";
       const ok =
         sums.body >= 0 && sums.interest >= 0 && sums.body + sums.interest + (st.fine || 0) > 0;
       result.textContent = !ok
@@ -406,6 +436,15 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
             }
           )
         : el("b", { class: "pay-loan" }, "🏦 " + l.name),
+      joined
+        ? el(
+            "small",
+            { class: "plan-note" },
+            T("За этот день найдена вторая часть платежа, {sum}: при сохранении они свяжутся.", {
+              sum: money(joined.amt, A[joined.acc]?.cur),
+            })
+          )
+        : null,
       hasDebt
         ? null
         : el(
@@ -450,17 +489,21 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
           ]
         : [
             el(
-              "button",
-              {
-                type: "button",
-                class: "link",
-                onclick: () => {
-                  st.fineOpen = true;
-                  st.fineCat ||= st.cat;
-                  paint();
+              "div",
+              { class: "link-row" },
+              el(
+                "button",
+                {
+                  type: "button",
+                  class: "link",
+                  onclick: () => {
+                    st.fineOpen = true;
+                    st.fineCat ||= st.cat;
+                    paint();
+                  },
                 },
-              },
-              T("＋ Штраф за просрочку")
+                T("＋ Штраф за просрочку")
+              )
             ),
           ]),
       foreign ? field(T("Списано со счёта") + ", " + sym(A[st.acc].cur), debit) : null,
@@ -485,7 +528,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
               interest: sums.interest,
               fine: st.fine,
               fineCat: st.fineCat,
-              early: !ahead && st.early && isOver() ? over() : 0,
+              early: ahead ? 0 : earlyOf(),
               cat: st.cat,
               note: st.note.trim(),
               charged,

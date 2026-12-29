@@ -4522,3 +4522,29 @@ label.check input {
 .goal-acc .row b {
   overflow-wrap: anywhere;
 }
+/* the scale of a chart, over its picture */
+.scale-row {
+  text-align: right;
+}
+.scale-row .link {
+  padding: 4px 0;
+  font-size: 13px;
+}
+/* scenarios of a loan: change, delete */
+.scen-row .link {
+  padding: 8px;
+}
+/* an account with a limit: how much of it is used */
+.credit {
+  max-width: 260px;
+  margin-top: 4px;
+}
+.credit .progress {
+  margin: 4px 0;
+}
+.entry-loan input:not([type="checkbox"]) {
+  background: var(--card);
+}
+.link-row {
+  margin: 4px 0 8px;
+}

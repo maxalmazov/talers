@@ -1,7 +1,7 @@
 import { late } from "../late";
 import { N, T } from "../i18n";
 import { EXP, INC, TRF, ru } from "../core/util";
-import { C, S, aname, balances, db, full, money } from "../core/model";
+import { C, S, aname, balances, db, full, money, shownBalance } from "../core/model";
 import { emoji } from "../core/categories";
 import { goals } from "../core/goals";
 import { loans, openLoans } from "../core/loans";
@@ -87,7 +87,7 @@ export function findAll(text: string): Hit[] {
         .map(a => ({
           group: T("Счета"),
           label: aname(a.id),
-          hint: money(bal[a.id] || 0, a.cur),
+          hint: money(shownBalance(a, bal[a.id]), a.cur),
           pic: icon("wallet"),
           run: () => late.accountPanel(a.id),
         })),

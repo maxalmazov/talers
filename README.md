@@ -58,6 +58,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/charts_test.py`: the user's own charts, all categories or some put together, ring and circle.
 - `tests/goal_accounts_test.py`: a goal on several accounts and currencies, editing its history.
 - `tests/loan_close_test.py`: closing, totals, penalties, principal paid ahead.
@@ -190,6 +191,16 @@ What protects what, honestly:
   settings. A new phone or reinstalled app makes a new authority: delete "Talers phone …" from the computer's
   trusted ones and install the new one.
 
+## Accounts with a limit (1.0.59)
+
+An account of the type "Overdraft and instalments" may have a `limit`. `credit()` in `core/model.ts` turns the balance of
+its records into what is owed and what is left; `limitAs` says what that balance is: the debt with a minus (by default,
+zero means nothing owed) or `"left"`, the money still to be used (the whole limit means nothing owed). The app shows the
+debt (`shownBalance`) and counts `worthOf` in net worth: the debt with a minus, or with `limitCount: "left"` the money
+available. For days before the account's first record it is worth nothing (`worthThen`). Borrowed money cannot be set
+aside for goals; the forecast warns when the limit runs out, not at zero. Without a limit, and for other types, nothing
+changes. Money Manager has no such fields: its files carry the records, not the limit.
+
 ## Parts of a chart (1.0.58)
 
 Charts show every category. `customData()` cuts only what the user asked for: `top` groups, `partTop` colors, and the
@@ -197,7 +208,8 @@ values in `merge`; what is left out is one gray "Other" (`rest: "join"`) or not 
 Dates, sizes and types are never cut. Comments alone have a ceiling (100 groups, 20 colors) and then an "Other". A chart
 without `rest` was saved before 1.0.58: its `top: "10"`, the old default, is read as all (`upToDate`). Colors past the
 palette's 16 are its lighter and darker shades (`colorAt`). `chartSets()` makes the pictures of the phone and of the
-computer alike. For the ready charts `db.joinSmall` and `db.pieFull` keep the choice made by the buttons above them.
+computer alike. The scale of values (`web/ui/scale.ts`: from zero, by the data, logarithmic, own bounds) is kept per chart: in
+`db.scales`, in the user's own chart, or in the computer's settings for its overview. For the ready charts `db.joinSmall` and `db.pieFull` keep the choice made by the buttons above them.
 
 ## Savings goals and loans (v48)
 
@@ -273,6 +285,11 @@ payments. The contract's principal schedule stays; each payment's principal is w
 contract's balance after it, or nothing when the debt is there already, so a double payment is followed by one of
 interest only. Interest is counted on what is really owed. The surplus is read from the transfers, nothing has to be
 marked; a check of the debt keeps the contract's balances as the targets.
+
+**Dividing a payment by hand (1.0.59).** The payment window has a field for the part of the principal repaid early: the
+surplus over the schedule is suggested, anything up to the whole principal can be typed. Any transfer or interest record
+of a loan opens in it ("Split"), and the other half written separately on the same day from the same account is found and
+linked. The record form has the same field next to "Early repayment"; empty means all of it.
 
 **Interest and whole payments (v57).** One interest category can serve any number of loans. `interestBook()` gives an
 expense in it to the loan the user marked (the same `marks` by record id), else to the only loan of the category, else

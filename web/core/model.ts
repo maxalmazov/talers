@@ -63,6 +63,45 @@ export function balances() {
   for (const x of db.tx) for (const [a, v] of moves(x)) b[a] = (b[a] || 0) + v;
   return b;
 }
+/* ===== Accounts with a limit: overdrafts and instalments ===== */
+
+export interface Credit {
+  limit: number;
+  /** what has to be repaid; negative when more was paid in than was used */
+  debt: number;
+  /** what can still be used */
+  left: number;
+}
+export const canHaveLimit = (a: Account) => a.group === "Overdrafts";
+/** The limit of an account, what of it is used and what is left; null without one. `raw` is the
+ *  balance of the records, undefined when there are none yet: then nothing is used. */
+export function credit(a: Account, raw?: number): Credit | null {
+  const limit = canHaveLimit(a) ? a.limit || 0 : 0;
+  if (!(limit > 0)) return null;
+  const left = raw === undefined ? limit : a.limitAs === "left" ? raw : limit + raw;
+  return { limit, left, debt: limit - left };
+}
+const minus = (v: number) => (v ? -v : 0);
+/** What an account shows as its balance: with a limit, the debt with a minus. */
+export function shownBalance(a: Account, raw?: number): number {
+  const c = credit(a, raw);
+  return c ? minus(c.debt) : raw || 0;
+}
+/** What an account adds to net worth, in its own currency. */
+export function worthOf(a: Account, raw?: number): number {
+  const c = credit(a, raw);
+  return c ? (a.limitCount === "left" ? c.left : minus(c.debt)) : raw || 0;
+}
+/** The same at some moment of the past: before its first record an account did not exist. */
+export const worthThen = (a: Account, raw?: number): number =>
+  raw === undefined ? 0 : worthOf(a, raw);
+/** "Can be used 5 000 of 10 000", or "" for an account without a limit. */
+export function creditText(a: Account, raw?: number): string {
+  const c = credit(a, raw);
+  return c
+    ? T("доступно {left} из {limit}", { left: money(c.left, a.cur), limit: money(c.limit, a.cur) })
+    : "";
+}
 export const toByn = (v, a) => v * (db.rates[A[a].cur] || 1);
 /* State */
 export const today = iso(new Date());

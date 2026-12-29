@@ -1,7 +1,7 @@
 import { late } from "../late";
 import { T } from "../i18n";
 import { $, EXP, INC, WD, iso, parseD, ru } from "../core/util";
-import { S, amountsHidden, balances, db, money, num, today } from "../core/model";
+import { S, amountsHidden, balances, db, money, num, today, shownBalance } from "../core/model";
 import { between, pbounds, pkey, shiftAnchor, sum, touches } from "../core/period";
 import {
   card,
@@ -214,7 +214,7 @@ export function chooseCalAccounts() {
       ...db.accounts
         .filter(a => !a.gone && !a.hidden)
         .map(a =>
-          switchRow(a.name, money(bal[a.id] || 0, a.cur), chosen.has(a.id), on => {
+          switchRow(a.name, money(shownBalance(a, bal[a.id]), a.cur), chosen.has(a.id), on => {
             on ? chosen.add(a.id) : chosen.delete(a.id);
             db.calAccs = [...chosen];
             save();
@@ -281,8 +281,8 @@ export function balanceTip() {
                   el("span", {}, a.name),
                   el(
                     "b",
-                    { class: (bal[a.id] || 0) < 0 ? "out" : "" },
-                    money(bal[a.id] || 0, a.cur)
+                    { class: shownBalance(a, bal[a.id]) < 0 ? "out" : "" },
+                    money(shownBalance(a, bal[a.id]), a.cur)
                   )
                 )
               )

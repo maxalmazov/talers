@@ -28,10 +28,12 @@ import {
   root,
   toByn,
   today,
+  worthOf,
 } from "../core/model";
 import { pbounds, pkey, sum, ybounds } from "../core/period";
 import { closeSheet, confirmBox, el, sheet } from "../ui/dom";
 import { counted } from "../screens/accounts-edit";
+import { applyScale, scaleBounds, scaleModes, scaleSheet } from "../ui/scale";
 import {
   DATAS,
   DIMS,
@@ -255,7 +257,7 @@ export const PC_READY = {
     d => {
       const bal = balances(),
         l = d.live
-          .map(a => [a, toByn(bal[a.id] || 0, a.id)])
+          .map(a => [a, toByn(worthOf(a, bal[a.id]), a.id)])
           .filter(x => x[1])
           .sort((a, b) => b[1] - a[1])
           .slice(0, 12);
@@ -653,7 +655,7 @@ export function pcPlot(box, w, d) {
     },
   });
   if (!round) for (const a of ["x", "y"]) config.options.scales[a].stacked = w.type === "stack";
-  return new Chart(canvas, config);
+  return new Chart(canvas, applyScale(config, w.scale));
 }
 /* the order and width of everything on the overview, saved ones first */
 const FIRST = ["flow", "where", "upcoming", "budget", "plans"];
@@ -729,6 +731,21 @@ export function pcCard(item, cols, layout, data) {
         },
         Math.min(item.w, cols) + "/" + cols
       ),
+      !lines &&
+        item.id !== "where" &&
+        !(own && (isSliced(own.type) || own.type === "radar" || own.type === "table"))
+        ? tool("↕", T("Шкала графика"), () =>
+            scaleSheet(own ? own.scale : pcs().scales?.[item.id], s => {
+              if (own)
+                pcSet(
+                  "widgets",
+                  pcs().widgets.map(w => (w.id === own.id ? { ...w, scale: s } : w))
+                );
+              else pcSet("scales", { ...pcs().scales, [item.id]: s });
+              draw();
+            })
+          )
+        : null,
       own ? tool("✎", T("Изменить"), () => pcEditor(own)) : null,
       tool("✕", own ? T("Удалить") : T("Скрыть"), () => {
         if (!own) {
@@ -775,7 +792,9 @@ export function pcCard(item, cols, layout, data) {
     } else {
       const canvas = el("canvas");
       box.append(canvas);
-      pcCharts.push(new Chart(canvas, pcConfig(PC_READY[item.id][2](data))));
+      pcCharts.push(
+        new Chart(canvas, applyScale(pcConfig(PC_READY[item.id][2](data)), pcs().scales?.[item.id]))
+      );
     }
   };
   return card;
@@ -783,7 +802,7 @@ export function pcCard(item, cols, layout, data) {
 export function pcBoard(v) {
   const d = pcData(),
     bal = balances(),
-    worth = d.live.reduce((s, a) => s + toByn(bal[a.id] || 0, a.id), 0),
+    worth = d.live.reduce((s, a) => s + toByn(worthOf(a, bal[a.id]), a.id), 0),
     inc = sum(d.month, INC),
     exp = sum(d.month, EXP);
   const go = n => {
@@ -996,6 +1015,19 @@ export function pcEditor(source?) {
             mergeBox(),
           ]
         : []),
+      ...(isSliced(w.type) || w.type === "radar" || w.type === "table"
+        ? []
+        : [
+            pcField(
+              T("Шкала графика"),
+              pcSel(w.scale?.mode || "zero", scaleModes(), v => {
+                w.scale = v === "zero" ? undefined : { ...w.scale, mode: v };
+                form();
+                preview();
+              })
+            ),
+            w.scale?.mode === "own" ? scaleBounds(w.scale, preview) : "",
+          ]),
       el("h2", {}, T("Фильтры графика")),
       el(
         "div",

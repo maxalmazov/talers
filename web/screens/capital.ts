@@ -1,7 +1,18 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { MONTHS, iso, parseD } from "../core/util";
-import { balances, db, money, moves, num, toByn, today } from "../core/model";
+import {
+  balances,
+  db,
+  money,
+  moves,
+  num,
+  toByn,
+  today,
+  A,
+  worthOf,
+  worthThen,
+} from "../core/model";
 import { pbounds, pkey } from "../core/period";
 import { card, closeSheet, el, select, sheet, switchRow } from "../ui/dom";
 import { save } from "../data/storage";
@@ -27,7 +38,7 @@ export const capMonthName = k => MONTHS[+k.slice(5) - 1] + " " + k.slice(0, 4);
 export function capitalCard(live, b) {
   const view = db.capView || "total";
   let list = live.filter(late.counted),
-    balance = a => toByn(b[a.id] || 0, a.id),
+    balance = a => toByn(worthOf(a, b[a.id]), a.id),
     label = T("Капитал");
   if (view === "accounts" && db.capAccs) {
     list = list.filter(a => db.capAccs.includes(a.id));
@@ -39,7 +50,7 @@ export function capitalCard(live, b) {
       have = {};
     for (const x of db.tx)
       if (x.date <= end) for (const [a, v] of moves(x)) have[a] = (have[a] || 0) + v;
-    balance = a => toByn(have[a.id] || 0, a.id);
+    balance = a => toByn(worthThen(a, have[a.id]), a.id);
     label += " · " + capMonthName(k);
   }
   const values = list.map(balance),
@@ -122,7 +133,7 @@ export function capitalSettings(v, changed = late.draw) {
     v.append(
       card(
         ...all.map(a =>
-          switchRow(a.name, money(bal[a.id] || 0, a.cur), picked.has(a.id), on => {
+          switchRow(a.name, money(worthOf(a, bal[a.id]), a.cur), picked.has(a.id), on => {
             on ? picked.add(a.id) : picked.delete(a.id);
             db.capAccs = picked.size === all.length ? null : [...picked];
             save();
@@ -150,6 +161,9 @@ export function netByMonth(accounts, n): [string, number][] {
     const end = pbounds(k)[1];
     for (; at < steps.length && steps[at].date <= end; at++)
       for (const [a, v] of moves(steps[at])) if (ids.has(a)) have[a] = (have[a] || 0) + v;
-    return [k, Object.entries(have).reduce((s, [a, v]) => s + toByn(v, a), 0)];
+    return [
+      k,
+      Object.entries(have).reduce((s, [a, v]) => s + toByn(worthThen(A[a], v as number), a), 0),
+    ];
   });
 }

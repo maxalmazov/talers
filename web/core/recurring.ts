@@ -1,6 +1,6 @@
 import { N, T } from "../i18n";
 import { EXP, INC, TRF, uid } from "./util";
-import { A, C, db, index, moves, root, today } from "./model";
+import { A, C, db, index, moves, root, today, credit } from "./model";
 import { type RecordInput, checkRecord, makeRecord } from "./record";
 import { type Repeat, shiftDays, checkRepeat, dates, nextDate } from "./recurcalc";
 
@@ -572,7 +572,7 @@ export interface Forecast {
   days: string[];
   /** account → expected balance at the end of each day */
   balance: Record<string, number[]>;
-  /** account → first day it would go below zero */
+  /** account → first day it would go below zero, or over its limit */
   negative: Record<string, string>;
 }
 
@@ -597,12 +597,14 @@ export function forecast(to: string): Forecast {
     negative: Record<string, string> = {},
     now = { ...start },
     accs = db.accounts.filter(a => !a.gone).map(a => a.id);
+  /* an account with a limit runs out when the limit does */
+  const room = (a: string, v?: number) => credit(A[a], v)?.left ?? (v || 0);
   for (let d = today; d <= to; d = shiftDays(d, 1)) {
     for (const [a, v] of by[d] || []) now[a] = (now[a] || 0) + v;
     days.push(d);
     for (const a of accs) {
       (balance[a] ||= []).push(now[a] || 0);
-      if ((now[a] || 0) < 0 && (start[a] || 0) >= 0 && !negative[a]) negative[a] = d;
+      if (room(a, now[a]) < 0 && room(a, start[a]) >= 0 && !negative[a]) negative[a] = d;
     }
   }
   return { days, balance, negative };

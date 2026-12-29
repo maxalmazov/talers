@@ -1,7 +1,8 @@
 import { late } from "../late";
 import { T } from "../i18n";
-import { S, balances, db, money, toByn } from "../core/model";
+import { S, balances, db, money, toByn, worthOf, shownBalance } from "../core/model";
 import { card, el } from "../ui/dom";
+import { creditBar } from "../ui/widgets";
 
 /* Accounts */
 export function accountsScreen(v) {
@@ -20,10 +21,15 @@ export function accountsScreen(v) {
             late.draw();
           },
         },
-        el("div", { class: "grow" }, a.name),
-        el("div", { class: "sum " + ((b[a.id] || 0) < 0 ? "out" : "") }, money(b[a.id] || 0, a.cur))
+        el("div", { class: "grow" }, a.name, creditBar(a, b[a.id])),
+        el(
+          "div",
+          { class: "sum " + (shownBalance(a, b[a.id]) < 0 ? "out" : "") },
+          money(shownBalance(a, b[a.id]), a.cur)
+        )
       );
-  const worth = l => l.filter(late.counted).reduce((s, a) => s + toByn(b[a.id] || 0, a.id), 0);
+  const worth = l =>
+    l.filter(late.counted).reduce((s, a) => s + toByn(worthOf(a, b[a.id]), a.id), 0);
   late.blocks(v, "accounts", {
     capital: () => late.capitalCard(live, b),
     plans: () =>

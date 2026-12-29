@@ -104,6 +104,36 @@ with sync_playwright() as p:
         q = b.new_page(); q.on("pageerror", lambda e: errors.append(str(e))); q.add_init_script(f"window.__OLD={json.dumps(json.dumps({**DATA, 'lang': lang}))};\n" + STUB)
         q.goto((ROOT / "assets/index.html").as_uri()); q.wait_for_timeout(400); assert q.evaluate("[TYPES.pie, TYPES.donut]") == {"en": ["Pie", "Ring"], "be": ["Круг", "Кольца"]}[lang] or q.evaluate("TYPES.pie !== TYPES.donut"); q.close()
 
+    # the scale: from zero, by the data, logarithmic, own bounds; kept for each chart
+    ax = lambda a="y": g.evaluate(f"(() => {{ const s = chart.scales.{a}; return [s.type, s.min, s.max] }})()")
+    def scale(name, lo=None, hi=None):
+        g.click("main .scale-row button"); g.locator("#sheet .pick").click(); g.locator("#pop .options button", has_text=name).click()
+        if lo is not None: g.fill("#sheet input[aria-label='Снизу']", lo)
+        if hi is not None: g.fill("#sheet input[aria-label='Сверху']", hi)
+        g.click("#sheet button.main"); g.wait_for_timeout(500)
+    g.evaluate("S.mode='all';openChart('years')"); g.wait_for_timeout(500); assert ax()[:2] == ["linear", 0]
+    g.evaluate("openChart('trend')"); g.wait_for_timeout(500); zero = ax(); assert zero[:2] == ["linear", 0]
+    scale("Свои границы", "100", "2 500,5"); assert ax() == ["linear", 100, 2500.5] and "свои границы" in g.inner_text("main .scale-row")
+    g.evaluate("openChart('years')"); g.wait_for_timeout(500); assert ax()[1] == 0, "each chart has its own"
+    g.evaluate("openChart('trend')"); g.wait_for_timeout(500); assert ax() == ["linear", 100, 2500.5]
+    # wrong bounds are refused
+    g.click("main .scale-row button")
+    for lo, hi, why in (("5", "5", "больше нижней"), ("abc", "", "Введите числа"), ("", "", "хотя бы одну")):
+        g.fill("#sheet input[aria-label='Снизу']", lo); g.fill("#sheet input[aria-label='Сверху']", hi); g.click("#sheet button.main"); assert why in g.inner_text("#sheet")
+    g.evaluate("closeSheet()"); assert ax() == ["linear", 100, 2500.5]
+    scale("Логарифмическая"); assert ax()[0] == "logarithmic" and ax()[1] > 0
+    g.reload(); g.wait_for_timeout(500); g.evaluate("S.mode='all';openChart('trend')"); g.wait_for_timeout(500); assert ax()[0] == "logarithmic"
+    scale("От нуля"); assert ax() == zero and g.evaluate("'trend' in db.scales") is False
+    # sideways bars have their values along x; losses have no logarithm; circles have no scale
+    g.evaluate("openChart('bars')"); g.wait_for_timeout(500); scale("Свои границы", "", "500"); assert ax("x")[2] == 500 and ax("y")[0] == "category"
+    g.evaluate("openChart('balance')"); g.wait_for_timeout(500); scale("Логарифмическая"); assert ax()[0] == "linear"
+    scale("По данным"); lo, hi = g.evaluate("(() => { const d = chart.data.datasets[0].data; return [Math.min(...d), Math.max(...d)] })()"); assert ax()[1] <= lo and ax()[2] >= hi
+    g.evaluate("openChart('donut')"); assert g.locator("main .scale-row").count() == 0
+    # the user's own chart keeps it with itself
+    g.evaluate("openChart('c:old')"); g.wait_for_timeout(500); scale("Свои границы", "1000", ""); assert ax()[1] == 1000 and g.evaluate("db.custom[0].scale") == {"mode": "own", "min": 1000}
+    g.reload(); g.wait_for_timeout(500); g.evaluate("openChart('c:old')"); g.wait_for_timeout(500); assert ax()[1] == 1000
+    assert errors == [], errors
+
     # the computer's overview: the same numbers and settings
     page = ROOT / "assets/pc_charts_page.html"
     page.write_text((ROOT / "assets/index.html").read_text().replace('src="js/app.js"', 'src="js/pc.js"').replace("</body>", '<link rel="stylesheet" href="pc/pc.css"></body>'))
@@ -120,7 +150,12 @@ with sync_playwright() as p:
         assert g.evaluate("(() => { const w = {...pcNewWidget(), period:'all', group:'year', split:'cat', type:'stack'}; return pcWidgetData(w).series.length })()") == N
         assert "Круг" in g.evaluate("Object.values(TYPES)") and g.locator("#sheet .pc-merge").count() == 1
         g.click("#sheet .pc-merge summary"); g.locator("#sheet .pc-merge label").first.click(); assert "Объединить: 1" in g.inner_text("#sheet .pc-merge")
-        g.evaluate("closeSheet()"); assert errors == [], errors
+        g.evaluate("closeSheet()")
+        flow = g.locator(".pc-widget[data-id=flow]"); flow.locator(".tool[aria-label^='Шкала']").click(); g.locator("#sheet .pick").click(); g.locator("#sheet .opt", has_text="Свои границы").click()
+        g.fill("#sheet input[aria-label='Сверху']", "777"); g.click("#sheet button.main"); g.wait_for_timeout(500)
+        assert g.evaluate("Chart.getChart(document.querySelector('.pc-widget[data-id=flow] canvas')).scales.y.max") == 777 and g.evaluate("pcs().scales.flow.max") == 777
+        assert g.locator(".pc-widget[data-id=where] .tool[aria-label^='Шкала']").count() == 0
+        assert errors == [], errors
     finally:
         page.unlink()
     print("charts: ok")

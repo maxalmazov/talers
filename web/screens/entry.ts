@@ -169,6 +169,8 @@ export function entryDefaults(f, old?: Tx) {
     const paid = old && old.type === TRF ? txLoan(old) : null;
     f.loan = paid ? paid.loan.id : "";
     f.loanEarly = !!paid?.early;
+    const part = paid && paid.loan.marks[old.id]?.early;
+    f.loanEarlySum = part ? String(part / 100).replace(".", ",") : "";
     f.loanWas = f.loan;
   }
   /* an expense that is a loan's interest: whose; "" — of none; undefined — not said yet */
@@ -249,6 +251,17 @@ export function interestPick(f, cents: number, cls: string, redraw: () => void) 
     )
   );
 }
+/** How much of a transfer repays the loan early, when not all of it. */
+export const earlyPart = f => {
+  const i = el("input", {
+    inputMode: "decimal",
+    autocomplete: "off",
+    placeholder: T("весь платёж"),
+    value: f.loanEarlySum || "",
+  });
+  i.oninput = () => (f.loanEarlySum = i.value);
+  return el("label", { class: "field" }, el("small", {}, T("Из него досрочно")), i);
+};
 /** A record that is half of a loan payment: the other half and the way to change both. */
 export function payNote(x: Tx | undefined, open: () => void) {
   const twins = payPartners(x);
@@ -303,6 +316,13 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
   if (f.type < TRF && hasKids(f.cat)) return { error: T("Выберите подкатегорию"), field: "cat" };
   if (f.type === TRF && f.acc === f.to)
     return { error: T("Выберите два разных счёта"), field: "to" };
+  const part = f.type === TRF && f.loan && f.loanEarly ? String(f.loanEarlySum || "").trim() : "",
+    earlySum = part ? typedAmount(part) : null;
+  if (part && !(earlySum > 0 && earlySum <= toAmt))
+    return {
+      error: T("Досрочная часть должна быть больше нуля и не больше платежа"),
+      field: "amt",
+    };
   const x: any = makeRecord(
     {
       type: f.type,
@@ -345,7 +365,7 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
     else db.tx.push(put);
     if (put.type === TRF && (f.loan || f.loanWas)) {
       if (f.loan && payableLoans(f.loan).find(l => l.id === f.loan)?.acc === put.to)
-        setTxLoan(put, f.loan, !!f.loanEarly);
+        setTxLoan(put, f.loan, !!f.loanEarly, earlySum);
       else if (f.loanWas) setTxLoan(put, "", false);
     }
     if (put.type === EXP) setInterest(put, f, was);
@@ -471,11 +491,15 @@ export function addScreen(v) {
             el("input", {
               type: "checkbox",
               checked: !!f.loanEarly,
-              onchange: e => (f.loanEarly = e.target.checked),
+              onchange: e => {
+                f.loanEarly = e.target.checked;
+                late.draw();
+              },
             }),
             T("Досрочное погашение")
           )
-        : null
+        : null,
+      f.loan && f.loanEarly ? earlyPart(f) : null
     );
   }
   const done = () => {

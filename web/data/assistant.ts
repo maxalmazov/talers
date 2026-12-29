@@ -1,7 +1,20 @@
 import { late } from "../late";
 import { LANG_IN_ENGLISH, T } from "../i18n";
 import { EXP, INC, TRF, errorText, native } from "../core/util";
-import { A, C, S, aname, balances, cname, db, full, root, today } from "../core/model";
+import {
+  A,
+  C,
+  S,
+  aname,
+  balances,
+  cname,
+  db,
+  full,
+  root,
+  today,
+  shownBalance,
+  credit,
+} from "../core/model";
 import { pbounds, pkey } from "../core/period";
 import { catName } from "../core/categories";
 import { fold } from "../ui/notes";
@@ -132,9 +145,12 @@ export function overview() {
           a =>
             a.name +
             " " +
-            amount_(b[a.id] || 0) +
+            amount_(shownBalance(a, b[a.id])) +
             " " +
             a.cur +
+            (credit(a, b[a.id])
+              ? " (debt; can still use " + amount_(credit(a, b[a.id]).left) + ")"
+              : "") +
             (a.excluded ? " (not in totals)" : "")
         )
         .join("; "),

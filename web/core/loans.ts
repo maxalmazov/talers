@@ -1,6 +1,6 @@
 import { N } from "../i18n";
 import { TRF, EXP, uid } from "./util";
-import { A, balances, db, root, today } from "./model";
+import { A, balances, db, root, today, shownBalance } from "./model";
 import {
   type Extra,
   type Installment,
@@ -580,13 +580,18 @@ export function txLoan(x: Tx, book?: LoanBook): { loan: Loan; early: boolean } |
   return null;
 }
 
-/** From the record form: this transfer or interest belongs to that loan (early or not), or to none. */
-export function setTxLoan(x: Tx, loanId: string, early: boolean) {
+/**
+ * From the record form: this transfer or interest belongs to that loan (early or not), or to none.
+ * `sum` is the part repaid early: null for all of it, left out to keep what was said before.
+ */
+export function setTxLoan(x: Tx, loanId: string, early: boolean, sum?: number | null) {
   const l = loanId ? loanById(loanId) : undefined;
   /* only a part of it repaid early: still that part; a penalty stays one */
   if (l && x.type === EXP && l.marks[x.id]?.as === "fine") return markPayment(l, x.id, "fine");
-  if (l)
-    return markPayment(l, x.id, early ? "early" : "own", early ? l.marks[x.id]?.early : undefined);
+  if (l) {
+    const part = sum === undefined ? l.marks[x.id]?.early : (sum ?? undefined);
+    return markPayment(l, x.id, early ? "early" : "own", early ? part : undefined);
+  }
   const here = x.type === EXP ? interestLoans(x.cat) : loans().filter(o => o.acc && o.acc === x.to);
   for (const o of here) o.marks[x.id] = { as: "not" };
 }
@@ -628,7 +633,14 @@ export function loanState(
     acc = l.acc && A[l.acc] && A[l.acc].cur === l.cur ? l.acc : "",
     shared = !!acc && loans().filter(x => x.acc === acc).length > 1;
   if (acc && !shared)
-    return { terms, plan, owed: Math.max(0, -(bal[acc] || 0)), owedFrom: "account", next, error };
+    return {
+      terms,
+      plan,
+      owed: Math.max(0, -shownBalance(A[acc], bal[acc])),
+      owedFrom: "account",
+      next,
+      error,
+    };
   if (shared) {
     /* several loans on one account: what this one started from less what was paid to it since */
     const r = l.recon[l.recon.length - 1],
@@ -975,6 +987,12 @@ export function reconcile(
 /** Drops a check; the schedule goes back to the one before it, or to the contract without any. */
 export function dropRecon(l: Loan, r: Reconciliation) {
   l.recon = l.recon.filter(x => x !== r);
+}
+
+/** Deletes a scenario by id: the loan at hand may be a copy from before a change on another device. */
+export function deleteScenario(l: Loan, id: string) {
+  const now = loanById(l.id) || l;
+  now.scenarios = now.scenarios.filter(x => x.id !== id);
 }
 
 export interface ScenarioInput {

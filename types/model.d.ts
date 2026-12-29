@@ -38,6 +38,12 @@ interface Account {
   gone?: boolean;
   excluded?: boolean;
   hidden?: boolean;
+  /** overdrafts and instalments: how much can be spent in all, minor units; missing: not said */
+  limit?: number;
+  /** what the balance of the records is: the debt with a minus (missing), or the money left to use */
+  limitAs?: "left";
+  /** what goes into net worth: the debt with a minus (missing), or the money left to use */
+  limitCount?: "left";
   [key: string]: any;
 }
 

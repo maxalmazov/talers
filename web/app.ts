@@ -10,6 +10,7 @@ import * as m5 from "./ui/dom";
 import * as m5s from "./ui/sortable";
 import * as m5w from "./ui/swipedown";
 import * as m6 from "./ui/widgets";
+import * as msc from "./ui/scale";
 import * as m7 from "./ui/notes";
 import * as m8 from "./ui/calc";
 import * as m9 from "./ui/details";
@@ -84,6 +85,7 @@ const modules: Record<string, any>[] = [
   m5s,
   m5w,
   m6,
+  msc,
   m7,
   m8,
   m9,

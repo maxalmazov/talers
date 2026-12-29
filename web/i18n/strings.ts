@@ -546,10 +546,6 @@ export const DICT: Record<string, [string, string]> = {
       "Мінус — колькі павінны вы, плюс — колькі павінны вам. Плацёж па крэдыце — гэта перавод, не расход.",
     ],
   "Овердрафт и рассрочка": ["Overdraft and instalments", "Авердрафт і растэрміноўка"],
-  "Кредитные лимиты и рассрочка. Отрицательный остаток — долг, он уменьшает капитал.": [
-    "Credit limits and instalments. A negative balance is debt and reduces net worth.",
-    "Крэдытныя ліміты і растэрміноўка. Адмоўны астатак — доўг, ён памяншае капітал.",
-  ],
   Предоплаченные: ["Prepaid", "Перадаплатныя"],
   "Пополняемые карты и кошельки. Остаток входит в капитал.": [
     "Top-up cards and wallets. The balance enters net worth.",
@@ -2660,10 +2656,6 @@ export const DICT: Record<string, [string, string]> = {
     "No schedule for this date: enter the sums yourself.",
     "Графіка на гэту дату няма: увядзіце сумы самі.",
   ],
-  "{sum} сверх графика — досрочное погашение": [
-    "{sum} over the schedule is an early repayment",
-    "{sum} звыш графіка — датэрміновае пагашэнне",
-  ],
   "перевод {sum} на «{acc}»": ["transfer {sum} to “{acc}”", "перавод {sum} на «{acc}»"],
   "расход {sum} в «{cat}»": ["expense {sum} in “{cat}”", "расход {sum} у «{cat}»"],
   "по текущему курсу": ["at the current rate", "па бягучым курсе"],
@@ -2911,4 +2903,105 @@ export const DICT: Record<string, [string, string]> = {
   ничего: ["nothing", "нічога"],
   "Главные и остальное": ["Main ones and the rest", "Галоўныя і астатняе"],
   "Показаны все": ["All shown", "Паказаны ўсе"],
+  /* loans: parts of a payment by hand, scenarios */
+  "весь платёж": ["the whole payment", "увесь плацёж"],
+  "Из него досрочно": ["Early part", "З яго датэрмінова"],
+  "Досрочная часть должна быть больше нуля и не больше платежа": [
+    "The early part must be above zero and not more than the payment",
+    "Датэрміновая частка павінна быць больш за нуль і не больш за плацёж",
+  ],
+  "Досрочная часть больше тела платежа": [
+    "The early part is more than the principal",
+    "Датэрміновая частка большая за цела плацяжу",
+  ],
+  "Из тела досрочно": ["Of it repaid early", "З цела датэрмінова"],
+  "По графику {body}, досрочно {early}.": [
+    "By the schedule {body}, early {early}.",
+    "Па графіку {body}, датэрмінова {early}.",
+  ],
+  "Сверх графика {sum}. Без отметки остаток графика не пересчитается.": [
+    "{sum} over the schedule. Unless marked, the rest of the schedule is not recalculated.",
+    "Звыш графіка {sum}. Без адзнакі астатак графіка не пералічыцца.",
+  ],
+  "За этот день найдена вторая часть платежа, {sum}: при сохранении они свяжутся.": [
+    "The other part of the payment was found on that day, {sum}: saving links them.",
+    "За гэты дзень знойдзена другая частка плацяжу, {sum}: пры захаванні яны звяжуцца.",
+  ],
+  Сценарии: ["Scenarios", "Сцэнарыі"],
+  "Разделить: тело, досрочно, проценты": [
+    "Split: principal, early, interest",
+    "Раздзяліць: цела, датэрмінова, працэнты",
+  ],
+  "Удалить сценарий «{name}»?": ["Delete the scenario “{name}”?", "Выдаліць сцэнарый «{name}»?"],
+  /* charts: scale */
+  "Шкала графика": ["Chart scale", "Шкала графіка"],
+  "От нуля": ["From zero", "Ад нуля"],
+  "По данным": ["Fit the data", "Па даных"],
+  Логарифмическая: ["Logarithmic", "Лагарыфмічная"],
+  "Свои границы": ["Own bounds", "Свае межы"],
+  "Введите числа, например 500": ["Enter numbers, for example 500", "Увядзіце лікі, напрыклад 500"],
+  "Укажите хотя бы одну границу": ["Give at least one bound", "Укажыце хаця б адну мяжу"],
+  "Верхняя граница должна быть больше нижней": [
+    "The upper bound must be above the lower one",
+    "Верхняя мяжа павінна быць большай за ніжнюю",
+  ],
+  "по данным": ["by the data", "па даных"],
+  Снизу: ["Lower", "Знізу"],
+  Сверху: ["Upper", "Зверху"],
+  "Столбцы и линии начинаются от нуля, их размеры можно сравнивать на глаз.": [
+    "Bars and lines start from zero, so sizes can be compared by eye.",
+    "Слупкі і лініі пачынаюцца ад нуля, іх памеры можна параўноўваць на вока.",
+  ],
+  "Шкала растянута по данным: видны небольшие изменения. Столбец вдвое выше уже не значит вдвое больше.":
+    [
+      "The scale is stretched to the data, so small changes show. A bar twice as tall no longer means twice as much.",
+      "Шкала расцягнута па даных: бачныя невялікія змены. Слупок удвая вышэйшы ўжо не значыць удвая больш.",
+    ],
+  "Каждое деление больше предыдущего в несколько раз: рядом с крупными суммами видны мелкие. Графики с отрицательными значениями остаются обычными.":
+    [
+      "Each step is several times the one before, so small sums show next to large ones. Charts with negative values stay as usual.",
+      "Кожнае дзяленне большае за папярэдняе ў некалькі разоў: побач з буйнымі сумамі бачныя дробныя. Графікі з адмоўнымі значэннямі застаюцца звычайнымі.",
+    ],
+  "Всё, что выходит за границы, обрезается. Пустое поле — граница по данным.": [
+    "What is outside the bounds is cut off. An empty field means a bound by the data.",
+    "Усё, што выходзіць за межы, абразаецца. Пустое поле — мяжа па даных.",
+  ],
+  "Шкала: ": ["Scale: ", "Шкала: "],
+  /* accounts with a limit */
+  "доступно {left} из {limit}": ["{left} of {limit} available", "даступна {left} з {limit}"],
+  "погасить {sum}": ["repay {sum}", "пагасіць {sum}"],
+  "сверх лимита {sum}": ["{sum} over the limit", "звыш ліміту {sum}"],
+  "Чужие деньги с лимитом: карта рассрочки, кредитная карта, овердрафт. Укажите лимит, и счёт покажет, сколько погасить и сколько ещё можно потратить.":
+    [
+      "Borrowed money with a limit: an instalment card, a credit card, an overdraft. Set the limit, and the account shows what to repay and what you can still spend.",
+      "Чужыя грошы з лімітам: карта растэрміноўкі, крэдытная карта, авердрафт. Укажыце ліміт, і рахунак пакажа, колькі пагасіць і колькі яшчэ можна патраціць.",
+    ],
+  "Например 10000": ["For example 10000", "Напрыклад 10000"],
+  Лимит: ["Limit", "Ліміт"],
+  "Лимит: сколько всего можно потратить": [
+    "Limit: how much can be spent in all",
+    "Ліміт: колькі ўсяго можна патраціць",
+  ],
+  "Погасить {debt}, можно потратить {left}. В капитал: {worth}.": [
+    "To repay {debt}, can spend {left}. Into net worth: {worth}.",
+    "Пагасіць {debt}, можна патраціць {left}. У капітал: {worth}.",
+  ],
+  "не входит": ["not counted", "не ўваходзіць"],
+  "Без лимита счёт показывает остаток по записям.": [
+    "Without a limit the account shows the balance of its records.",
+    "Без ліміту рахунак паказвае астатак па запісах.",
+  ],
+  "Остаток по записям сейчас: ": ["Balance of the records now: ", "Астатак па запісах цяпер: "],
+  Это: ["It is", "Гэта"],
+  "долг со знаком минус (0 — ничего не должен)": [
+    "the debt with a minus (0: nothing owed)",
+    "доўг са знакам мінус (0 — нічога не павінен)",
+  ],
+  "сколько осталось потратить (весь лимит — ничего не должен)": [
+    "what is left to spend (the whole limit: nothing owed)",
+    "колькі засталося патраціць (увесь ліміт — нічога не павінен)",
+  ],
+  "В общий капитал": ["Into net worth", "У агульны капітал"],
+  "вычитать долг": ["subtract the debt", "аднімаць доўг"],
+  "прибавлять доступные деньги": ["add the money available", "дадаваць даступныя грошы"],
 };

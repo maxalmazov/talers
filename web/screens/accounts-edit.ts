@@ -1,7 +1,18 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { uid } from "../core/util";
-import { S, balances, db, index, money } from "../core/model";
+import {
+  S,
+  balances,
+  db,
+  index,
+  money,
+  shownBalance,
+  worthOf,
+  creditText,
+  credit,
+  canHaveLimit,
+} from "../core/model";
 import {
   card,
   closeSheet,
@@ -15,6 +26,7 @@ import {
 } from "../ui/dom";
 import { currencySelect } from "../core/currency";
 import { save } from "../data/storage";
+import { typedAmount } from "./entry";
 
 provide({
   get counted() {
@@ -113,7 +125,9 @@ export const TYPE_INFO: Record<string, [string, string]> = {
   ],
   Overdrafts: [
     N("Овердрафт и рассрочка"),
-    N("Кредитные лимиты и рассрочка. Отрицательный остаток — долг, он уменьшает капитал."),
+    N(
+      "Чужие деньги с лимитом: карта рассрочки, кредитная карта, овердрафт. Укажите лимит, и счёт покажет, сколько погасить и сколько ещё можно потратить."
+    ),
   ],
   "Top-Up/Prepaid": [
     N("Предоплаченные"),
@@ -139,6 +153,86 @@ export function accountSheet(a) {
     excluded = !!a.excluded;
   const name = el("input", { value: a.name, maxLength: 40, placeholder: T("Название счёта") }),
     about = el("small", { style: "display:block;margin:0 4px 6px" }, typeInfo(group));
+  /* overdrafts and instalments: how much can be used, what the records' balance means, what is counted */
+  const raw = balances()[a.id],
+    limit = el("input", {
+      inputMode: "decimal",
+      placeholder: T("Например 10000"),
+      value: a.limit ? String(a.limit / 100).replace(".", ",") : "",
+      ariaLabel: T("Лимит"),
+    }),
+    preview = el("p", { class: "plan-note", role: "status" });
+  /* money on such an account is most likely what is left of the limit */
+  let as = raw === undefined ? "debt" : a.limit ? a.limitAs || "debt" : raw > 0 ? "left" : "debt",
+    count = a.limitCount || "debt";
+  const typed = () => (limit.value.trim() ? typedAmount(limit.value) : 0),
+    bad = () => !!limit.value.trim() && !(typed() > 0);
+  const chosen = () => ({
+    limit: typed() || undefined,
+    limitAs: as === "left" ? ("left" as const) : undefined,
+    limitCount: count === "left" ? ("left" as const) : undefined,
+  });
+  const tell = () => {
+    const now = { ...a, group, ...chosen() },
+      c = credit(now, raw);
+    details.hidden = !c;
+    preview.textContent = bad()
+      ? T("Введите сумму, например 12,50")
+      : c
+        ? T("Погасить {debt}, можно потратить {left}. В капитал: {worth}.", {
+            debt: money(Math.max(0, c.debt), a.cur),
+            left: money(c.left, a.cur),
+            worth: excluded ? T("не входит") : money(worthOf(now, raw), a.cur),
+          })
+        : T("Без лимита счёт показывает остаток по записям.");
+  };
+  const details = el(
+    "div",
+    {},
+    /* without records nothing is used yet: there is no balance to explain */
+    ...(raw === undefined
+      ? []
+      : [
+          el(
+            "small",
+            {},
+            T("Остаток по записям сейчас: ") + money(raw || 0, a.cur) + ". " + T("Это")
+          ),
+          select(
+            as,
+            [
+              ["debt", T("долг со знаком минус (0 — ничего не должен)")],
+              ["left", T("сколько осталось потратить (весь лимит — ничего не должен)")],
+            ],
+            v => {
+              as = v;
+              tell();
+            }
+          ),
+        ]),
+    el("small", {}, T("В общий капитал")),
+    select(
+      count,
+      [
+        ["debt", T("вычитать долг")],
+        ["left", T("прибавлять доступные деньги")],
+      ],
+      v => {
+        count = v;
+        tell();
+      }
+    )
+  );
+  const limitBox = el(
+    "div",
+    { class: "entry-loan", hidden: !canHaveLimit(a) },
+    el("small", {}, T("Лимит: сколько всего можно потратить") + ", " + a.cur),
+    limit,
+    details,
+    preview
+  );
+  limit.oninput = tell;
+  tell();
   const groups = [...new Set([...db.accounts.map(x => x.group), ...Object.keys(TYPE_INFO)])];
   sheet(
     T("Настройки счёта"),
@@ -151,9 +245,12 @@ export function accountSheet(a) {
       g => {
         group = g;
         about.textContent = typeInfo(g);
+        limitBox.hidden = !canHaveLimit({ ...a, group });
+        tell();
       }
     ),
     about,
+    limitBox,
     switchRow(
       T("Скрыть из списков"),
       T(
@@ -168,7 +265,10 @@ export function accountSheet(a) {
         "Остаток входит в общий баланс, капитал, активы и долги. Доходы и расходы по счёту считаются всегда."
       ),
       !excluded,
-      v => (excluded = !v)
+      v => {
+        excluded = !v;
+        tell();
+      }
     ),
     el(
       "button",
@@ -178,7 +278,13 @@ export function accountSheet(a) {
         onclick: () => {
           const n = name.value.trim();
           if (!n) return toast(T("Введите название"));
+          if (canHaveLimit({ ...a, group }) && bad())
+            return toast(T("Введите сумму, например 12,50"));
           Object.assign(a, { name: n, group, hidden, excluded });
+          /* kept for another type too, in case the type is changed back */
+          if (canHaveLimit(a))
+            for (const [k, v] of Object.entries(chosen()))
+              v === undefined ? delete a[k] : (a[k] = v);
           index();
           save();
           closeSheet();
@@ -232,7 +338,8 @@ export function accountSettings(v) {
                   "small",
                   {},
                   [
-                    money(b[a.id] || 0, a.cur),
+                    money(shownBalance(a, b[a.id]), a.cur),
+                    creditText(a, b[a.id]),
                     a.hidden ? T("скрыт") : "",
                     a.excluded ? T("не в итогах") : "",
                   ]
@@ -275,11 +382,13 @@ export function newAccountCard() {
         onclick: () => {
           const n = name.value.trim();
           if (!n) return notify(T("Введите название"));
-          db.accounts.push({ id: uid(), name: n, group: grp.value, cur: cur.cur });
+          const made: Account = { id: uid(), name: n, group: grp.value, cur: cur.cur };
+          db.accounts.push(made);
           index();
           save();
-          notify(T("Счёт добавлен"));
           late.draw();
+          /* its limit is asked for at once */
+          canHaveLimit(made) ? accountSheet(made) : notify(T("Счёт добавлен"));
         },
       },
       T("Добавить счёт")
