@@ -15,6 +15,7 @@ import {
   today,
   worthOf,
   shownBalance,
+  typeOf,
 } from "../core/model";
 import { pkey } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
@@ -224,8 +225,9 @@ export function pcAccounts(v) {
   const flow = (id, type) =>
     now.reduce((s, x) => (x.acc === id && x.type === type ? s + x.amt : s), 0);
   const rows = [];
-  for (const g of [...new Set(live.map(a => a.group))]) {
-    const l = live.filter(a => a.group === g);
+  const note = late.accountNotes();
+  for (const g of [...new Set(live.map(a => typeOf(a.group)))]) {
+    const l = live.filter(a => typeOf(a.group) === g);
     rows.push(
       el(
         "tr",
@@ -266,6 +268,7 @@ export function pcAccounts(v) {
                 a.hidden ? el("small", {}, " · " + T("скрытый")) : null,
                 a.excluded ? el("small", {}, " · " + T("вне итогов")) : null,
                 creditNote(a, b[a.id]),
+                note(a),
               ],
               "",
             ],
@@ -524,6 +527,7 @@ export function pcLoans(v) {
   v.append(
     ...[
       el("button", { class: "sec pc-pay", onclick: () => late.loanPaySheet() }, T("Внести платёж")),
+      late.owesCard(),
       looseInterest(ints),
       closedList(),
     ].filter(Boolean)

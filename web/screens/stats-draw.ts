@@ -1,7 +1,20 @@
 import { late } from "../late";
 import { T } from "../i18n";
 import { REST_COLOR, colorAt, EXP, INC, MS, WD, iso, pad, parseD, ru } from "../core/util";
-import { S, aname, cname, db, group, money, moves, root, toByn, A, worthThen } from "../core/model";
+import {
+  S,
+  aname,
+  cname,
+  db,
+  group,
+  money,
+  moves,
+  root,
+  toByn,
+  A,
+  worthThen,
+  today,
+} from "../core/model";
 import {
   accIds,
   between,
@@ -352,9 +365,12 @@ export function draw_chart(body) {
       for (const [a, v] of moves(x)) run[a] = (run[a] || 0) + v;
     };
     while (p < src.length && src[p].date < r[0]) step(src[p++]);
+    /* days when the gain of investments was noted */
+    const noted = [...ids.flatMap(a => (A[a]?.gains || []).map(g => g[0])), today].sort();
     for (const k of B.keys) {
+      const day = noted.filter(d => B.key(d) <= k).pop() || "0";
       while (p < src.length && src[p].date <= r[1] && B.key(src[p].date) <= k) step(src[p++]);
-      ids.forEach(a => series[a].push(toByn(worthThen(A[a], run[a]), a) / 100));
+      ids.forEach(a => series[a].push(toByn(worthThen(A[a], run[a], day), a) / 100));
     }
     if (id === "balance") {
       head(T("Капитал, Br"));

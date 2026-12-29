@@ -12,6 +12,7 @@ import {
   creditText,
   credit,
   canHaveLimit,
+  typeOf,
 } from "../core/model";
 import {
   card,
@@ -106,11 +107,6 @@ export const TYPE_INFO: Record<string, [string, string]> = {
       "Текущие счета и карты для повседневных платежей. Остаток прибавляется к капиталу, минус уменьшает его."
     ),
   ],
-  Card: [N("Карты"), N("Платёжные карты. Остаток входит в капитал со своим знаком.")],
-  "Debit Card": [
-    N("Дебетовые карты"),
-    N("Карты с вашими деньгами. Остаток входит в капитал со своим знаком."),
-  ],
   Savings: [
     N("Сбережения"),
     N(
@@ -136,19 +132,23 @@ export const TYPE_INFO: Record<string, [string, string]> = {
   Investments: [
     N("Инвестиции"),
     N(
-      "Вложения, в том числе криптовалюта. Прибавляются к капиталу по курсу из настроек; рыночные колебания сами не учитываются."
+      "Акции, фонды, криптовалюта. Добавьте количество и цену: прибыль или убыток войдут в остаток и капитал. Цены обновляете вы."
     ),
   ],
   Insurance: [N("Страхование"), N("Страховые накопления. Остаток входит в капитал.")],
   Others: [N("Прочее"), N("Всё остальное. Остаток входит в капитал со своим знаком.")],
 };
-export const typeName = g => (TYPE_INFO[g] ? T(TYPE_INFO[g][0]) : g),
-  typeInfo = g => (TYPE_INFO[g] ? T(TYPE_INFO[g][1]) : "");
+export const typeName = g => (TYPE_INFO[typeOf(g)] ? T(TYPE_INFO[typeOf(g)][0]) : g),
+  typeInfo = g => (TYPE_INFO[typeOf(g)] ? T(TYPE_INFO[typeOf(g)][1]) : "");
+/** Every type to choose from: the app's and those that came with the accounts. */
+const allTypes = (): string[] => [
+  ...new Set([...db.accounts.map(x => typeOf(x.group)), ...Object.keys(TYPE_INFO)]),
+];
 export const typeHead = g =>
   el("div", { class: "type-head" }, el("b", {}, typeName(g)), el("small", {}, typeInfo(g)));
 export const counted = a => !a.gone && !a.excluded;
 export function accountSheet(a) {
-  let group = a.group,
+  let group = typeOf(a.group),
     hidden = !!a.hidden,
     excluded = !!a.excluded;
   const name = el("input", { value: a.name, maxLength: 40, placeholder: T("Название счёта") }),
@@ -233,7 +233,33 @@ export function accountSheet(a) {
   );
   limit.oninput = tell;
   tell();
-  const groups = [...new Set([...db.accounts.map(x => x.group), ...Object.keys(TYPE_INFO)])];
+  const planName = () => late.hasPlan({ ...a, group }),
+    /* what is typed here is saved first: the window of the plan needs the limit */
+    plan = el(
+      "button",
+      { type: "button", class: "sec", onclick: () => store(() => late.accountPlan(a)) },
+      planName()
+    );
+  plan.hidden = !planName();
+  const store = (after: () => void) => {
+    const n = name.value.trim();
+    if (!n) return toast(T("Введите название"));
+    if (canHaveLimit({ ...a, group }) && bad()) return toast(T("Введите сумму, например 12,50"));
+    /* cards of the old types keep the name of theirs for Money Manager files */
+    Object.assign(a, {
+      name: n,
+      group: typeOf(a.group) === group ? a.group : group,
+      hidden,
+      excluded,
+    });
+    /* kept for another type too, in case the type is changed back */
+    if (canHaveLimit(a))
+      for (const [k, v] of Object.entries(chosen())) v === undefined ? delete a[k] : (a[k] = v);
+    index();
+    save();
+    late.draw();
+    after();
+  };
   sheet(
     T("Настройки счёта"),
     el("small", {}, T("Название счёта")),
@@ -241,16 +267,19 @@ export function accountSheet(a) {
     el("small", {}, T("Тип счёта")),
     select(
       group,
-      groups.map(g => [g, typeName(g)]),
+      allTypes().map(g => [g, typeName(g)]),
       g => {
         group = g;
         about.textContent = typeInfo(g);
         limitBox.hidden = !canHaveLimit({ ...a, group });
+        plan.hidden = !planName();
+        plan.textContent = planName();
         tell();
       }
     ),
     about,
     limitBox,
+    plan,
     switchRow(
       T("Скрыть из списков"),
       T(
@@ -275,21 +304,7 @@ export function accountSheet(a) {
       {
         class: "main",
         style: "margin-top:12px",
-        onclick: () => {
-          const n = name.value.trim();
-          if (!n) return toast(T("Введите название"));
-          if (canHaveLimit({ ...a, group }) && bad())
-            return toast(T("Введите сумму, например 12,50"));
-          Object.assign(a, { name: n, group, hidden, excluded });
-          /* kept for another type too, in case the type is changed back */
-          if (canHaveLimit(a))
-            for (const [k, v] of Object.entries(chosen()))
-              v === undefined ? delete a[k] : (a[k] = v);
-          index();
-          save();
-          closeSheet();
-          late.draw();
-        },
+        onclick: () => store(closeSheet),
       },
       T("Сохранить")
     ),
@@ -320,12 +335,12 @@ export function accountSettings(v) {
       T("Нажмите на счёт, чтобы изменить его.")
     )
   );
-  for (const g of [...new Set(live.map(a => a.group))])
+  for (const g of [...new Set(live.map(a => typeOf(a.group)))])
     v.append(
       card(
         typeHead(g),
         ...live
-          .filter(a => a.group === g)
+          .filter(a => typeOf(a.group) === g)
           .map(a =>
             el(
               "div",
@@ -359,14 +374,11 @@ export function accountSettings(v) {
 export function newAccountCard() {
   const name = el("input", { placeholder: T("Название счёта") }),
     cur = currencySelect(),
-    first = db.accounts[0]?.group || "Accounts",
+    first = typeOf(db.accounts[0]?.group || "Accounts"),
     about = el("small", { style: "display:block;margin:0 4px 10px" }, typeInfo(first)),
     grp = select(
       first,
-      [...new Set([...db.accounts.map(a => a.group), ...Object.keys(TYPE_INFO)])].map(g => [
-        g,
-        typeName(g),
-      ]),
+      allTypes().map(g => [g, typeName(g)]),
       g => (about.textContent = typeInfo(g))
     );
   return card(
@@ -387,8 +399,8 @@ export function newAccountCard() {
           index();
           save();
           late.draw();
-          /* its limit is asked for at once */
-          canHaveLimit(made) ? accountSheet(made) : notify(T("Счёт добавлен"));
+          /* its limit or terms are asked for at once */
+          late.hasPlan(made) ? accountSheet(made) : notify(T("Счёт добавлен"));
         },
       },
       T("Добавить счёт")

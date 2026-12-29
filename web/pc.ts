@@ -3,6 +3,7 @@ import * as m0 from "./i18n";
 import * as m1 from "./core/util";
 import * as m2 from "./core/model";
 import * as m3 from "./core/period";
+import * as mac from "./core/accountcalc.ts";
 import * as m4 from "./core/categories";
 import * as ml1 from "./core/loancalc";
 import * as ml2 from "./core/loans";
@@ -57,8 +58,10 @@ import * as mg2 from "./core/goals";
 import * as mg3 from "./screens/goals";
 import * as ml3 from "./screens/loans";
 import * as ml4 from "./screens/loan-pay";
+import * as map from "./screens/account-plans";
 import * as mr1 from "./core/recurcalc";
 import * as mr2 from "./core/record";
+import * as mapc from "./core/accountplans";
 import * as mr3 from "./core/recurring";
 import * as mr4 from "./screens/payments";
 import * as m44 from "./main";
@@ -79,6 +82,9 @@ import * as m50 from "./pc/desktop";
 
 /* For tests and debugging in the browser console: every export by name, setters for writable state. */
 const modules: Record<string, any>[] = [
+  mac,
+  mapc,
+  map,
   mr1,
   mr2,
   mr3,

@@ -13,7 +13,7 @@ import {
   parseD,
   ru,
 } from "../core/util";
-import { A, S, aname, cname, db, full, money, root, today } from "../core/model";
+import { A, S, aname, cname, db, full, money, root, today, typeOf } from "../core/model";
 import { pkey, range } from "../core/period";
 import { el } from "../ui/dom";
 import { applyScale, scaleButton } from "../ui/scale";
@@ -48,7 +48,7 @@ export const DIMS = {
   cat: [T("Категория"), x => (x.cat ? root(x.cat) : ""), k => (k ? cname(k) : T("Без категории"))],
   sub: [T("Подкатегория"), x => x.cat || "", k => (k ? full(k) : T("Без категории"))],
   acc: [T("Счёт"), x => x.acc, k => aname(k)],
-  group: [T("Группа счетов"), x => A[x.acc].group, k => k],
+  group: [T("Группа счетов"), x => typeOf(A[x.acc].group), k => late.typeName(k)],
   cur: [T("Валюта"), x => A[x.acc].cur, k => (db.cur[k] ? curName(k) : k)],
   note: [T("Комментарий"), x => x.note.trim().toLowerCase(), k => k || T("Без комментария")],
   type: [

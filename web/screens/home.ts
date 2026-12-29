@@ -335,7 +335,8 @@ export function home(v) {
           .map(late.record)
       ),
     accounts: () => {
-      const w = wc("accounts");
+      const w = wc("accounts"),
+        note = late.accountNotes();
       return card(
         el("h2", {}, T("Мои счета")),
         ...live
@@ -349,7 +350,7 @@ export function home(v) {
             el(
               "div",
               { class: "row item" },
-              el("div", { class: "grow" }, a.name, creditBar(a, b[a.id])),
+              el("div", { class: "grow" }, a.name, creditBar(a, b[a.id]), note(a)),
               el("div", { class: "sum" }, money(shownBalance(a, b[a.id]), a.cur))
             )
           )

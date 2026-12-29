@@ -29,6 +29,19 @@ export const SQL = {
     "select b.targetUid,b.IS_TOTAL,a.BUDGET_PERIOD,a.AMOUNT from BUDGET b join BUDGET_AMOUNT a on a.budgetUid=b.uid where ifnull(b.IS_DEL,0)=0 and ifnull(a.IS_DEL,0)=0 and b.DO_TYPE=1",
 };
 if (native && native.setSql) native.setSql(JSON.stringify(SQL));
+/** What the app knows of an account and Money Manager files do not. */
+const ACC_OWN = [
+  "limit",
+  "limitAs",
+  "limitCount",
+  "payFrom",
+  "parts",
+  "grace",
+  "deposit",
+  "hold",
+  "gains",
+  "people",
+];
 /* Money Manager rows -> app model. A transfer is stored there as two rows (3 = out, 4 = in). */
 export function convert(r) {
   const cur = {},
@@ -339,11 +352,18 @@ window.onImport = function (sqlite) {
           "split",
           "goals",
           "recurring",
+          "owes",
           "loans",
         ])
           if (db[k] !== undefined) own[k] = db[k];
         if (!Object.keys(own.budgets || {}).length) delete own.budgets;
         const mine = new Map(db.cats.map(c => [c.id, c]));
+        /* the file knows nothing of limits, deposits and the like: accounts that are still there keep theirs */
+        const accs = new Map(db.accounts.map(a => [a.id, a]));
+        d.accounts.forEach(a => {
+          const m = accs.get(a.id);
+          if (m) for (const k of ACC_OWN) if (m[k] !== undefined && a[k] === undefined) a[k] = m[k];
+        });
         d.cats.forEach(c => {
           const m = mine.get(c.id);
           if (m) Object.assign(c, { icon: m.icon, ord: m.ord, tr: m.tr });

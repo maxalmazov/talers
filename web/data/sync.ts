@@ -423,7 +423,8 @@ export function startSync() {
   };
   setInterval(tick, 1000);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") return;
+    /* sums and dates could have changed: the phone's reminders are set again */
+    if (document.visibilityState === "hidden") return void late.syncReminders();
     last = 0;
     tick();
   });

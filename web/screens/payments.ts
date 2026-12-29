@@ -44,6 +44,7 @@ import {
 import { loanState, openLoans } from "../core/loans";
 import { card, closeSheet, confirmBox, el, notify, section, select, sheet, toast } from "../ui/dom";
 import { accSelect, catSelect } from "../ui/widgets";
+import type { DueItem } from "./account-plans";
 import { persist, save } from "../data/storage";
 import { parseAmount } from "./goals";
 
@@ -1017,7 +1018,10 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
 
 /* ---------- views ---------- */
 function summaryCard() {
-  const od = overdue().filter(o => passes(o)),
+  const planned = plannedDays("", shiftDays(today, 30)).filter(x => x.late || x.date >= today),
+    upTo = (d: string) => planned.filter(x => !x.late && x.date <= d).length,
+    late_ = planned.filter(x => x.late).length,
+    od = overdue().filter(o => passes(o)),
     in30 = occurrences(today, shiftDays(today, 30)).filter(
       o => passes(o) && ["due", "upcoming"].includes(o.status)
     ),
@@ -1048,10 +1052,10 @@ function summaryCard() {
     el(
       "div",
       { class: "pay-tiles" },
-      tile(od.length, T("Просрочено"), go("overdue", 30), od.length ? "out" : ""),
-      tile(now.length, T("Сегодня"), go("due", 0)),
-      tile(in7.length, T("7 дней"), go("", 7)),
-      tile(in30.length, T("30 дней"), go("", 30))
+      tile(od.length + late_, T("Просрочено"), go("overdue", 30), od.length + late_ ? "out" : ""),
+      tile(now.length + upTo(today), T("Сегодня"), go("due", 0)),
+      tile(in7.length + upTo(shiftDays(today, 7)), T("7 дней"), go("", 7)),
+      tile(in30.length + upTo(shiftDays(today, 30)), T("30 дней"), go("", 30))
     ),
     el(
       "table",
@@ -1062,6 +1066,15 @@ function summaryCard() {
           [T("Ожидается расходов"), cur(t.expense)],
           [T("Переводов"), cur(t.transfer)],
           [T("Итого по плану"), (net >= 0 ? "+" : "−") + money(Math.abs(net))],
+          ...[false, true]
+            .map(income => planned.filter(x => x.income === income))
+            .filter(l => l.length)
+            .map(l => [
+              l[0].income
+                ? T("Придёт по вкладам и долгам")
+                : T("Внести по счетам, кредитам и долгам"),
+              cur(l.reduce((m, x) => ({ ...m, [x.cur]: (m[x.cur] || 0) + x.sum }), {})),
+            ]),
         ] as [string, string][]
       ).map(([k, x]) => el("tr", {}, el("td", {}, k), el("td", {}, x)))
     ),
@@ -1075,15 +1088,53 @@ function summaryCard() {
   );
 }
 
-/** Loan payments of the loan planner in a period: shown in the calendar, but paid as records. */
-function loanDays(from: string, to: string) {
-  const out: { id: string; date: string; name: string; amount: number; cur: string }[] = [];
+/** Payments by the schedules of loans, instalments, grace periods, deposits and debts in a period:
+ *  shown in the calendar, but paid as records. */
+function plannedDays(from: string, to: string) {
+  const out: DueItem[] = late.dueItems(from, to);
   for (const l of openLoans())
     for (const r of loanState(l).plan?.rows || [])
       if (r.date >= from && r.date <= to)
-        out.push({ id: l.id, date: r.date, name: l.name, amount: r.total, cur: l.cur });
-  return out;
+        out.push({
+          id: l.id,
+          date: r.date,
+          name: l.name,
+          text: "−" + money(r.total, l.cur),
+          sum: r.total,
+          cur: l.cur,
+          income: false,
+          late: false,
+          icon: "🏦",
+          hint: T("По графику кредита"),
+          open: () => payLoan({ id: l.id, date: r.date }),
+        });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+const plannedRow = (x: DueItem, when = false) =>
+  el(
+    "div",
+    { class: "item pay-row tap" + (x.late ? " st-overdue" : ""), onclick: x.open },
+    el("span", { class: "pay-sig" }, x.icon),
+    el(
+      "div",
+      { class: "grow" },
+      el(
+        "div",
+        { class: "row" },
+        el("b", {}, x.name),
+        el("b", { class: x.income ? "in" : "out" }, x.text)
+      ),
+      el(
+        "small",
+        {},
+        (when ? ru(x.date) + " · " : "") +
+          (x.late ? T("просрочен") + " · " : "") +
+          x.hint +
+          (when ? "" : " · " + T("нажмите, чтобы внести"))
+      )
+    )
+  );
 
 /** The window for paying an installment: dated today when it is still ahead. */
 const payLoan = (x: { id: string; date: string }) =>
@@ -1091,32 +1142,10 @@ const payLoan = (x: { id: string; date: string }) =>
 
 function dayList(v: HTMLElement, d: string, list: Occurrence[]) {
   const mine = list.filter(o => o.when === d),
-    loansHere = loanDays(d, d);
+    planned = plannedDays(d, d);
   v.append(section(ru(d)));
-  if (!mine.length && !loansHere.length) return v.append(card(el("small", {}, T("Платежей нет."))));
-  v.append(
-    card(
-      ...mine.map(o => occRow(o)),
-      ...loansHere.map(x =>
-        el(
-          "div",
-          { class: "item pay-row tap", onclick: () => payLoan(x) },
-          el("span", { class: "pay-sig" }, "🏦"),
-          el(
-            "div",
-            { class: "grow" },
-            el(
-              "div",
-              { class: "row" },
-              el("b", {}, x.name),
-              el("b", { class: "out" }, "−" + money(x.amount, x.cur))
-            ),
-            el("small", {}, T("По графику кредита · нажмите, чтобы внести"))
-          )
-        )
-      )
-    )
-  );
+  if (!mine.length && !planned.length) return v.append(card(el("small", {}, T("Платежей нет."))));
+  v.append(card(...mine.map(o => occRow(o)), ...planned.map(x => plannedRow(x))));
 }
 
 function monthView(v: HTMLElement) {
@@ -1126,7 +1155,7 @@ function monthView(v: HTMLElement) {
     first = m + "-01",
     last = m + "-" + String(daysIn(y, mo)).padStart(2, "0"),
     list = occurrences(first, last).filter(o => passes(o)),
-    loanDates = new Set(loanDays(first, last).map(x => x.date)),
+    loanDates = new Set(plannedDays(first, last).map(x => x.date)),
     shift = (k: number) => () => {
       const t = new Date(Date.UTC(y, mo + k, 1));
       S.payMonth = t.toISOString().slice(0, 7);
@@ -1210,7 +1239,7 @@ function weekView(v: HTMLElement) {
     start = shiftDays(anchor, -weekday(anchor)),
     end = shiftDays(start, 6),
     list = occurrences(start, end).filter(o => passes(o)),
-    loanList = loanDays(start, end),
+    loanList = plannedDays(start, end),
     shift = (k: number) => () => {
       S.payWeek = shiftDays(start, 7 * k);
       late.draw();
@@ -1233,22 +1262,7 @@ function weekView(v: HTMLElement) {
     v.append(
       card(
         ...(mine.length || ls.length
-          ? [
-              ...mine.map(o => occRow(o)),
-              ...ls.map(x =>
-                el(
-                  "div",
-                  { class: "item pay-row tap", onclick: () => payLoan(x) },
-                  el("span", { class: "pay-sig" }, "🏦"),
-                  el(
-                    "div",
-                    { class: "grow" },
-                    el("b", {}, x.name),
-                    el("small", {}, money(x.amount, x.cur))
-                  )
-                )
-              ),
-            ]
+          ? [...mine.map(o => occRow(o)), ...ls.map(x => plannedRow(x))]
           : [el("small", {}, T("Платежей нет."))])
       )
     );
@@ -1312,7 +1326,29 @@ function agendaView(v: HTMLElement) {
       )
     )
   );
-  if (!list.length) return v.append(card(el("small", {}, T("Платежей нет."))));
+  const planned = plannedDays("", shiftDays(today, range)).filter(x => x.late || x.date >= today);
+  if (planned.length)
+    v.append(
+      card(
+        el("h2", {}, T("По счетам, кредитам и долгам")),
+        ...planned.slice(0, S.payPlanned ? undefined : 10).map(x => plannedRow(x, true)),
+        planned.length > 10 && !S.payPlanned
+          ? el(
+              "button",
+              {
+                class: "link",
+                onclick: () => {
+                  S.payPlanned = true;
+                  late.draw();
+                },
+              },
+              T("Показать все") + " · " + planned.length
+            )
+          : null
+      )
+    );
+  if (!list.length)
+    return planned.length ? undefined : v.append(card(el("small", {}, T("Платежей нет."))));
   let day = "";
   const rows: HTMLElement[] = [];
   for (const o of list) {
@@ -1552,7 +1588,11 @@ function forecastView(v: HTMLElement) {
         { class: "plan-note" },
         T(
           "Оценка: сегодняшние остатки плюс записи на будущие даты и ожидаемые регулярные платежи (просроченные — сегодня). Переводы двигают деньги между счетами и не меняют общую сумму. Общий график — в рублях по курсам приложения. Ничего не записывается."
-        )
+        ) +
+          " " +
+          T(
+            "Рассрочки, льготный период и свои долги входят, если известно, с какого счёта вы платите; кредиты не входят."
+          )
       )
     )
   );
@@ -1620,7 +1660,7 @@ export function paymentsScreen(v: HTMLElement) {
       )
     );
   }
-  if (!rules().length && view !== "rules")
+  if (!rules().length && view !== "rules" && !late.dueItems("", shiftDays(today, 366)).length)
     v.append(
       card(
         el(
@@ -1641,7 +1681,8 @@ export function paymentsScreen(v: HTMLElement) {
 
 /** Home block: overdue and the next payments. */
 export function upcomingBlock() {
-  if (!rules().length) return null;
+  const planned = late.dueItems("", shiftDays(today, 30)).slice(0, 5);
+  if (!rules().length && !planned.length) return null;
   const od = overdue(),
     next = occurrences(today, shiftDays(today, 30))
       .filter(o => o.status === "due" || o.status === "upcoming")
@@ -1667,7 +1708,10 @@ export function upcomingBlock() {
       : null,
     ...(next.length
       ? next.map(o => occRow(o))
-      : [el("small", {}, T("В ближайшие 30 дней платежей нет."))]),
+      : planned.length
+        ? []
+        : [el("small", {}, T("В ближайшие 30 дней платежей нет."))]),
+    ...planned.map(x => plannedRow(x, true)),
     el(
       "small",
       { class: "plan-note" },
@@ -1681,8 +1725,8 @@ export function computerReminder() {
   const due = [...overdue(), ...occurrences(today, today).filter(o => o.status === "due")].filter(
     o => o.rule.remind.length
   );
-  if (due.length)
-    notify(T("Платежи на сегодня и просроченные: {n}. Откройте «Платежи».", { n: due.length }));
+  const n = due.length + late.dueItems("", today).length;
+  if (n) notify(T("Платежи на сегодня и просроченные: {n}. Откройте «Платежи».", { n }));
 }
 provide({
   get computerReminder() {

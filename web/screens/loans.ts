@@ -254,6 +254,7 @@ export function loansScreen(v: HTMLElement) {
         add
       )
     );
+    v.append(late.owesCard());
     const old = closedList();
     if (old) v.append(old);
     return;
@@ -280,6 +281,7 @@ export function loansScreen(v: HTMLElement) {
       )
     )
   );
+  v.append(late.owesCard());
   const loose = looseInterest(book);
   if (loose) v.append(loose);
   const old = closedList();

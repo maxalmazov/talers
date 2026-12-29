@@ -1,0 +1,351 @@
+import { T } from "../i18n";
+import { uid } from "./util";
+import { A, canHaveLimit, credit, db, index, moves, today, typeOf } from "./model";
+import { checkRecord, makeRecord, type RecordInput } from "./record";
+import {
+  type Deposit,
+  type Grace,
+  type Holding,
+  type Instalment,
+  type InstalmentRow,
+  type Payout,
+  addMonths,
+  dueOf,
+  gainOf,
+  instalmentRows,
+  payoutDates,
+  payouts,
+  statements,
+} from "./accountcalc";
+
+/*
+ * What an account is for, beyond its balance: instalment purchases and the grace period of an
+ * account with a limit, the terms of a deposit, the holdings of an investment account (fields of the
+ * account), and debts between people (db.owes). As with recurring payments, dates ahead are
+ * expectations: only a record moves money. What was paid is known by the id of its record; delete
+ * the record and the payment is due again.
+ */
+
+const recordIds = () => new Set(db.tx.map(x => x.id));
+/** Payments marked as made: with a record that is still there, or without one ("" as the id). */
+const isPaid = (mark: string | undefined, ids: Set<string>) =>
+  mark === "" || (!!mark && ids.has(mark));
+
+/* ---------- instalment purchases ---------- */
+
+export const instalments = (a: Account): Instalment[] =>
+  canHaveLimit(a) && Array.isArray(a.parts) ? a.parts : [];
+export interface InstalmentState {
+  rows: (InstalmentRow & { paid: boolean })[];
+  next?: InstalmentRow;
+  /** not paid yet */
+  left: number;
+  paidCount: number;
+}
+export function instalmentState(p: Instalment, ids = recordIds()): InstalmentState {
+  const rows = instalmentRows(p).map(r => ({ ...r, paid: isPaid(p.paid?.[r.k], ids) })),
+    open = rows.filter(r => !r.paid);
+  return {
+    rows,
+    next: open[0],
+    left: open.reduce((s, r) => s + r.sum, 0),
+    paidCount: rows.length - open.length,
+  };
+}
+
+/* ---------- the grace period ---------- */
+
+export interface GraceNeed {
+  statement: string;
+  due: string;
+  /** still to pay by `due` */
+  sum: number;
+}
+/** The balance of the records at the end of a day; undefined before the first of them. */
+function rawOn(id: string, day: string): number | undefined {
+  let v: number | undefined;
+  for (const x of db.tx)
+    if (x.date <= day) for (const [a, m] of moves(x)) if (a === id) v = (v || 0) + m;
+  return v;
+}
+/**
+ * What has to be paid for the closed statements: the debt of the statement day less what came in
+ * since. Instalment purchases are not in it, they have payments of their own. The first item can be
+ * late, the others are ahead; statements that are paid give nothing.
+ */
+export function graceNeeds(a: Account): GraceNeed[] {
+  const g: Grace | undefined = canHaveLimit(a) ? a.grace : undefined;
+  if (!g || !credit(a, 0)) return [];
+  const ids = recordIds(),
+    byParts = new Map<string, string>();
+  for (const p of instalments(a))
+    for (const [k, tx] of Object.entries(p.paid || {})) if (tx) byParts.set(tx, p.id + k);
+  const dateOf = new Map(db.tx.map(x => [x.id, x.date])),
+    all = statements(g, today, 6)
+      .map(st => ({ statement: st, due: dueOf(g, st) }))
+      .sort((x, y) => x.due.localeCompare(y.due)),
+    gone = all.filter(s => s.due < today).slice(-1);
+  return [...gone, ...all.filter(s => s.due >= today)]
+    .map(s => {
+      const raw = rawOn(a.id, s.statement);
+      if (raw === undefined) return { ...s, sum: 0 };
+      let need = credit(a, raw)!.debt;
+      for (const p of instalments(a))
+        if (p.date <= s.statement)
+          for (const r of instalmentRows(p)) {
+            const mark = p.paid?.[r.k],
+              before = isPaid(mark, ids) && (mark === "" || dateOf.get(mark!)! <= s.statement);
+            if (!before) need -= r.sum;
+          }
+      for (const x of db.tx)
+        if (x.date > s.statement && x.date <= today && !byParts.has(x.id))
+          for (const [id, v] of moves(x)) if (id === a.id && v > 0) need -= v;
+      return { ...s, sum: Math.max(0, need) };
+    })
+    .filter(s => s.sum > 0);
+}
+
+/* ---------- deposits ---------- */
+
+export const depositOf = (a: Account): Deposit | undefined =>
+  typeOf(a.group) === "Savings" && a.deposit?.rate > 0 ? a.deposit : undefined;
+/** Interest ahead: to the end of the term, without one for a year. */
+export function depositPayouts(a: Account): Payout[] {
+  const d = depositOf(a);
+  if (!d) return [];
+  const by = new Map<string, number>();
+  for (const x of db.tx)
+    for (const [id, v] of moves(x)) if (id === a.id) by.set(x.date, (by.get(x.date) || 0) + v);
+  const steps = [...by].sort((x, y) => x[0].localeCompare(y[0])),
+    known = new Map<string, number>();
+  const balanceOn = (day: string) => {
+    const had = known.get(day);
+    if (had !== undefined) return had;
+    const v = steps.reduce((s, [at, m]) => (at <= day ? s + m : s), 0);
+    known.set(day, v);
+    return v;
+  };
+  return payouts(
+    d,
+    balanceOn,
+    today,
+    d.end || addMonths(today, 12),
+    isPaid(d.got?.[today], recordIds())
+  );
+}
+
+/** The interest of a payout day in the past, by the balances of the time. */
+export function payoutOn(a: Account, day: string): number {
+  const d = depositOf(a);
+  return (d && payouts(d, x => rawOn(a.id, x) || 0, day, day)[0]?.sum) || 0;
+}
+/** The last payout day that has passed without a record; "" when there is none. */
+export function payoutMissed(a: Account): string {
+  const d = depositOf(a);
+  if (!d) return "";
+  const day = payoutDates(d, d.start, today)
+    .filter(x => x < today)
+    .pop();
+  return day && !isPaid(d.got?.[day], recordIds()) ? day : "";
+}
+
+/* ---------- investments ---------- */
+
+export const holdings = (a: Account): Holding[] =>
+  typeOf(a.group) === "Investments" && Array.isArray(a.hold) ? a.hold : [];
+/** After holdings or prices change: what they had gained by today, for net worth in the past. */
+export function noteGain(a: Account) {
+  const log: [string, number][] = (a.gains || []).filter(([d]: [string, number]) => d !== today);
+  log.push([today, holdings(a).reduce((s, h) => s + gainOf(h), 0)]);
+  a.gains = log;
+}
+
+/* ---------- debts between people ---------- */
+
+export interface Owe {
+  id: string;
+  who: string;
+  /** true: I owe; false: they owe me */
+  mine: boolean;
+  sum: number;
+  cur: string;
+  date: string;
+  due?: string;
+  remind?: number;
+  note?: string;
+  /** the account of the debt, when it is kept with records, and the one the money went from or to */
+  acc?: string;
+  from?: string;
+  /** the record it began with */
+  tx?: string;
+  /** what was paid back: by a record, or just noted */
+  back: { id: string; date: string; sum: number; tx?: string }[];
+  /** forgiven or settled some other way */
+  closed?: string;
+}
+export function owes(): Owe[] {
+  if (!Array.isArray(db.owes)) db.owes = [];
+  for (const o of db.owes) if (!Array.isArray(o.back)) o.back = [];
+  return db.owes;
+}
+export function oweBack(o: Owe): { id: string; date: string; sum: number; tx?: string }[] {
+  const by = new Map(db.tx.map(x => [x.id, x]));
+  return o.back.flatMap(b => {
+    if (!b.tx) return [b];
+    const x = by.get(b.tx);
+    if (!x) return [];
+    return [{ ...b, date: x.date, sum: x.to === o.acc ? (x.toAmt ?? x.amt) : x.amt }];
+  });
+}
+export const oweLeft = (o: Owe): number =>
+  o.closed ? 0 : Math.max(0, o.sum - oweBack(o).reduce((s, b) => s + b.sum, 0));
+/** The account debts of a currency are kept on; made when there is none. */
+export function oweAccount(cur: string): string {
+  const had = db.accounts.find(a => a.people && a.cur === cur && !a.gone);
+  if (had) return had.id;
+  const a: Account = {
+    id: uid(),
+    name: T("Долги людям") + (cur === "BYN" ? "" : " " + cur),
+    group: "Loan",
+    cur,
+    people: true,
+  };
+  db.accounts.push(a);
+  index();
+  return a.id;
+}
+
+/* ---------- what is due, for the calendar, the forecast and reminders ---------- */
+
+export interface Due {
+  /** the same for the same payment, whenever it is asked for */
+  id: string;
+  kind: "part" | "grace" | "deposit" | "owe";
+  /** the account, or the debt between people */
+  ref: string;
+  /** which of them: the purchase and the number of the payment */
+  part?: string;
+  k?: number;
+  date: string;
+  name: string;
+  sum: number;
+  cur: string;
+  /** money comes in */
+  income: boolean;
+  remind?: number;
+  /** accounts it would change, when they are known */
+  flow: [string, number][];
+}
+/** Money leaves an account for this one; unknown without the usual account or in another currency. */
+const paidFrom = (a: Account, sum: number): [string, number][] =>
+  a.payFrom && A[a.payFrom] && !A[a.payFrom].gone && A[a.payFrom].cur === a.cur
+    ? [
+        [a.payFrom, -sum],
+        [a.id, sum],
+      ]
+    : [];
+
+/** Everything not paid yet with a date up to `to`, late payments included, by date. */
+export function dues(to: string): Due[] {
+  const out: Due[] = [],
+    ids = recordIds();
+  for (const a of db.accounts) {
+    if (a.gone) continue;
+    for (const p of instalments(a))
+      for (const r of instalmentState(p, ids).rows)
+        if (!r.paid && r.date <= to)
+          out.push({
+            id: ["part", a.id, p.id, r.k].join(":"),
+            kind: "part",
+            ref: a.id,
+            part: p.id,
+            k: r.k,
+            date: r.date,
+            name: p.name,
+            sum: r.sum,
+            cur: a.cur,
+            income: false,
+            remind: p.remind,
+            flow: paidFrom(a, r.sum),
+          });
+    /* a later statement repeats what an earlier one still asks for: only the difference is new */
+    let asked = 0;
+    for (const n of graceNeeds(a)) {
+      const more = n.sum - asked;
+      asked = Math.max(asked, n.sum);
+      if (more > 0 && n.due <= to)
+        out.push({
+          id: ["grace", a.id, n.statement].join(":"),
+          kind: "grace",
+          ref: a.id,
+          date: n.due,
+          name: a.name,
+          sum: more,
+          cur: a.cur,
+          income: false,
+          remind: a.grace.remind,
+          flow: paidFrom(a, more),
+        });
+    }
+    const d = depositOf(a);
+    if (d)
+      for (const x of depositPayouts(a))
+        if (x.date <= to && x.sum > 0 && !isPaid(d.got?.[x.date], ids)) {
+          const into = d.pay === "out" ? d.to || "" : a.id;
+          out.push({
+            id: ["deposit", a.id, x.date].join(":"),
+            kind: "deposit",
+            ref: a.id,
+            date: x.date,
+            name: a.name,
+            sum: x.sum,
+            cur: a.cur,
+            income: true,
+            remind: d.remind,
+            flow: A[into] && !A[into].gone && A[into].cur === a.cur ? [[into, x.sum]] : [],
+          });
+        }
+  }
+  for (const o of owes()) {
+    const left = oweLeft(o);
+    if (!left || !o.due || o.due > to) continue;
+    const known = o.mine && o.acc && o.from && A[o.from] && !A[o.from].gone && A[o.acc];
+    out.push({
+      id: "owe:" + o.id,
+      kind: "owe",
+      ref: o.id,
+      date: o.due,
+      name: o.who,
+      sum: left,
+      cur: o.cur,
+      income: !o.mine,
+      remind: o.remind,
+      flow:
+        known && A[o.from!].cur === o.cur
+          ? [
+              [o.from!, -left],
+              [o.acc!, left],
+            ]
+          : [],
+    });
+  }
+  return out.sort((x, y) => x.date.localeCompare(y.date) || x.name.localeCompare(y.name));
+}
+
+/* ---------- making the records ---------- */
+
+/** Writes a record; returns its id, or what is wrong. */
+export function writeRecord(f: RecordInput): { id?: string; error?: string } {
+  const bad = checkRecord(f);
+  if (bad.length) return { error: T(bad[0]) };
+  const x = makeRecord(f);
+  db.tx.push(x);
+  index();
+  return { id: x.id };
+}
+/** The payments of a purchase whose day has passed count as made before the app knew of them. */
+export const paidBefore = (p: Pick<Instalment, "first" | "months">): number => {
+  let n = 0;
+  while (n < p.months && addMonths(p.first, n) < today) n++;
+  return n;
+};

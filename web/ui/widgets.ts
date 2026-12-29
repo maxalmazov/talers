@@ -2,6 +2,8 @@ import { late } from "../late";
 import { T } from "../i18n";
 import { EXP, INC } from "../core/util";
 import {
+  shownBalance,
+  typeOf,
   A,
   C,
   S,
@@ -223,7 +225,7 @@ export function accSelect(value, on, { all = false, multi = false, empty = "" } 
           },
         },
         el("b", {}, a.name),
-        el("small", {}, creditText(a, bal[a.id]) || money(bal[a.id] || 0, a.cur))
+        el("small", {}, creditText(a, bal[a.id]) || money(shownBalance(a, bal[a.id]), a.cur))
       );
       return t;
     };
@@ -240,8 +242,8 @@ export function accSelect(value, on, { all = false, multi = false, empty = "" } 
             .sort(byUse)
             .slice(0, 3)
         : [];
-    const groups: any[][] = [...new Set(list.map(a => a.group))]
-      .map(g => [g, list.filter(a => a.group === g && !often.includes(a)).sort(byUse)])
+    const groups: any[][] = [...new Set(list.map(a => typeOf(a.group)))]
+      .map(g => [g, list.filter(a => typeOf(a.group) === g && !often.includes(a)).sort(byUse)])
       .filter(g => g[1].length);
     /* full rows first, so the types with one or two accounts stand next to each other */
     groups.sort(
@@ -258,7 +260,7 @@ export function accSelect(value, on, { all = false, multi = false, empty = "" } 
               class: "leaf" + (chosen && chosen.length ? "" : " on"),
               onclick: () => set(""),
             },
-            T("Все счета")
+            empty || T("Все счета")
           )
         : null,
       multi

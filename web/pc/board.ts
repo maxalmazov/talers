@@ -1,3 +1,4 @@
+import { late } from "../late";
 import { N, T } from "../i18n";
 import {
   $,
@@ -407,7 +408,8 @@ export const PC_LISTS: Record<string, [string, number, () => HTMLElement[]]> = {
     1,
     () => {
       const open = goTab("payments");
-      if (!rules().length && !openLoans().length)
+      const planned = late.dueItems("", shiftDays(today, 30));
+      if (!rules().length && !openLoans().length && !planned.length)
         return [
           nothingYet(
             T("Аренда, подписки, зарплата: приложение напомнит о каждой дате."),
@@ -449,6 +451,18 @@ export const PC_LISTS: Record<string, [string, number, () => HTMLElement[]]> = {
             }
           ),
           late: false,
+        })),
+        ...planned.map(x => ({
+          date: x.date,
+          node: lineRow(
+            x.icon + " " + x.name,
+            x.text,
+            (x.late ? "! " + T("просрочен") + " · " : "") + x.hint + " · " + ru(x.date),
+            null,
+            false,
+            x.open
+          ),
+          late: x.late,
         })),
       ].sort((a, b) => a.date.localeCompare(b.date));
       rows.filter(r => r.late).forEach(r => r.node.classList.add("late"));

@@ -59,6 +59,8 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
+- `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
+- `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
 - `tests/charts_test.py`: the user's own charts, all categories or some put together, ring and circle.
 - `tests/goal_accounts_test.py`: a goal on several accounts and currencies, editing its history.
 - `tests/loan_close_test.py`: closing, totals, penalties, principal paid ahead.
@@ -200,6 +202,29 @@ debt (`shownBalance`) and counts `worthOf` in net worth: the debt with a minus, 
 available. For days before the account's first record it is worth nothing (`worthThen`). Borrowed money cannot be set
 aside for goals; the forecast warns when the limit runs out, not at zero. Without a limit, and for other types, nothing
 changes. Money Manager has no such fields: its files carry the records, not the limit.
+
+## What an account is for (1.0.60)
+
+Dates and sums are pure functions in `core/accountcalc.ts`; `core/accountplans.ts` applies them to the data, and
+`screens/account-plans.ts` has the windows. Everything is kept in fields of the account, debts between people in `db.owes`.
+
+- **Instalments** (`parts`, accounts with a limit): a payment is the sum divided by the months, rounded down, the last one
+  takes the rest; or the bank's own payment. `paid` maps a payment's number to the id of its record, or to `""` when it was
+  marked without one. Delete the record and the payment is due again.
+- **Grace period** (`grace`): the debt of each closed statement less what has come in since, due so many days later or by
+  a day of a month. Instalment purchases are left out, they have dates of their own. A payment marked without a record
+  counts as if the balance knew of it, so the sum can be too big, never too small for that reason.
+- **Deposits** (`deposit`, savings): interest by days on the balance of the day, a year is 365 days; added monthly, paid out
+  monthly or at the end. The days ahead use today's balance. Tax is not counted.
+- **Investments** (`hold`): the balance of the records is the money put in; the gain of the holdings over their purchase
+  price is added to it in `shownBalance` and `worthOf`. `gains` notes the gain on the days it changed, so that net worth in
+  the past does not move. A sale turns the gain into a balance correction. Prices are typed by the user.
+- **Debts between people**: with records they are transfers to and from an account of their own (`people`), one for each
+  currency; without records only a list.
+
+`dues(to)` gives everything not paid yet for the calendar, lists and reminders; the forecast takes those whose accounts
+are known. The types `Card` and `Debit Card` are shown as `Accounts` (`typeOf`), the stored name stays for Money Manager
+files. Those files have none of these fields: on import, accounts that are still there keep theirs (`ACC_OWN`).
 
 ## Parts of a chart (1.0.58)
 

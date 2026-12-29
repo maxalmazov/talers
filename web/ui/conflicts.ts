@@ -53,6 +53,7 @@ const KINDS: Record<string, string> = {
   goals: N("Цель"),
   loans: N("Кредит"),
   recurring: N("Регулярный платёж"),
+  owes: N("Долг человеку"),
   tags: N("Теги"),
   cur: N("Валюты"),
 };

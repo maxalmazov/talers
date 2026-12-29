@@ -1,6 +1,7 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, iso, uid } from "./util";
+import { type Holding, gainOf } from "./accountcalc.ts";
 
 provide({
   get db() {
@@ -63,6 +64,19 @@ export function balances() {
   for (const x of db.tx) for (const [a, v] of moves(x)) b[a] = (b[a] || 0) + v;
   return b;
 }
+/** Types that work the same are one type; the name of the old one stays for Money Manager files. */
+const SAME_TYPE: Record<string, string> = { Card: "Accounts", "Debit Card": "Accounts" };
+export const typeOf = (group: string): string => SAME_TYPE[group] || group;
+
+/** What the holdings of an investment account have gained over the money paid for them: now, or on a
+ *  day in the past as it was noted then. */
+export function gainThen(a: Account, day?: string): number {
+  if (a?.group !== "Investments" || !Array.isArray(a.hold)) return 0;
+  if (!day || day >= today) return a.hold.reduce((s: number, h: Holding) => s + gainOf(h), 0);
+  let v = 0;
+  for (const [d, k] of (a.gains || []) as [string, number][]) if (d <= day) v = k;
+  return v;
+}
 /* ===== Accounts with a limit: overdrafts and instalments ===== */
 
 export interface Credit {
@@ -85,16 +99,16 @@ const minus = (v: number) => (v ? -v : 0);
 /** What an account shows as its balance: with a limit, the debt with a minus. */
 export function shownBalance(a: Account, raw?: number): number {
   const c = credit(a, raw);
-  return c ? minus(c.debt) : raw || 0;
+  return c ? minus(c.debt) : (raw || 0) + gainThen(a);
 }
 /** What an account adds to net worth, in its own currency. */
-export function worthOf(a: Account, raw?: number): number {
+export function worthOf(a: Account, raw?: number, day?: string): number {
   const c = credit(a, raw);
-  return c ? (a.limitCount === "left" ? c.left : minus(c.debt)) : raw || 0;
+  return c ? (a.limitCount === "left" ? c.left : minus(c.debt)) : (raw || 0) + gainThen(a, day);
 }
 /** The same at some moment of the past: before its first record an account did not exist. */
-export const worthThen = (a: Account, raw?: number): number =>
-  raw === undefined ? 0 : worthOf(a, raw);
+export const worthThen = (a: Account, raw?: number, day?: string): number =>
+  raw === undefined ? 0 : worthOf(a, raw, day);
 /** "Can be used 5 000 of 10 000", or "" for an account without a limit. */
 export function creditText(a: Account, raw?: number): string {
   const c = credit(a, raw);

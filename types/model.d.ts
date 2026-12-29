@@ -44,6 +44,17 @@ interface Account {
   limitAs?: "left";
   /** what goes into net worth: the debt with a minus (missing), or the money left to use */
   limitCount?: "left";
+  /** the usual account it is repaid from, for the forecast */
+  payFrom?: string;
+  /** instalment purchases, the grace period, deposit terms, holdings: see core/accountcalc.ts */
+  parts?: any[];
+  grace?: any;
+  deposit?: any;
+  hold?: any[];
+  /** [day, what the holdings had gained by it], for net worth in the past */
+  gains?: [string, number][];
+  /** the account where debts between people are kept */
+  people?: boolean;
   [key: string]: any;
 }
 

@@ -1,12 +1,13 @@
 import { late } from "../late";
 import { T } from "../i18n";
-import { S, balances, db, money, toByn, worthOf, shownBalance } from "../core/model";
+import { S, balances, db, money, toByn, worthOf, shownBalance, typeOf } from "../core/model";
 import { card, el } from "../ui/dom";
 import { creditBar } from "../ui/widgets";
 
 /* Accounts */
 export function accountsScreen(v) {
   const b = balances(),
+    note = late.accountNotes(),
     live = db.accounts.filter(a => !a.gone),
     line = a =>
       el(
@@ -21,7 +22,7 @@ export function accountsScreen(v) {
             late.draw();
           },
         },
-        el("div", { class: "grow" }, a.name, creditBar(a, b[a.id])),
+        el("div", { class: "grow" }, a.name, creditBar(a, b[a.id]), note(a)),
         el(
           "div",
           { class: "sum " + (shownBalance(a, b[a.id]) < 0 ? "out" : "") },
@@ -56,16 +57,16 @@ export function accountsScreen(v) {
         )
       ),
     groups: () =>
-      [...new Set(live.map(a => a.group))]
+      [...new Set(live.map(a => typeOf(a.group)))]
         .map(g => {
-          const l = live.filter(a => a.group === g && !a.hidden);
+          const l = live.filter(a => typeOf(a.group) === g && !a.hidden);
           return l.length
             ? card(
                 el(
                   "div",
                   { class: "row" },
                   el("h2", {}, late.typeName(g)),
-                  el("small", {}, money(worth(live.filter(a => a.group === g))))
+                  el("small", {}, money(worth(live.filter(a => typeOf(a.group) === g))))
                 ),
                 el("small", { class: "type-note" }, late.typeInfo(g)),
                 ...l.map(line)

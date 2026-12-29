@@ -4548,3 +4548,36 @@ label.check input {
 .link-row {
   margin: 4px 0 8px;
 }
+
+/* one line under an account: what is due next, interest, profit; opens the account's window */
+.acc-note {
+  display: block;
+  max-width: 100%;
+  margin: 2px 0 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.acc-note.out {
+  color: var(--out);
+}
+.part-rows {
+  max-height: 46vh;
+  margin: 10px 0;
+  overflow: auto;
+}
+.item > .progress {
+  margin: 6px 0 4px;
+}
+.sum > small {
+  display: block;
+  font-weight: 400;
+}
+div.field {
+  margin-top: 10px;
+}

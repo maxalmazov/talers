@@ -50,7 +50,7 @@ export function capitalCard(live, b) {
       have = {};
     for (const x of db.tx)
       if (x.date <= end) for (const [a, v] of moves(x)) have[a] = (have[a] || 0) + v;
-    balance = a => toByn(worthThen(a, have[a.id]), a.id);
+    balance = a => toByn(worthThen(a, have[a.id], end), a.id);
     label += " · " + capMonthName(k);
   }
   const values = list.map(balance),
@@ -163,7 +163,10 @@ export function netByMonth(accounts, n): [string, number][] {
       for (const [a, v] of moves(steps[at])) if (ids.has(a)) have[a] = (have[a] || 0) + v;
     return [
       k,
-      Object.entries(have).reduce((s, [a, v]) => s + toByn(worthThen(A[a], v as number), a), 0),
+      Object.entries(have).reduce(
+        (s, [a, v]) => s + toByn(worthThen(A[a], v as number, end), a),
+        0
+      ),
     ];
   });
 }

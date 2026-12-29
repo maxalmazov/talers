@@ -1,6 +1,7 @@
 import { N, T } from "../i18n";
 import { EXP, INC, TRF, uid } from "./util";
 import { A, C, db, index, moves, root, today, credit } from "./model";
+import { dues } from "./accountplans";
 import { type RecordInput, checkRecord, makeRecord } from "./record";
 import { type Repeat, shiftDays, checkRepeat, dates, nextDate } from "./recurcalc";
 
@@ -592,6 +593,8 @@ export function forecast(to: string): Forecast {
   for (const o of [...overdue(), ...occurrences(today, to)])
     if (o.status === "overdue" || o.status === "due" || o.status === "upcoming")
       add(o.when < today ? today : o.when, flows(o));
+  /* instalments, grace periods, deposits and debts, where the accounts are known */
+  for (const x of dues(to)) if (x.flow.length) add(x.date < today ? today : x.date, x.flow);
   const days: string[] = [],
     balance: Record<string, number[]> = {},
     negative: Record<string, string> = {},
@@ -649,5 +652,22 @@ export function reminders(): { id: string; at: string; title: string; text: stri
             o.cur,
         });
       }
+  for (const x of dues(shiftDays(today, 60))) {
+    if (x.remind === undefined) continue;
+    const at = shiftDays(x.date, -x.remind);
+    if (at < today) continue;
+    out.push({
+      id: x.id + "|" + x.remind,
+      at,
+      title: x.name,
+      text:
+        (x.remind === 0 ? T("Сегодня") : T("Через {n} дн.", { n: x.remind })) +
+        " · " +
+        (x.income ? "+" : "") +
+        (x.sum / 100).toFixed(2) +
+        " " +
+        x.cur,
+    });
+  }
   return out;
 }

@@ -215,6 +215,14 @@ export function accountPanel(id: string) {
     body: [
       el("div", { class: "big " + (shown < 0 ? "out" : "") }, money(shown, cur)),
       creditBar(a, b[id]),
+      late.accountNotes()(a),
+      late.hasPlan(a)
+        ? el(
+            "button",
+            { type: "button", class: "sec", onclick: () => late.accountPlan(a) },
+            late.hasPlan(a)
+          )
+        : null,
       facts([
         [T("Тип счёта"), typeName(a.group)],
         [T("Валюта"), cur],
