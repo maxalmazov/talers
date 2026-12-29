@@ -1,3 +1,4 @@
+import { atRate, rateLine, rateOf, sumText } from "../ui/rate-line";
 import { alike, mergeRecord } from "../core/merge";
 import { makeRecord } from "../core/record";
 import { late } from "../late";
@@ -286,6 +287,42 @@ export const typedAmount = (s): number => {
 /** Between accounts in different currencies the received amount is typed too. */
 export const twoCurrencies = f => f.type === TRF && A[f.to] && A[f.acc].cur !== A[f.to].cur;
 
+/**
+ * Keeps the two sums and the rate of a transfer between currencies together: a sum or the rate works
+ * out what is received, the received sum works out the rate. Without `changed`: when a form is drawn.
+ */
+export function linkRate(
+  f,
+  changed?: "amt" | "toAmt" | "rate",
+  read: (s: string, cur: string) => number = s => typedAmount(s)
+) {
+  if (!twoCurrencies(f)) {
+    f.ratePair = "";
+    delete f.rate;
+    return;
+  }
+  const [a, b] = [A[f.acc].cur, A[f.to].cur],
+    amt = read(f.amt, a),
+    got = read(f.toAmt, b),
+    pair = a + b;
+  if (f.ratePair !== pair) {
+    const start = f.ratePair === undefined;
+    f.ratePair = pair;
+    delete f.rate;
+    if (start && amt && got) f.rate = rateOf(amt, got, a, b);
+    else if (amt) f.toAmt = sumText(atRate(amt, a, b));
+    return;
+  }
+  if (changed === "toAmt") {
+    if (amt && got) f.rate = rateOf(amt, got, a, b);
+    else if (got) f.amt = sumText(atRate(got, b, a, f.rate));
+  } else if (changed) {
+    if (amt) f.toAmt = sumText(atRate(amt, a, b, f.rate));
+    else if (changed === "rate" && got) f.amt = sumText(atRate(got, b, a, f.rate));
+    else f.toAmt = "";
+  }
+}
+
 export interface EntryResult {
   /** what is wrong, translated, and the field it is about */
   error?: string;
@@ -429,11 +466,14 @@ export function addScreen(v) {
     return i;
   };
   const other = twoCurrencies(f);
+  linkRate(f);
   const keypad = (key, title, cur, props) => {
     const i = input(key, { ...props, readOnly: true, inputMode: "none" });
+    i.dataset.sum = key;
     i.onclick = () =>
       calcSheet(title + ", " + sym(cur), f[key], Math.min(2, digits(cur)), value => {
         f[key] = value;
+        linkRate(f, key);
         late.draw();
       });
     return i;
@@ -556,9 +596,19 @@ export function addScreen(v) {
           " " +
           sym(A[f.acc].cur),
       }),
+      other ? el("small", {}, T("Зачислено") + ", " + sym(A[f.to].cur)) : null,
       other
         ? keypad("toAmt", T("Зачислено"), A[f.to].cur, {
             placeholder: T("Зачислено, ") + sym(A[f.to].cur),
+          })
+        : null,
+      other
+        ? rateLine(A[f.acc].cur, A[f.to].cur, f.rate, r => {
+            f.rate = r;
+            linkRate(f, "rate");
+            document
+              .querySelectorAll<HTMLInputElement>("[data-sum]")
+              .forEach(i => (i.value = f[i.dataset.sum!]));
           })
         : null,
     ],

@@ -1,6 +1,6 @@
 import { N } from "../i18n";
 import { TRF, EXP, uid } from "./util";
-import { A, balances, db, root, today, shownBalance } from "./model";
+import { A, balances, db, root, today, ownBalance } from "./model";
 import {
   type Extra,
   type Installment,
@@ -636,7 +636,7 @@ export function loanState(
     return {
       terms,
       plan,
-      owed: Math.max(0, -shownBalance(A[acc], bal[acc])),
+      owed: Math.max(0, -ownBalance(A[acc], bal[acc])),
       owedFrom: "account",
       next,
       error,

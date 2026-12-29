@@ -1,6 +1,6 @@
 import { T } from "../i18n";
-import { uid } from "./util";
-import { A, canHaveLimit, credit, db, index, moves, today, typeOf } from "./model";
+import { A, canHaveLimit, credit, db, index, moves, today, typeOf, toByn } from "./model";
+import { exchange } from "./goals";
 import { checkRecord, makeRecord, type RecordInput } from "./record";
 import {
   type Deposit,
@@ -182,6 +182,10 @@ export interface Owe {
   back: { id: string; date: string; sum: number; tx?: string }[];
   /** forgiven or settled some other way */
   closed?: string;
+  /** when it was put into the archive, once nothing was left */
+  archived?: string;
+  /** the correction that took the rest off the account then */
+  closedTx?: string;
 }
 export function owes(): Owe[] {
   if (!Array.isArray(db.owes)) db.owes = [];
@@ -194,25 +198,53 @@ export function oweBack(o: Owe): { id: string; date: string; sum: number; tx?: s
     if (!b.tx) return [b];
     const x = by.get(b.tx);
     if (!x) return [];
-    return [{ ...b, date: x.date, sum: x.to === o.acc ? (x.toAmt ?? x.amt) : x.amt }];
+    /* the record may have been corrected; in another currency the sum noted then stays */
+    const same = !!o.acc && A[o.acc]?.cur === o.cur;
+    return [
+      { ...b, date: x.date, sum: !same ? b.sum : x.to === o.acc ? (x.toAmt ?? x.amt) : x.amt },
+    ];
   });
 }
 export const oweLeft = (o: Owe): number =>
   o.closed ? 0 : Math.max(0, o.sum - oweBack(o).reduce((s, b) => s + b.sum, 0));
-/** The account debts of a currency are kept on; made when there is none. */
-export function oweAccount(cur: string): string {
-  const had = db.accounts.find(a => a.people && a.cur === cur && !a.gone);
-  if (had) return had.id;
-  const a: Account = {
-    id: uid(),
-    name: T("Долги людям") + (cur === "BYN" ? "" : " " + cur),
-    group: "Loan",
-    cur,
-    people: true,
-  };
-  db.accounts.push(a);
-  index();
-  return a.id;
+const alive = (id?: string) => !!id && !!A[id] && !A[id].gone;
+/** The account the debt is kept on, while it is there. */
+export const oweAccount = (o: Owe): string => (alive(o.acc) ? o.acc! : "");
+/** The account chosen for the last debt: offered for the next one. Accounts the app made by itself
+ *  in 1.0.60 (`people`) are not offered. */
+export const usualOweAccount = (): string =>
+  owes()
+    .map(oweAccount)
+    .filter(id => id && !A[id].people)
+    .pop() || "";
+/** Moves the records of a debt to another account; returns what is wrong, or "". */
+export function moveOwe(o: Owe, to: string): string {
+  const old = o.acc;
+  if (!old || old === to) return "";
+  const ids = new Set([o.tx, o.closedTx, ...o.back.map(b => b.tx)].filter(Boolean)),
+    list = db.tx.filter(x => ids.has(x.id));
+  if (list.some(x => (x.acc === old ? x.to : x.acc) === to)) return T("Выберите два разных счёта");
+  const turn = (v: number) => (A[old] ? exchange(v, A[old].cur, A[to].cur) : v);
+  for (const x of list)
+    if (x.to === old) {
+      x.toAmt = turn(x.toAmt ?? x.amt);
+      x.to = to;
+    } else if (x.acc === old) {
+      if (x.to) x.toAmt ??= x.amt;
+      x.amt = turn(x.amt);
+      x.acc = to;
+      x.byn = Math.round(toByn(x.amt, to));
+    }
+  o.acc = to;
+  /* an account made by the app itself goes away with its last record */
+  const a = A[old];
+  if (
+    a?.people &&
+    !db.tx.some(x => x.acc === old || x.to === old) &&
+    !owes().some(q => q.acc === old)
+  )
+    a.gone = true;
+  return "";
 }
 
 /* ---------- what is due, for the calendar, the forecast and reminders ---------- */
@@ -321,7 +353,7 @@ export function dues(to: string): Due[] {
       income: !o.mine,
       remind: o.remind,
       flow:
-        known && A[o.from!].cur === o.cur
+        known && A[o.from!].cur === o.cur && A[o.acc!].cur === o.cur
           ? [
               [o.from!, -left],
               [o.acc!, left],

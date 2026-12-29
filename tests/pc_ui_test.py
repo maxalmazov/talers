@@ -129,8 +129,10 @@ try:
         # a transfer into another currency, and one that pays a loan early
         g.evaluate("entryPanel(null, {type: 2})"); g.wait_for_timeout(60)
         g.keyboard.type("60"); g.locator("#pc-panel [data-field=to] input").click(); g.keyboard.type("долл"); g.keyboard.press("Enter"); g.wait_for_timeout(60)
-        g.keyboard.press("Control+Enter"); assert "Введите сумму" in g.inner_text("[data-field=toAmt]")
-        g.fill("#pc-panel [data-field=toAmt] input", "20"); g.keyboard.press("Enter"); g.wait_for_timeout(60)
+        assert g.input_value("#pc-panel [data-field=toAmt] input") != "", "worked out by the rate"
+        g.fill("#pc-panel [data-field=toAmt] input", ""); g.keyboard.press("Control+Enter"); assert "Введите сумму" in g.inner_text("[data-field=toAmt]")
+        g.fill("#pc-panel [data-field=rate] input", "4"); assert g.input_value("#pc-panel [data-field=toAmt] input") == "15"
+        g.fill("#pc-panel [data-field=toAmt] input", "20"); assert g.input_value("#pc-panel [data-field=rate] input") == "3"; g.keyboard.press("Enter"); g.wait_for_timeout(60)
         x = last(g); assert (x["type"], x["amt"], x["toAmt"], x["to"]) == (2, 6000, 2000, "usd"), x
         g.evaluate("saveLoan({name:'Кредит',cur:'BYN',principal:1200000,rateBp:1200,rates:[],kind:'annuity',start:'2026-01-10',first:'2026-02-10',term:12,day:10,fee:0,initialFee:0,acc:'debt',cat:''});save()")
         g.evaluate("entryPanel(null, {type: 2, amt: '100'})"); g.wait_for_timeout(60)

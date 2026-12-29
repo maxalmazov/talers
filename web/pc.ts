@@ -59,6 +59,8 @@ import * as mg3 from "./screens/goals";
 import * as ml3 from "./screens/loans";
 import * as ml4 from "./screens/loan-pay";
 import * as map from "./screens/account-plans";
+import * as mav from "./screens/account-view";
+import * as mrl from "./ui/rate-line";
 import * as mr1 from "./core/recurcalc";
 import * as mr2 from "./core/record";
 import * as mapc from "./core/accountplans";
@@ -85,6 +87,8 @@ const modules: Record<string, any>[] = [
   mac,
   mapc,
   map,
+  mav,
+  mrl,
   mr1,
   mr2,
   mr3,

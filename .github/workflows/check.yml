@@ -63,6 +63,8 @@ jobs:
         run: node tests/account_test.mjs
       - name: "instalments, grace periods, deposits, investments, debts: screens"
         run: python3 tests/accounts_test.py
+      - name: "rates typed by hand, repayments and the archive of debts"
+        run: python3 tests/rates_test.py
       - name: "recurring payments: date rules"
         run: node tests/recur_test.mjs
       - name: "recurring payments: calendar, paying, forecast, reminders"

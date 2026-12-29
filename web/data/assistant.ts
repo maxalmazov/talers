@@ -12,7 +12,7 @@ import {
   full,
   root,
   today,
-  shownBalance,
+  ownBalance,
   credit,
 } from "../core/model";
 import { pbounds, pkey } from "../core/period";
@@ -145,7 +145,7 @@ export function overview() {
           a =>
             a.name +
             " " +
-            amount_(shownBalance(a, b[a.id])) +
+            amount_(ownBalance(a, b[a.id])) +
             " " +
             a.cur +
             (credit(a, b[a.id])

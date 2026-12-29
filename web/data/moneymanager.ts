@@ -34,6 +34,7 @@ const ACC_OWN = [
   "limit",
   "limitAs",
   "limitCount",
+  "limitShow",
   "payFrom",
   "parts",
   "grace",

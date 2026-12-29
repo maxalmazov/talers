@@ -35,10 +35,19 @@ with sync_playwright() as p:
     g.evaluate(f"accountSheet({acc('part')})"); sheet = lambda: g.inner_text("#sheet").replace("\u00a0", " ")
     assert g.is_visible("#sheet input[aria-label='Лимит']") and "В общий капитал" not in sheet()
     g.fill("#sheet input[aria-label='Лимит']", "abc"); g.click("#sheet button.main"); assert g.is_visible("#sheet") and g.evaluate(f"{acc('part')}.limit === undefined")
-    g.fill("#sheet input[aria-label='Лимит']", "10000"); assert "Погасить 5 000,00 Br, можно потратить 5 000,00 Br. В капитал: −5 000,00 Br" in sheet(), sheet()
+    g.fill("#sheet input[aria-label='Лимит']", "10000"); assert "В счёте: 5 000,00 Br. Погасить 5 000,00 Br, можно потратить 5 000,00 Br. В капитал: −5 000,00 Br" in sheet(), sheet()
     g.click("#sheet button.main"); g.wait_for_timeout(100)
     assert c("part") == {"limit": 1000000, "left": 500000, "debt": 500000} and worth() == 300000 - 500000 - 60000
-    t = text(); assert "погасить 5 000,00 Br · доступно 5 000,00 Br из 10 000,00 Br" in t and "−5 000,00 Br" in t, t
+    t = text(); assert "погасить 5 000,00 Br · доступно 5 000,00 Br из 10 000,00 Br" in t and "\n5 000,00 Br" in t and "−5 000,00 Br" not in t, t
+    # the account shows what can still be used, net worth takes the debt; an untouched limit is zero for it
+    shown = lambda i, raw=None: g.evaluate(f"r => shownBalance({acc(i)}, r ?? balances()['{i}'])", raw)
+    assert g.evaluate("(a => [shownBalance(a, -400000), worthOf(a, -400000), shownBalance(a, 0), worthOf(a, 0)])({group:'Overdrafts',limit:1000000,cur:'BYN'})") == [600000, -400000, 1000000, 0]
+    assert g.evaluate("(a => [shownBalance(a, 600000), worthOf(a, 600000), shownBalance(a, 1000000), worthOf(a, 1000000)])({group:'Overdrafts',limit:1000000,limitAs:'left',cur:'BYN'})") == [600000, -400000, 1000000, 0]
+    assert shown("part") == 500000
+    def show(name):
+        g.evaluate(f"accountSheet({acc('part')})"); g.locator("#sheet .entry-loan .pick").nth(1).click(); g.locator("#pop .options button", has_text=name).click(); g.click("#sheet button.main"); g.wait_for_timeout(100)
+    w = worth(); show("долг со знаком минус"); assert shown("part") == -500000 and worth() == w
+    show("сколько можно потратить"); assert shown("part") == 500000 and g.evaluate(f"'limitShow' in {acc('part')}") is False
     assert g.evaluate("[...document.querySelectorAll('.credit .progress i')].map(i => i.style.width)") == ["50%"]
     # the other way of keeping it, in dollars
     g.evaluate(f"accountSheet({acc('over')})"); g.fill("#sheet input[aria-label='Лимит']", "500"); assert "Погасить 200 $" in sheet() and "можно потратить 300 $" in sheet(), sheet(); g.click("#sheet button.main"); g.wait_for_timeout(100)

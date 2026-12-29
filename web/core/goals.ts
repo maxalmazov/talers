@@ -1,6 +1,6 @@
 import { N } from "../i18n";
 import { uid } from "./util";
-import { A, balances, db, today, shownBalance } from "./model";
+import { A, balances, db, today, ownBalance } from "./model";
 import {
   type Goal,
   type GoalMove,
@@ -81,7 +81,7 @@ export interface AccountShare {
 export function accountShare(acc: string, bal: Record<string, number> = balances()): AccountShare {
   const l = linkedTo(acc),
     /* borrowed money cannot be set aside */
-    balance = shownBalance(A[acc], bal[acc]),
+    balance = ownBalance(A[acc], bal[acc]),
     allocated = l.reduce((s, g) => s + heldOn(g, acc), 0);
   return {
     balance,

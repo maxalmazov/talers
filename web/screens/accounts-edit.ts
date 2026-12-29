@@ -9,7 +9,7 @@ import {
   money,
   shownBalance,
   worthOf,
-  creditText,
+  creditSide,
   credit,
   canHaveLimit,
   typeOf,
@@ -164,13 +164,15 @@ export function accountSheet(a) {
     preview = el("p", { class: "plan-note", role: "status" });
   /* money on such an account is most likely what is left of the limit */
   let as = raw === undefined ? "debt" : a.limit ? a.limitAs || "debt" : raw > 0 ? "left" : "debt",
-    count = a.limitCount || "debt";
+    count = a.limitCount || "debt",
+    show = a.limitShow || "left";
   const typed = () => (limit.value.trim() ? typedAmount(limit.value) : 0),
     bad = () => !!limit.value.trim() && !(typed() > 0);
   const chosen = () => ({
     limit: typed() || undefined,
     limitAs: as === "left" ? ("left" as const) : undefined,
     limitCount: count === "left" ? ("left" as const) : undefined,
+    limitShow: show === "debt" ? ("debt" as const) : undefined,
   });
   const tell = () => {
     const now = { ...a, group, ...chosen() },
@@ -179,7 +181,8 @@ export function accountSheet(a) {
     preview.textContent = bad()
       ? T("Введите сумму, например 12,50")
       : c
-        ? T("Погасить {debt}, можно потратить {left}. В капитал: {worth}.", {
+        ? T("В счёте: {shown}. Погасить {debt}, можно потратить {left}. В капитал: {worth}.", {
+            shown: money(shownBalance(now, raw), a.cur),
             debt: money(Math.max(0, c.debt), a.cur),
             left: money(c.left, a.cur),
             worth: excluded ? T("не входит") : money(worthOf(now, raw), a.cur),
@@ -210,6 +213,18 @@ export function accountSheet(a) {
             }
           ),
         ]),
+    el("small", {}, T("Показывать в счёте")),
+    select(
+      show,
+      [
+        ["left", T("сколько можно потратить")],
+        ["debt", T("долг со знаком минус")],
+      ],
+      v => {
+        show = v;
+        tell();
+      }
+    ),
     el("small", {}, T("В общий капитал")),
     select(
       count,
@@ -354,7 +369,7 @@ export function accountSettings(v) {
                   {},
                   [
                     money(shownBalance(a, b[a.id]), a.cur),
-                    creditText(a, b[a.id]),
+                    creditSide(a, b[a.id]),
                     a.hidden ? T("скрыт") : "",
                     a.excluded ? T("не в итогах") : "",
                   ]

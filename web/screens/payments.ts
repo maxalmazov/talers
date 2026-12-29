@@ -1,3 +1,4 @@
+import { linkedSums } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { EXP, INC, MONTHS, TRF, WD, ru } from "../core/util";
@@ -463,16 +464,22 @@ function confirmForm(o: Occurrence) {
       placeholder: T("Комментарий"),
       ariaLabel: T("Комментарий"),
     }),
-    error = el("p", { class: "out", hidden: true, role: "alert" });
+    error = el("p", { class: "out", hidden: true, role: "alert" }),
+    linked = linkedSums({
+      first: amount,
+      second: toAmount,
+      name: () => T("Зачислено"),
+      curs: () => [A[acc]?.cur || "BYN", (o.type === TRF && A[to]?.cur) || A[acc]?.cur || "BYN"],
+    });
   sheet(
     T("Оплатить") + " · " + o.rule.name,
     el("small", {}, T("Сумма")),
     amount,
     date,
     el("small", {}, T("Счёт")),
-    accSelect(acc, a => (acc = a)),
+    accSelect(acc, a => ((acc = a), linked.refresh())),
     ...(o.type === TRF
-      ? [el("small", {}, T("На счёт")), accSelect(to, a => (to = a)), toAmount]
+      ? [el("small", {}, T("На счёт")), accSelect(to, a => ((to = a), linked.refresh())), linked]
       : [
           el("small", {}, T("Категория")),
           catSelect(cat, catsOf(o.type), T("Категория"), c => (cat = c)),
@@ -488,7 +495,7 @@ function confirmForm(o: Occurrence) {
             o,
             {
               amount: parseAmount(amount.value),
-              toAmount: o.type === TRF ? parseAmount(toAmount.value) : undefined,
+              toAmount: o.type === TRF ? linked.second() : undefined,
               date: date.value,
               acc,
               to: o.type === TRF ? to : undefined,
@@ -758,9 +765,7 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
     acc,
     to: type === TRF ? to : undefined,
     toAmount:
-      type === TRF && A[to] && A[acc] && A[to].cur !== A[acc].cur
-        ? parseAmount(f.toAmount.value)
-        : undefined,
+      type === TRF && A[to] && A[acc] && A[to].cur !== A[acc].cur ? linked.second() : undefined,
     cat: type === TRF ? undefined : cat,
     note: f.note.value,
     repeat: repeat(),
@@ -777,7 +782,17 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
       ? ""
       : describe(rp);
   };
+  const linked = linkedSums({
+    first: f.amount,
+    second: f.toAmount,
+    name: () => T("Зачислено"),
+    curs: () => {
+      const cur = A[acc]?.cur || "BYN";
+      return [cur, (type === TRF && A[to]?.cur) || cur];
+    },
+  });
   const render = () => {
+    linked.refresh();
     const wds = WD.map((n, i) => [String(i), n]);
     const parts = [
       el(
@@ -804,11 +819,7 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
       el("small", {}, type === TRF ? T("Со счёта") : T("Счёт")),
       accSelect(acc, a => ((acc = a), render())),
       ...(type === TRF
-        ? [
-            el("small", {}, T("На счёт")),
-            accSelect(to, a => ((to = a), render())),
-            A[to] && A[acc] && A[to].cur !== A[acc].cur ? f.toAmount : null,
-          ]
+        ? [el("small", {}, T("На счёт")), accSelect(to, a => ((to = a), render())), linked]
         : [
             el("small", {}, T("Категория")),
             catSelect(cat, catsOf(type), T("Категория"), c => (cat = c)),

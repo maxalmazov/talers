@@ -158,6 +158,7 @@ export function settings(v) {
     };
   v.append(
     ...[
+      S.edited === "accounts" ? late.accountTapCard() : null,
       card(
         el(
           "small",

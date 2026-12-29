@@ -1,3 +1,4 @@
+import { rateLine } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, uid } from "../core/util";
@@ -19,6 +20,7 @@ import {
   payableLoans,
   saveEntry,
   twoCurrencies,
+  linkRate,
   typedAmount,
 } from "../screens/entry";
 import { setOpenEntry } from "../screens/records";
@@ -111,6 +113,27 @@ function form(f, id: string | null, back = false, opened = false) {
     box.dataset.field = name;
     return box;
   };
+  const cents = (s: string, c: string) => sumTyped(s, c)?.cents || 0,
+    boxes: Partial<Record<"amt" | "toAmt", HTMLInputElement>> = {};
+  /* the sums and the rate that were not typed follow the one that was */
+  const follow = (name: "amt" | "toAmt" | "rate") => {
+    linkRate(f, name, cents);
+    for (const k of ["amt", "toAmt"] as const) if (k !== name && boxes[k]) boxes[k].value = f[k];
+    if (name !== "rate") rates?.show(f.rate);
+  };
+  /* between currencies the pennies of a rate stay, whatever the currency shows */
+  const settled = (s: string, c: string) => {
+    if (twoCurrencies(f) && typedAmount(s)) return asText(typedAmount(s));
+    const r = sumTyped(s, c);
+    return r && r.cents ? asText(r.cents) : s;
+  };
+  linkRate(f, undefined, cents);
+  const rates = twoCurrencies(f)
+    ? rateLine(A[f.acc].cur, A[f.to].cur, f.rate, r => {
+        f.rate = r;
+        follow("rate");
+      })
+    : null;
   const amount = (name: "amt" | "toAmt", label: string, cur: string) => {
     const worked = el("span", { class: "worked" }),
       input = el("input", {
@@ -129,14 +152,15 @@ function form(f, id: string | null, back = false, opened = false) {
     input.oninput = () => {
       f[name] = input.value;
       errors[name].hidden = true;
+      if (rates) follow(name);
       hint();
       paintInterest();
     };
     input.onblur = () => {
-      const s = sumTyped(input.value, cur);
-      if (s && s.cents) f[name] = input.value = asText(s.cents);
+      f[name] = input.value = settled(input.value, cur);
       hint();
     };
+    boxes[name] = input;
     hint();
     return field(
       name,
@@ -460,6 +484,7 @@ function form(f, id: string | null, back = false, opened = false) {
     half,
     amount("amt", T("Сумма"), cur),
     twoCurrencies(f) ? amount("toAmt", T("Зачислено"), A[f.to].cur) : null,
+    rates ? field("rate", T("Курс"), true, rates) : null,
     type,
     category,
     from,
@@ -473,9 +498,8 @@ function form(f, id: string | null, back = false, opened = false) {
   );
   const submit = (more: boolean) => {
     for (const k of ["amt", "toAmt"] as const) {
-      const c = k === "amt" ? cur : A[f.to]?.cur || cur,
-        s = sumTyped(String(f[k] || ""), c);
-      f[k] = s && s.cents ? asText(s.cents) : f[k];
+      const c = k === "amt" ? cur : A[f.to]?.cur || cur;
+      f[k] = settled(String(f[k] || ""), c);
     }
     Object.values(errors).forEach(x => (x.hidden = true));
     const r = saveEntry({ ...f }, id);

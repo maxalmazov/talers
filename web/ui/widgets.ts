@@ -15,6 +15,7 @@ import {
   num,
   root,
   creditText,
+  creditSide,
   credit,
 } from "../core/model";
 import { accIds, sum } from "../core/period";
@@ -331,7 +332,7 @@ export function creditBar(a: Account, raw?: number) {
 }
 /** The same in one line, for tables. */
 export const creditNote = (a: Account, raw?: number) => {
-  const t = creditText(a, raw);
+  const t = creditSide(a, raw);
   return t ? el("small", {}, " · " + t) : null;
 };
 /** Deletes a record after asking; of a loan payment made of two, one or both. */

@@ -5,11 +5,15 @@ import { S, db } from "../core/model";
 import { card, closePop, dialog, el, popup, toast } from "../ui/dom";
 import { curName, sym } from "../core/currency";
 import { save } from "./storage";
+import { keepRate, typedRate } from "../ui/rate-line";
 import { exportFile } from "./moneymanager";
 
 provide({
   get dec() {
     return dec;
+  },
+  get ratesCard() {
+    return ratesCard;
   },
 });
 
@@ -185,81 +189,114 @@ export function bankRates() {
   }
   return out;
 }
-export function rateSettings(v) {
-  loadRates(false);
+/** Every currency's rate: typed by hand or taken from a bank. In the general settings and on its own page. */
+export function ratesCard() {
   const all = bankRates(),
     curs = Object.keys(db.cur).filter(c => c !== "BYN");
-  v.append(
-    card(
-      el("h2", {}, T("Сколько Br за 1 единицу валюты")),
-      ...curs.flatMap(c => {
-        const i = el("input", { inputMode: "decimal", value: db.rates[c] ?? "" });
-        i.onchange = () => {
-          const n = dec(i.value);
-          if (n > 0) {
-            db.rates[c] = n;
-            save();
-          } else i.value = db.rates[c] ?? "";
-        };
-        const l = all[c] || [];
-        return [
-          el("small", {}, curName(c) + ", " + db.cur[c].sym),
-          i,
-          all[c]
-            ? el(
-                "button",
-                {
-                  class: "link",
-                  style: "display:block;margin:-6px 0 12px",
-                  onclick: () => {
-                    if (!l.length) {
-                      loadRates(true);
-                      return dialog(T("Курсы ещё не загружены"));
-                    }
-                    popup(
-                      el(
-                        "div",
-                        { class: "options" },
-                        ...l.map(([n, val]) =>
-                          el(
-                            "button",
-                            {
-                              type: "button",
-                              class: "rate-option",
-                              onclick: () => {
-                                db.rates[c] = Math.round(val * 1e6) / 1e6;
-                                save();
-                                closePop();
-                                late.draw();
-                              },
-                            },
-                            el("span", {}, n),
-                            el("b", {}, val.toFixed(c === "RUB" ? 6 : 4) + " Br")
-                          )
-                        )
-                      )
-                    );
-                  },
-                },
-                T("Выбрать из банков")
-              )
-            : null,
-        ];
+  const row = (c: string) => {
+    const nominal = db.rates[c] && db.rates[c] < 0.1 ? 100 : 1,
+      shown = () =>
+        db.rates[c] ? String(+(db.rates[c] * nominal).toPrecision(8)).replace(".", ",") : "",
+      i = el("input", {
+        inputMode: "decimal",
+        autocomplete: "off",
+        value: shown(),
+        ariaLabel: T("Курс") + ", " + curName(c),
       }),
+      from = el("small", {}),
+      tell = () => {
+        const x = db.rateBy?.[c];
+        from.textContent =
+          curName(c) +
+          (x ? " · " + (x.by || T("введён вручную")) + ", " + ru(iso(new Date(x.at))) : "");
+      };
+    i.onchange = () => {
+      const n = typedRate(i.value);
+      if (!n) {
+        i.value = shown();
+        return toast(T("Введите курс"));
+      }
+      keepRate(c, n / nominal);
+      tell();
+      toast(T("Курс сохранён"));
+    };
+    tell();
+    const l = all[c] || [];
+    return el(
+      "div",
+      { class: "rate-line" },
+      from,
       el(
-        "button",
-        {
-          class: "sec",
-          onclick: () => {
-            if (!native || !native.fetchRates) return toast(T("Только на телефоне"));
-            loadRates(true);
-            late.draw();
-          },
+        "label",
+        { class: "row" },
+        el("span", {}, nominal + " " + sym(c) + " ="),
+        i,
+        el("span", {}, sym("BYN"))
+      ),
+      all[c]
+        ? el(
+            "button",
+            {
+              type: "button",
+              class: "link",
+              onclick: () => {
+                if (!l.length) {
+                  loadRates(true);
+                  return dialog(T("Курсы ещё не загружены"));
+                }
+                popup(
+                  el(
+                    "div",
+                    { class: "options" },
+                    ...l.map(([n, val]) =>
+                      el(
+                        "button",
+                        {
+                          type: "button",
+                          class: "rate-option",
+                          onclick: () => {
+                            keepRate(c, Math.round(val * 1e6) / 1e6, n);
+                            closePop();
+                            late.draw();
+                          },
+                        },
+                        el("span", {}, n),
+                        el("b", {}, val.toFixed(c === "RUB" ? 6 : 4) + " Br")
+                      )
+                    )
+                  )
+                );
+              },
+            },
+            T("Выбрать из банков")
+          )
+        : null
+    );
+  };
+  return card(
+    el("h2", {}, T("Курсы для пересчёта")),
+    el("small", {}, T("Введите свой курс или возьмите у банка. Он действует во всём приложении.")),
+    ...curs.map(row)
+  );
+}
+export function rateSettings(v) {
+  loadRates(false);
+  const box = ratesCard();
+  box.append(
+    el(
+      "button",
+      {
+        class: "sec",
+        onclick: () => {
+          if (!native || !native.fetchRates) return toast(T("Только на телефоне"));
+          loadRates(true);
+          late.draw();
         },
-        T("Загрузить курсы")
-      )
+      },
+      T("Загрузить курсы")
     )
   );
+  v.append(box);
 }
 export function ratesBlock() {
   loadRates(false);
@@ -294,10 +331,12 @@ export function ratesBlock() {
             {
               class: "link",
               onclick: () => {
-                db.rates.USD = d.usd;
-                db.rates.RUB = d.rub / 100;
-                if (d.eur) db.rates.EUR = d.eur;
-                save();
+                for (const [c, r] of [
+                  ["USD", d.usd],
+                  ["RUB", d.rub / 100],
+                  ["EUR", d.eur],
+                ] as [string, number][])
+                  if (r) keepRate(c, r, T("Нацбанк"));
                 toast(T("Курсы обновлены"));
                 late.draw();
               },

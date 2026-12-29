@@ -34,6 +34,7 @@ export const SETTING_KEYS = [
   "capView",
   "capAccs",
   "capMonth",
+  "accTap",
   "pc",
   "hide",
   "model",

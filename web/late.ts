@@ -19,6 +19,10 @@ export interface Late {
   computerReminder: typeof import("./screens/payments").computerReminder;
   paymentsScreen: typeof import("./screens/payments").paymentsScreen;
   syncReminders: typeof import("./screens/payments").syncReminders;
+  yearLine: typeof import("./screens/account-view").yearLine;
+  accountTapCard: typeof import("./screens/account-view").accountTapCard;
+  tapAccount: typeof import("./screens/account-view").tapAccount;
+  ratesCard: typeof import("./data/rates").ratesCard;
   accountPlan: typeof import("./screens/account-plans").accountPlan;
   hasPlan: typeof import("./screens/account-plans").hasPlan;
   accountNotes: typeof import("./screens/account-plans").accountNotes;

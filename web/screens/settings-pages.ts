@@ -73,6 +73,7 @@ export function generalSettings(v) {
       el("small", {}, T("Если в месяце меньше дней, он начнётся в последний день."))
     )
   );
+  v.append(late.ratesCard());
 }
 export function calendarSettings(v) {
   v.append(

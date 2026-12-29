@@ -1,3 +1,4 @@
+import { atRate, rateLine, rateOf } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { EXP, TRF, ru, uid } from "../core/util";
@@ -270,6 +271,8 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
   let charged: number | undefined =
     old && A[st.acc].cur !== l.cur ? parts.reduce((s, x) => s + x.amt, 0) : undefined;
 
+  let chargedTyped = charged !== undefined,
+    rate: number | undefined;
   const paint = () => {
     const boxes = {} as Record<Part, HTMLInputElement>;
     const shown = (k: number) => (Number.isNaN(k) ? "" : String(k / 100).replace(".", ","));
@@ -332,6 +335,10 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       tell();
     };
     const tell = () => {
+      if (rates && !chargedTyped) {
+        charged = whole() > 0 ? atRate(whole(), l.cur, debitCur, rate) : undefined;
+        debit.value = charged ? shown(charged) : "";
+      }
       hint.textContent = plan.date
         ? T("По графику на {date}: тело {body}, проценты {interest}.", {
             date: ru(plan.date),
@@ -403,7 +410,21 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         placeholder: T("по текущему курсу"),
         ariaLabel: T("Списано со счёта"),
       });
-    debit.oninput = () => (charged = debit.value.trim() ? parseAmount(debit.value) : undefined);
+    const whole = () => sums.body + sums.interest + (st.fine || 0),
+      debitCur = A[st.acc]?.cur || l.cur;
+    /* by the rate until the sum taken from the account is typed, then the rate follows it */
+    const rates = foreign
+      ? rateLine(debitCur, l.cur, charged ? rateOf(charged, whole(), debitCur, l.cur) : rate, r => {
+          rate = r;
+          chargedTyped = false;
+          tell();
+        })
+      : null;
+    debit.oninput = () => {
+      charged = debit.value.trim() ? parseAmount(debit.value) : undefined;
+      chargedTyped = charged !== undefined;
+      if (charged! > 0 && whole() > 0) rates?.show(rateOf(charged!, whole(), debitCur, l.cur));
+    };
     const fine = el("input", {
       inputMode: "decimal",
       autocomplete: "off",
@@ -466,7 +487,8 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       el("small", {}, T("Со счёта")),
       accSelect(st.acc, a => {
         st.acc = a;
-        charged = undefined;
+        charged = rate = undefined;
+        chargedTyped = false;
         paint();
       }),
       el(
@@ -507,6 +529,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
             ),
           ]),
       foreign ? field(T("Списано со счёта") + ", " + sym(A[st.acc].cur), debit) : null,
+      rates,
       el("small", {}, T("Категория процентов")),
       catSelect(st.cat, catsOf(EXP), T("Категория процентов"), c => {
         st.cat = c;

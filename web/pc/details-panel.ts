@@ -247,6 +247,8 @@ export function accountPanel(id: string) {
             ]
         ),
       ]),
+      el("h3", {}, T("Баланс за год")),
+      late.yearLine(a),
       el("h3", {}, T("Последние записи")),
       el(
         "div",

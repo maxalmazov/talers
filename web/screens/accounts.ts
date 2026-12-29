@@ -14,13 +14,7 @@ export function accountsScreen(v) {
         "div",
         {
           class: "row item tap",
-          onclick: () => {
-            S.acc = a.id;
-            S.mode = "month";
-            S.tab = "records";
-            S.sub = "days";
-            late.draw();
-          },
+          onclick: () => late.tapAccount(a),
         },
         el("div", { class: "grow" }, a.name, creditBar(a, b[a.id]), note(a)),
         el(

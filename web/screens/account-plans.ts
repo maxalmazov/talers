@@ -47,7 +47,9 @@ import {
   instalmentState,
   instalments,
   noteGain,
+  moveOwe,
   oweAccount,
+  usualOweAccount,
   oweBack,
   oweLeft,
   owes,
@@ -57,6 +59,7 @@ import {
   writeRecord,
 } from "../core/accountplans";
 import { save } from "../data/storage";
+import { linkedSums } from "../ui/rate-line";
 import {
   card,
   closeSheet,
@@ -175,31 +178,56 @@ interface PayWindow {
   income?: boolean;
   cat?: string;
   note: string;
+  /** the other account of the transfer, when it is not known yet */
+  debt?: string;
+  /** what will be left after this sum */
+  after?: (sum: number) => string;
   back: () => void;
   /** writes it down; returns what is wrong, or "" */
-  pay: (p: { sum: number; date: string; acc: string; cat: string }) => string;
+  pay: (p: {
+    sum: number;
+    /** the same in the currency of `acc` */
+    own: number;
+    date: string;
+    acc: string;
+    cat: string;
+    debt: string;
+  }) => string;
 }
 function payWindow(o: PayWindow) {
   const sum = amount(o.sum, T("Сумма")),
     date = dateField(today),
+    rest = el("b", { class: "pay-rest", role: "status" }),
     note = el("p", { class: "plan-note", role: "status" });
   if (o.fixed) sum.readOnly = true;
   let from = o.acc && A[o.acc] && !A[o.acc].gone ? o.acc : "",
-    cat = o.cat || "";
+    cat = o.cat || "",
+    debt = o.debt || "";
+  const other =
+    o.debt === undefined
+      ? null
+      : pickField(
+          T("Счёт долга"),
+          accSelect(debt, (v: string) => (debt = v))
+        );
   const tell = () => {
-    note.textContent = !from
-      ? T("Без записи: платёж отметится, балансы не изменятся.")
-      : A[from].cur !== o.cur
-        ? T("По курсу приложения: {sum}", {
-            sum: money(exchange(typedAmount(sum.value), o.cur, A[from].cur), A[from].cur),
-          })
-        : o.note;
+    if (other) other.hidden = !from;
+    note.textContent = !from ? T("Без записи: платёж отметится, балансы не изменятся.") : o.note;
+    rest.textContent = o.after ? o.after(typedAmount(sum.value)) : "";
   };
-  sum.oninput = tell;
+  const linked = linkedSums({
+    first: sum,
+    second: amount(undefined, T("Сумма по счёту")),
+    name: () => (o.accName === T("На счёт") ? T("Зачислено") : T("Списано со счёта")),
+    curs: () => [o.cur, from ? A[from].cur : o.cur],
+    fixRate: !o.fixed,
+    changed: () => tell(),
+  });
   const acc = accSelect(
     from,
     (v: string) => {
       from = v;
+      linked.refresh();
       tell();
     },
     { all: true, empty: T("Без записи") }
@@ -208,7 +236,10 @@ function payWindow(o: PayWindow) {
   sheet(
     o.title,
     field(T("Сумма") + ", " + sym(o.cur), sum),
+    rest,
     pickField(o.accName, acc),
+    linked,
+    other,
     o.income
       ? pickField(
           T("Категория"),
@@ -222,7 +253,11 @@ function payWindow(o: PayWindow) {
       if (!k) return toast(T(WRONG_SUM));
       if (from && (o.not || []).includes(from)) return toast(T("Выберите два разных счёта"));
       if (from && o.income && !cat) return toast(T("Выберите категорию"));
-      const why = o.pay({ sum: k, date: date.value || today, acc: from, cat });
+      if (from && other && !debt) return toast(T("Выберите счёт долга"));
+      if (from && from === debt) return toast(T("Выберите два разных счёта"));
+      const own = linked.second() ?? k;
+      if (!own) return toast(T(WRONG_SUM));
+      const why = o.pay({ sum: k, own, date: date.value || today, acc: from, cat, debt });
       if (why) return toast(why);
       stored();
       o.back();
@@ -231,16 +266,20 @@ function payWindow(o: PayWindow) {
   );
 }
 /** A transfer of a sum named in some currency, the two sides by the app's rates. */
-const transfer = (from: string, to: string, sum: number, cur: string, date: string, note: string) =>
-  writeRecord({
-    type: TRF,
-    date,
-    acc: from,
-    to,
-    amt: exchange(sum, cur, A[from].cur),
-    toAmt: exchange(sum, cur, A[to].cur),
-    note,
-  });
+const transfer = (
+  from: string,
+  to: string,
+  sum: number,
+  cur: string,
+  date: string,
+  note: string,
+  /** what is known of one of the accounts: its sum in its own currency */
+  known: { acc: string; own: number }
+) => {
+  const side = (id: string) =>
+    A[id].cur === A[known.acc].cur ? known.own : exchange(sum, cur, A[id].cur);
+  return writeRecord({ type: TRF, date, acc: from, to, amt: side(from), toAmt: side(to), note });
+};
 
 /* ---------- instalments and the grace period ---------- */
 
@@ -258,7 +297,7 @@ function payPart(a: Account, p: Instalment, k: number, back: () => void) {
     back,
     pay: x => {
       if (x.acc) {
-        const w = transfer(x.acc, a.id, x.sum, a.cur, x.date, p.name);
+        const w = transfer(x.acc, a.id, x.sum, a.cur, x.date, p.name, x);
         if (w.error) return w.error;
         p.paid[k] = w.id!;
         a.payFrom = x.acc;
@@ -547,7 +586,7 @@ function payGrace(a: Account, sum: number, back: () => void) {
     back,
     pay: x => {
       if (!x.acc) return T("Выберите счёт");
-      const w = transfer(x.acc, a.id, x.sum, a.cur, x.date, "");
+      const w = transfer(x.acc, a.id, x.sum, a.cur, x.date, "", x);
       if (w.error) return w.error;
       a.payFrom = x.acc;
       return "";
@@ -666,7 +705,7 @@ function payDeposit(a: Account, day: string, sum: number, back: () => void) {
           type: INC,
           date: x.date === today && day < today ? day : x.date,
           acc: x.acc,
-          amt: exchange(x.sum, a.cur, A[x.acc].cur),
+          amt: x.own,
           cat: x.cat,
           note: a.name,
         });
@@ -1023,24 +1062,37 @@ function investPlan(a: Account): (HTMLElement | null)[] {
 /* ---------- debts between people ---------- */
 
 function payOwe(o: Owe, back: () => void) {
+  const kept = oweAccount(o);
   payWindow({
     title: (o.mine ? T("Вернуть долг") : T("Мне вернули")) + " · " + o.who,
     sum: oweLeft(o),
     cur: o.cur,
-    acc: o.acc ? o.from : "",
+    acc: kept ? o.from : "",
+    debt: kept ? undefined : usualOweAccount(),
     accName: o.mine ? T("Со счёта") : T("На счёт"),
-    not: o.acc ? [o.acc] : [],
+    not: kept ? [kept] : [],
     note: T("Запишется перевод между счётом и долгом."),
+    after: k => {
+      const rest = oweLeft(o) - k;
+      return !k
+        ? ""
+        : rest > 0
+          ? T("Останется вернуть: {sum}", { sum: money(rest, o.cur) })
+          : rest < 0
+            ? T("Больше, чем осталось вернуть")
+            : T("Долг будет возвращён полностью");
+    },
     back,
     pay: x => {
       if (x.sum > oweLeft(o)) return T("Больше, чем осталось вернуть");
       let tx: string | undefined;
       if (x.acc) {
-        const debt = o.acc && A[o.acc] && !A[o.acc].gone ? o.acc : (o.acc = oweAccount(o.cur)),
+        const debt = kept || x.debt,
           w = o.mine
-            ? transfer(x.acc, debt, x.sum, o.cur, x.date, o.who)
-            : transfer(debt, x.acc, x.sum, o.cur, x.date, o.who);
+            ? transfer(x.acc, debt, x.sum, o.cur, x.date, o.who, x)
+            : transfer(debt, x.acc, x.sum, o.cur, x.date, o.who, x);
         if (w.error) return w.error;
+        o.acc = debt;
         tx = w.id;
       }
       o.back.push({ id: uid(), date: x.date, sum: x.sum, ...(tx ? { tx } : {}) });
@@ -1048,10 +1100,20 @@ function payOwe(o: Owe, back: () => void) {
     },
   });
 }
+const returned = (o: Owe) => oweBack(o).reduce((s, b) => s + b.sum, 0);
+const historyRow = (date: string, name: string, sum: number, cur: string) =>
+  el(
+    "div",
+    { class: "row item" },
+    el("div", { class: "grow" }, ru(date), el("small", {}, name)),
+    el("span", { class: "sum" }, money(sum, cur))
+  );
 export function oweSheet(o: Owe) {
   const left = oweLeft(o),
     again = () => oweSheet(o),
-    back = oweBack(o);
+    back = oweBack(o).sort((a, b) => a.date.localeCompare(b.date)),
+    restAfter = (id: string) =>
+      o.sum - back.slice(0, back.findIndex(b => b.id === id) + 1).reduce((s, b) => s + b.sum, 0);
   sheet(
     o.who,
     pairs(
@@ -1059,7 +1121,9 @@ export function oweSheet(o: Owe) {
         [
           [o.mine ? T("Я должен") : T("Мне должны"), money(left, o.cur)],
           [T("Сумма долга"), money(o.sum, o.cur)],
+          [T("Возвращено"), back.length ? money(returned(o), o.cur) : ""],
           [T("Дата"), ru(o.date)],
+          [T("Счёт долга"), oweAccount(o) ? aname(oweAccount(o)) : ""],
           [T("Вернуть до"), o.due ? ru(o.due) : ""],
           [T("Комментарий"), o.note || ""],
         ] as [string, string][]
@@ -1070,7 +1134,8 @@ export function oweSheet(o: Owe) {
       : el("p", { class: "plan-note" }, o.closed ? T("Долг прощён") : "✓ " + T("Возвращён")),
     ...(back.length
       ? [
-          el("h3", {}, T("Возвраты")),
+          el("h3", {}, T("История")),
+          historyRow(o.date, o.mine ? T("Взято в долг") : T("Дано в долг"), o.sum, o.cur),
           ...back.map(b =>
             el(
               "div",
@@ -1079,9 +1144,14 @@ export function oweSheet(o: Owe) {
                 "div",
                 { class: "grow" },
                 ru(b.date),
-                b.tx ? null : el("small", {}, T("Без записи"))
+                el(
+                  "small",
+                  {},
+                  T("осталось {sum}", { sum: money(restAfter(b.id), o.cur) }) +
+                    (b.tx ? "" : " · " + T("Без записи"))
+                )
               ),
-              el("span", { class: "sum" }, money(b.sum, o.cur)),
+              el("span", { class: "sum" }, "−" + money(b.sum, o.cur)),
               button("link", T("Отменить"), () => {
                 const x = b.tx && db.tx.find(t => t.id === b.tx),
                   undo = () => {
@@ -1101,22 +1171,28 @@ export function oweSheet(o: Owe) {
         ? button("sec", o.mine ? T("Мне простили") : T("Простить"), () =>
             confirmBox(T("Закрыть долг без возврата: {sum}?", { sum: money(left, o.cur) }), () => {
               /* what stays on the debt account goes away with a correction */
-              if (o.acc && A[o.acc] && o.tx && db.tx.some(x => x.id === o.tx))
-                db.tx.push(
-                  makeRecord({
+              if (o.acc && A[o.acc] && o.tx && db.tx.some(x => x.id === o.tx)) {
+                const rest = exchange(left, o.cur, A[o.acc].cur),
+                  x = makeRecord({
                     type: ADJ,
                     date: today,
                     acc: o.acc,
-                    amt: o.mine ? left : -left,
+                    amt: o.mine ? rest : -rest,
                     note: T("Долг прощён") + ": " + o.who,
-                  })
-                );
+                  });
+                db.tx.push(x);
+                o.closedTx = x.id;
+              }
               o.closed = today;
               stored();
               again();
             })
           )
-        : null
+        : button("sec", o.archived ? T("Вернуть из архива") : T("В архив"), () => {
+            o.archived ? delete o.archived : (o.archived = today);
+            stored();
+            again();
+          })
     ),
     button("sec out", T("Удалить"), () =>
       confirmBox(T("Удалить долг «{name}» из списка? Записи останутся.", { name: o.who }), () => {
@@ -1130,7 +1206,6 @@ export function oweSheet(o: Owe) {
 export function oweForm(o?: Owe) {
   const who = typing(o?.who || "", { maxLength: 60, placeholder: T("Имя") }),
     sum = amount(o?.sum, T("Сумма")),
-    cur = currencySelect(),
     note = typing(o?.note || "", { maxLength: 200 }),
     date = dateField(o?.date || today),
     due = dateField(o?.due || ""),
@@ -1139,12 +1214,41 @@ export function oweForm(o?: Owe) {
     set = !!o?.tx,
     hint = el("p", { class: "plan-note", role: "status" });
   let mine = o ? o.mine : false,
-    from: string = db.lastAcc && A[db.lastAcc] && !A[db.lastAcc].gone ? db.lastAcc : "";
+    from: string = db.lastAcc && A[db.lastAcc] && !A[db.lastAcc].gone ? db.lastAcc : "",
+    debt = o ? oweAccount(o) : usualOweAccount(),
+    curChosen = false;
+  /* the debt is in the currency of the money given, until another one is chosen */
+  const cur: any = currencySelect((from && A[from].cur) || "BYN", () => {
+    curChosen = true;
+    linked.refresh();
+  });
+  const linked = linkedSums({
+    first: sum,
+    second: amount(undefined, T("Сумма по счёту")),
+    name: () => (mine ? T("Деньги пришли на счёт") : T("Деньги ушли со счёта")),
+    curs: () => [cur.cur, !o && from ? A[from].cur : cur.cur],
+  });
+  const debtField = pickField(
+    T("Счёт долга"),
+    accSelect(debt, (v: string) => {
+      debt = v;
+      tell();
+    })
+  );
   const accName = el("small", {}),
     tell = () => {
       accName.textContent = mine ? T("Деньги пришли на счёт") : T("Деньги ушли со счёта");
+      /* a debt without records has no account to choose */
+      debtField.hidden = o ? !oweAccount(o) : !from;
       hint.textContent = from
-        ? T("Запишется перевод на счёт «Долги людям»: это не расход и не доход.")
+        ? debt
+          ? T("Запишется перевод между счетами «{a}» и «{b}»: это не расход и не доход.", {
+              a: A[mine ? debt : from].name,
+              b: A[mine ? from : debt].name,
+            })
+          : T(
+              "Выберите счёт, на котором будет числиться долг. Новый счёт можно добавить в настройках счетов."
+            )
         : T("Без записи: балансы не изменятся, долг будет только в списке.");
     };
   tell();
@@ -1180,23 +1284,33 @@ export function oweForm(o?: Owe) {
             from,
             (v: string) => {
               from = v;
+              if (v && !curChosen) cur.set(A[v].cur);
+              linked.refresh();
               tell();
             },
             { all: true, empty: T("Без записи") }
           )
         ),
+    o ? null : linked,
+    debtField,
     o ? null : hint,
     button("main", T("Сохранить"), () => {
       const k = set ? o!.sum : typedAmount(sum.value),
         r = reminded(remind);
       if (!who.value.trim()) return toast(T("Введите имя"));
       if (!k) return toast(T(WRONG_SUM));
+      if (!o && from && !debt) return toast(T("Выберите счёт долга"));
+      if (!o && from && debt === from) return toast(T("Выберите два разных счёта"));
+      if (o && debt) {
+        const why = moveOwe(o, debt);
+        if (why) return toast(why);
+      }
       const made: Owe = o || {
         id: uid(),
         who: "",
         mine,
         sum: k,
-        cur: (cur as any).cur || "BYN",
+        cur: cur.cur || "BYN",
         date: today,
         back: [],
       };
@@ -1209,11 +1323,10 @@ export function oweForm(o?: Owe) {
       note.value.trim() ? (made.note = note.value.trim()) : delete made.note;
       if (!o) {
         if (from) {
-          const debt = oweAccount(made.cur);
-          if (debt === from) return toast(T("Выберите два разных счёта"));
-          const w = mine
-            ? transfer(debt, from, k, made.cur, made.date, made.who)
-            : transfer(from, debt, k, made.cur, made.date, made.who);
+          const known = { acc: from, own: linked.second() ?? k },
+            w = mine
+              ? transfer(debt, from, k, made.cur, made.date, made.who, known)
+              : transfer(from, debt, k, made.cur, made.date, made.who, known);
           if (w.error) return toast(w.error);
           Object.assign(made, { acc: debt, from, tx: w.id });
         }
@@ -1225,49 +1338,76 @@ export function oweForm(o?: Owe) {
     o ? button("sec", T("Назад"), () => oweSheet(o)) : null
   );
 }
-/** Debts between people, on the loans screen. */
+/** A debt in a list: what is left, and how much of it has come back. */
+const oweLine = (o: Owe) => {
+  const left = oweLeft(o),
+    back = returned(o);
+  return el(
+    "div",
+    { class: "row item tap", onclick: () => oweSheet(o) },
+    el(
+      "div",
+      { class: "grow" },
+      o.who,
+      el(
+        "small",
+        { class: o.due && o.due < today && left ? "out" : "" },
+        (o.mine ? T("Я должен") : T("Мне должны")) +
+          (o.due && left ? " · " + T("до {date}", { date: ru(o.due) }) : "")
+      ),
+      left && back
+        ? el(
+            "small",
+            {},
+            T("возвращено {back} из {sum}", { back: money(back, o.cur), sum: money(o.sum, o.cur) })
+          )
+        : null,
+      left ? null : el("small", {}, "✓ " + (o.closed ? T("Долг прощён") : T("Возвращён")))
+    ),
+    el(
+      "div",
+      { class: "sum " + (left ? (o.mine ? "out" : "in") : "") },
+      money(left || o.sum, o.cur)
+    )
+  );
+};
+/** Paid debts that were put away. A debt with something left is never here. */
+const archived = () =>
+  owes()
+    .filter(o => o.archived && !oweLeft(o))
+    .sort((a, b) => b.date.localeCompare(a.date));
+function archiveSheet() {
+  sheet(
+    T("Архив долгов"),
+    archived().length
+      ? el("div", {}, ...archived().map(oweLine))
+      : el("p", { class: "plan-note" }, T("Архив пуст.")),
+    button("sec", T("Закрыть"), closeSheet)
+  );
+}
+/** Debts between people, on the loans screen. Paid ones stay until the user puts them away. */
 export function owesCard() {
   const all = owes(),
     open = all
       .filter(o => oweLeft(o) > 0)
       .sort((a, b) => (a.due || "9").localeCompare(b.due || "9")),
-    done = all.filter(o => !oweLeft(o));
-  const line = (o: Owe) =>
-    el(
-      "div",
-      { class: "row item tap", onclick: () => oweSheet(o) },
-      el(
-        "div",
-        { class: "grow" },
-        o.who,
-        el(
-          "small",
-          { class: o.due && o.due < today && oweLeft(o) ? "out" : "" },
-          (o.mine ? T("Я должен") : T("Мне должны")) +
-            (o.due && oweLeft(o) ? " · " + T("до {date}", { date: ru(o.due) }) : "")
-        )
-      ),
-      el(
-        "div",
-        { class: "sum " + (oweLeft(o) ? (o.mine ? "out" : "in") : "") },
-        oweLeft(o) ? money(oweLeft(o), o.cur) : "✓"
-      )
-    );
+    done = all.filter(o => !oweLeft(o) && !o.archived),
+    old = archived().length;
   return card(
     el("h2", {}, T("Долги людям")),
-    open.length
+    open.length || done.length
       ? null
       : el("p", { class: "plan-note" }, T("Кто кому должен, сколько и до какого числа.")),
-    ...open.map(line),
+    ...open.map(oweLine),
+    ...done.map(oweLine),
     done.length
-      ? el(
-          "details",
-          {},
-          el("summary", {}, T("Возвращённые") + " · " + done.length),
-          ...done.map(line)
-        )
+      ? button("link", T("Убрать возвращённые в архив"), () => {
+          for (const o of done) o.archived = today;
+          stored();
+        })
       : null,
-    button("sec", T("＋ Новый долг"), () => oweForm())
+    button("sec", T("＋ Новый долг"), () => oweForm()),
+    old ? button("sec", T("Архив") + " · " + old, archiveSheet) : null
   );
 }
 

@@ -108,16 +108,52 @@ with sync_playwright() as p:
 
     # ---- debts between people
     g.evaluate("S.tab='loans';S.loan='';draw()"); assert "Долги людям" in main(); g.locator("main button", has_text="Новый долг").click()
-    g.locator("#sheet input").nth(0).fill("Саша"); lab("Сумма").fill("300"); assert "Деньги ушли со счёта" in sheet(); shot("owe_form"); was = bal("card")
-    btn("Сохранить"); debt = g.evaluate("db.owes[0].acc"); assert "300,00 Br" in sheet() and bal("card") == was - 30000 and bal(debt) == 30000
+    g.locator("#sheet input").nth(0).fill("Саша"); lab("Сумма").fill("300"); assert "Деньги ушли со счёта" in sheet(); was = bal("card")
+    # no account is made: the user chooses one
+    n = g.evaluate("db.accounts.length"); btn("Сохранить"); assert "Выберите счёт долга" in g.inner_text("#toast") and g.evaluate("db.owes.length") == 0 and bal("card") == was
+    choose(g.locator("#sheet .pick").last, "Моя карта"); btn("Сохранить"); assert g.evaluate("db.owes.length") == 0, "the same account twice"
+    choose(g.locator("#sheet .pick").last, "Текущий"); assert "«Моя карта» и «Текущий»" in sheet(), sheet(); shot("owe_form")
+    btn("Сохранить"); debt = g.evaluate("db.owes[0].acc"); assert debt == "main" and g.evaluate("db.accounts.length") == n; assert "300,00 Br" in sheet() and bal("card") == was - 30000 and bal(debt) == 30000
     btn("Мне вернули"); lab("Сумма").fill("400"); btn("Записать"); assert bal(debt) == 30000, "no more than is owed"
     lab("Сумма").fill("100"); btn("Записать"); assert "200,00 Br" in sheet() and bal(debt) == 20000 and bal("card") == was - 20000; shot("owe")
     g.locator("#sheet button", has_text="Простить").click(); g.locator("#pop button.main").click(); assert "Долг прощён" in sheet() and bal(debt) == 0
+    # to another account with everything recorded; an account the app once made goes away empty
+    total = bal("card"); g.evaluate("db.accounts.push({id:'auto',name:'Долги людям',group:'Loan',cur:'BYN',people:true}); index(); moveOwe(db.owes[0],'auto'); index()"); assert bal("main") == 0 and bal("auto") == 0 and g.evaluate("db.tx.filter(x => x.acc==='auto' || x.to==='auto').length") == 3
+    btn("Изменить"); choose(g.locator("#sheet .pick").last, "Моя карта"); btn("Сохранить"); assert g.evaluate("db.owes[0].acc") == "auto"
+    choose(g.locator("#sheet .pick").last, "Брокер"); btn("Сохранить"); assert g.evaluate("[db.owes[0].acc, !!A.auto.gone, oweBack(db.owes[0])[0].sum]") == ["inv", True, 10000] and bal("card") == total
+    assert g.evaluate("db.tx.find(x => x.id === db.owes[0].tx).toAmt") == 10000, "300 rubles are 100 dollars"
+    btn("Изменить"); choose(g.locator("#sheet .pick").last, "Текущий"); btn("Сохранить"); assert bal("main") == 0 and g.evaluate("usualOweAccount()") == "main"
     # my own, without records, with a date
     g.evaluate("closeSheet();oweForm()"); choose(g.locator("#sheet .pick").first, "Я должен"); g.locator("#sheet input").nth(0).fill("Мама"); lab("Сумма").fill("50")
     g.evaluate("""(() => { const d = [...document.querySelectorAll('#sheet .field')].find(x => x.textContent.startsWith('Вернуть до')).querySelector('button'); d.value = '2027-01-22' })()""")
-    choose(g.locator("#sheet .pick").last, "Без записи"); btn("Сохранить"); assert g.evaluate("[db.owes[1].mine, db.owes[1].tx ?? null, db.owes[1].due]") == [True, None, "2027-01-22"]
-    g.evaluate("closeSheet();draw()"); assert "Возвращённые · 1" in main(); shot("loans")
+    choose(g.locator("#sheet .field", has_text="Деньги пришли").locator(".pick"), "Без записи"); assert not g.locator("#sheet .field", has_text="Счёт долга").is_visible(); btn("Сохранить"); assert g.evaluate("[db.owes[1].mine, db.owes[1].tx ?? null, db.owes[1].due]") == [True, None, "2027-01-22"]
+    g.evaluate("closeSheet();draw()"); assert "✓ Долг прощён" in main(); shot("loans")
+
+    # ---- what a tap on an account opens, and its balance over a year
+    tap = lambda: (g.evaluate("closeSheet();S.tab='accounts';S.edited='';draw()"), g.locator("main .item.tap", has_text="Моя карта").first.click())
+    tap(); assert g.evaluate("[S.tab, S.acc]") == ["records", "card"], "as before until chosen"
+    def pick(name): g.evaluate("closeSheet();S.acc='';S.tab='settings';S.edited='accounts';draw()"); choose(g.locator("main .pick").first, name)
+    pick("Настройки счёта"); tap(); assert "Тип счёта" in sheet() and g.evaluate("S.tab") == "accounts"
+    pick("График баланса"); tap(); s = sheet(); assert "Баланс за год" in s and "Последние записи" not in s, s; g.clock.run_for(100); assert g.locator("#sheet canvas").count() == 1
+    y = g.evaluate(f"yearBalance({acc('card')})"); at = dict(zip(y["days"], y["values"]))
+    assert y["days"][0] == "2026-01-20" and y["days"][-1] == "2027-01-20" and len(y["days"]) == 366
+    assert at["2026-10-31"] is None and at["2026-11-01"] == 500000 and at["2026-11-30"] == 500000 and at["2026-12-01"] == 200000 and y["values"][-1] == bal("card"), y["values"][-30:]
+    y = g.evaluate(f"yearBalance({acc('part')})"); assert dict(zip(y["days"], y["values"]))["2026-12-10"] == 1000000 - 120000, "with a limit: what can be used"
+    y = g.evaluate(f"yearBalance({acc('inv')})"); assert y["values"][-2] == 100000 and y["values"][-1] == g.evaluate(f"shownBalance({acc('inv')}, balances().inv)"), "gains as they were known"
+    pick("Всё вместе"); tap(); s = sheet(); assert "Последние записи" in s and "Моя карта → Текущий" in s, s; shot("view")
+    g.locator("#sheet .item").first.click(); assert g.evaluate("S.tab") == "add" and g.evaluate("$('shade').hidden")
+    tap(); btn("Все записи счёта"); assert g.evaluate("[S.tab, S.acc]") == ["records", "card"]; tap(); btn("Настройки счёта"); assert "Тип счёта" in sheet()
+    assert g.evaluate("yearLine({id:'none',cur:'BYN'}).textContent") == "Записей нет"
+    # swiping goes a year back and forward, not past the first record or today
+    y = g.evaluate(f"yearBalance({acc('card')}, 1)"); assert y["days"][0] == "2025-01-20" and y["days"][-1] == "2026-01-20" and set(y["values"]) == {None}
+    g.evaluate("db.tx.unshift({id:'old',date:'2025-06-01',t:1,type:3,acc:'card',amt:7000,byn:7000,note:''}); index()"); g.evaluate("tapAccount(A.card)"); g.clock.run_for(100)
+    swipe = lambda dx: g.evaluate("""dx => { const n = document.querySelector('.year-line .box'), t = x => new Touch({identifier: 1, target: n, clientX: x, clientY: 300});
+        n.dispatchEvent(new TouchEvent('touchstart', {touches: [t(200)], changedTouches: [t(200)], bubbles: true})); n.dispatchEvent(new TouchEvent('touchend', {touches: [], changedTouches: [t(200 + dx)], bubbles: true})) }""", dx)
+    year = lambda: g.inner_text(".year-nav b"); assert year() == "20.01.2026 — 20.01.2027"
+    swipe(-120); assert year() == "20.01.2026 — 20.01.2027", "nothing after today"; swipe(30); assert year().startswith("20.01.2026"), "a small move is not a swipe"
+    swipe(120); assert year() == "20.01.2025 — 20.01.2026" and "70,00 Br" in sheet(); shot("year_before"); swipe(120); assert year().startswith("20.01.2025"), "nothing before the first record"
+    g.click(".year-nav [aria-label='Следующий год']"); assert year().startswith("20.01.2026"); swipe(120); swipe(-120); assert year().startswith("20.01.2026")
+    g.evaluate("db.tx.shift(); index(); closeSheet();S.acc=''")
 
     # ---- the calendar, the list, home, reminders, the forecast
     g.evaluate("S.tab='payments';S.payView='month';S.payDay='2027-01-22';draw()"); assert "Мама" in main() and "−50,00 Br" in main(); shot("calendar")

@@ -96,10 +96,16 @@ export function credit(a: Account, raw?: number): Credit | null {
   return { limit, left, debt: limit - left };
 }
 const minus = (v: number) => (v ? -v : 0);
-/** What an account shows as its balance: with a limit, the debt with a minus. */
-export function shownBalance(a: Account, raw?: number): number {
+/** What an account shows as its balance: with a limit, the money that can still be used, or the debt
+ *  with a minus when the user prefers it. */
+export function shownBalance(a: Account, raw?: number, day?: string): number {
   const c = credit(a, raw);
-  return c ? minus(c.debt) : (raw || 0) + gainThen(a);
+  return c && a.limitShow !== "debt" ? c.left : ownBalance(a, raw, day);
+}
+/** The user's own money on an account: borrowed money is none, what is used of a limit is a debt. */
+export function ownBalance(a: Account, raw?: number, day?: string): number {
+  const c = credit(a, raw);
+  return c ? minus(c.debt) : (raw || 0) + gainThen(a, day);
 }
 /** What an account adds to net worth, in its own currency. */
 export function worthOf(a: Account, raw?: number, day?: string): number {
@@ -115,6 +121,13 @@ export function creditText(a: Account, raw?: number): string {
   return c
     ? T("доступно {left} из {limit}", { left: money(c.left, a.cur), limit: money(c.limit, a.cur) })
     : "";
+}
+/** Of the debt and what is left, the one the balance does not say already. */
+export function creditSide(a: Account, raw?: number): string {
+  const c = credit(a, raw);
+  if (!c || a.limitShow === "debt") return creditText(a, raw);
+  const limit = T("лимит {sum}", { sum: money(c.limit, a.cur) });
+  return c.debt > 0 ? T("погасить {sum}", { sum: money(c.debt, a.cur) }) + " · " + limit : limit;
 }
 export const toByn = (v, a) => v * (db.rates[A[a].cur] || 1);
 /* State */

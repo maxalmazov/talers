@@ -60,6 +60,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   exports, the merge policy, the equality rules, checks on imported rows.
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
+- `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
 - `tests/charts_test.py`: the user's own charts, all categories or some put together, ring and circle.
 - `tests/goal_accounts_test.py`: a goal on several accounts and currencies, editing its history.
@@ -198,7 +199,7 @@ What protects what, honestly:
 An account of the type "Overdraft and instalments" may have a `limit`. `credit()` in `core/model.ts` turns the balance of
 its records into what is owed and what is left; `limitAs` says what that balance is: the debt with a minus (by default,
 zero means nothing owed) or `"left"`, the money still to be used (the whole limit means nothing owed). The app shows the
-debt (`shownBalance`) and counts `worthOf` in net worth: the debt with a minus, or with `limitCount: "left"` the money
+money available (`shownBalance`; the debt with a minus when `limitShow` is `"debt"`) and counts `worthOf` in net worth: the debt with a minus, or with `limitCount: "left"` the money
 available. For days before the account's first record it is worth nothing (`worthThen`). Borrowed money cannot be set
 aside for goals; the forecast warns when the limit runs out, not at zero. Without a limit, and for other types, nothing
 changes. Money Manager has no such fields: its files carry the records, not the limit.
@@ -219,12 +220,28 @@ Dates and sums are pure functions in `core/accountcalc.ts`; `core/accountplans.t
 - **Investments** (`hold`): the balance of the records is the money put in; the gain of the holdings over their purchase
   price is added to it in `shownBalance` and `worthOf`. `gains` notes the gain on the days it changed, so that net worth in
   the past does not move. A sale turns the gain into a balance correction. Prices are typed by the user.
-- **Debts between people**: with records they are transfers to and from an account of their own (`people`), one for each
-  currency; without records only a list.
+- **Debts between people**: with records they are transfers between the user's account and the account the user chose for
+  the debt (`acc`); without records only a list. `moveOwe` moves the records of a debt to another account. Accounts with
+  `people` were made by 1.0.60 itself; nothing makes them now.
 
 `dues(to)` gives everything not paid yet for the calendar, lists and reminders; the forecast takes those whose accounts
 are known. The types `Card` and `Debit Card` are shown as `Accounts` (`typeOf`), the stored name stays for Money Manager
 files. Those files have none of these fields: on import, accounts that are still there keep theirs (`ACC_OWN`).
+
+## A tap on an account (1.0.63)
+
+`db.accTap` says what `tapAccount` (`screens/account-view.ts`) opens: the records (default), `"settings"`, `"chart"` or
+`"all"`. `yearBalance` gives what the account showed at the end of each of the last 365 days, in its own currency; days
+before its first record are empty, records dated ahead are left out; a swipe or the arrows go a year back or forward. The computer's account panel has the same line.
+
+## Rates typed by hand (1.0.64)
+
+`ui/rate-line.ts` has the rate of a transfer between currencies. It is said in rubles for the foreign currency (for 100 of
+it when one is worth less than 0.1), otherwise for the dearer one. Two sums and a rate stay together: the first sum or the
+rate works out the second, the second works out the rate (`linkedSums`, `linkRate` for the record forms); when a debt is
+paid back the rate stays and the sum of the debt follows. The rate itself is not stored, a transfer has its two sums.
+`keepRate` changes the app's rate and notes in `db.rateBy` whether it came from a bank or by hand. A paid debt leaves
+the list only by `archived`; it comes back when one of its repayments is undone.
 
 ## Parts of a chart (1.0.58)
 

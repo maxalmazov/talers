@@ -153,7 +153,8 @@ export function currencySettings(v) {
     el("button", { class: "main", onclick: () => currencySheet(null) }, T("＋ Новая валюта"))
   );
 }
-export function currencySelect() {
+/** `box.set` chooses a currency from outside; `on` hears only the user. */
+export function currencySelect(start = "BYN", on?: (c: string) => void) {
   const box = el("div", {});
   const make = v => {
     const s = select(
@@ -166,12 +167,16 @@ export function currencySelect() {
         if (val === "+") {
           make(box.cur);
           currencySheet(null, id => make(id));
-        } else box.cur = val;
+        } else {
+          box.cur = val;
+          on?.(val);
+        }
       }
     );
     box.cur = v;
     box.replaceChildren(s);
   };
-  make("BYN");
+  box.set = make;
+  make(start);
   return box;
 }

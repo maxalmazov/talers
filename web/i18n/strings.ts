@@ -3039,9 +3039,7 @@ export const DICT: Record<string, [string, string]> = {
       "Укладзена больш, чым унесена на рахунак. Запішыце перавод на гэты рахунак або выпраўце колькасць і цану.",
     ],
   Внести: ["Pay", "Унесці"],
-  Возвраты: ["Repayments", "Вяртанні"],
   Возвращён: ["Paid back", "Вернуты"],
-  Возвращённые: ["Paid back", "Вернутыя"],
   Выплачена: ["Paid off", "Выплачана"],
   "Дата покупки": ["Date of purchase", "Дата куплі"],
   "День выписки": ["Statement day", "Дзень выпіскі"],
@@ -3086,10 +3084,6 @@ export const DICT: Record<string, [string, string]> = {
   "Запишется перевод на счёт «{name}».": [
     "A transfer to “{name}” is recorded.",
     "Запішацца перавод на рахунак «{name}».",
-  ],
-  "Запишется перевод на счёт «Долги людям»: это не расход и не доход.": [
-    "A transfer with the “Debts between people” account is recorded: neither an expense nor income.",
-    "Запішацца перавод на рахунак «Даўгі людзям»: гэта не расход і не даход.",
   ],
   "Изменить долг": ["Edit the debt", "Змяніць доўг"],
   "Изменить рассрочку": ["Edit the instalments", "Змяніць растэрміноўку"],
@@ -3144,7 +3138,6 @@ export const DICT: Record<string, [string, string]> = {
     "Everything is paid for the closed periods.",
     "Па закрытых перыядах усё аплачана.",
   ],
-  "По курсу приложения: {sum}": ["At the app's rate: {sum}", "Па курсе праграмы: {sum}"],
   "По нынешнему остатку, без налога и будущих пополнений.": [
     "On the present balance, without tax and future top-ups.",
     "Па цяперашняй рэштцы, без падатку і будучых папаўненняў.",
@@ -3265,4 +3258,68 @@ export const DICT: Record<string, [string, string]> = {
       "Instalments, the grace period and your own debts are included when the account you pay from is known; loans are not.",
       "Растэрміноўкі, ільготны перыяд і свае даўгі ўваходзяць, калі вядома, з якога рахунку вы плаціце; крэдыты не ўваходзяць.",
     ],
+  /* accounts: what a limit shows */
+  "лимит {sum}": ["limit {sum}", "ліміт {sum}"],
+  "В счёте: {shown}. Погасить {debt}, можно потратить {left}. В капитал: {worth}.": [
+    "In the account: {shown}. To repay {debt}, can be used {left}. Into net worth: {worth}.",
+    "У рахунку: {shown}. Пагасіць {debt}, можна патраціць {left}. У капітал: {worth}.",
+  ],
+  "Показывать в счёте": ["Show in the account", "Паказваць у рахунку"],
+  "сколько можно потратить": ["what can be used", "колькі можна патраціць"],
+  "долг со знаком минус": ["the debt with a minus", "доўг са знакам мінус"],
+  /* debts: the account is chosen */
+  "Счёт долга": ["Account of the debt", "Рахунак доўгу"],
+  "Выберите счёт долга": ["Choose the account of the debt", "Выберыце рахунак доўгу"],
+  "Запишется перевод между счетами «{a}» и «{b}»: это не расход и не доход.": [
+    "A transfer from “{a}” to “{b}” is recorded: neither an expense nor income.",
+    "Запішацца перавод паміж рахункамі «{a}» і «{b}»: гэта не расход і не даход.",
+  ],
+  "Выберите счёт, на котором будет числиться долг. Новый счёт можно добавить в настройках счетов.":
+    [
+      "Choose the account the debt is kept on. A new account can be added in the account settings.",
+      "Выберыце рахунак, на якім будзе лічыцца доўг. Новы рахунак можна дадаць у наладах рахункаў.",
+    ],
+  /* accounts: what a tap opens */
+  "При нажатии на счёт открывать": [
+    "A tap on an account opens",
+    "Пры націску на рахунак адкрываць",
+  ],
+  "Записи счёта": ["Its records", "Запісы рахунку"],
+  "График баланса за год": ["Its balance over a year", "Графік балансу за год"],
+  "Всё вместе: график, записи, настройки": [
+    "All together: chart, records, settings",
+    "Усё разам: графік, запісы, налады",
+  ],
+  "Изменение с {date}": ["Change since {date}", "Змена з {date}"],
+  "Больше всего": ["Highest", "Больш за ўсё"],
+  "Меньше всего": ["Lowest", "Менш за ўсё"],
+  /* rates by hand, the archive of debts */
+  Курс: ["Rate", "Курс"],
+  "Введите курс": ["Enter a rate", "Увядзіце курс"],
+  "Курс сохранён": ["Rate saved", "Курс захаваны"],
+  "Сделать курсом приложения": ["Make it the app's rate", "Зрабіць курсам праграмы"],
+  "введён вручную": ["typed by hand", "уведзены ўручную"],
+  "Введите свой курс или возьмите у банка. Он действует во всём приложении.": [
+    "Type your own rate or take a bank's. It is used in the whole app.",
+    "Увядзіце свой курс або вазьміце ў банка. Ён дзейнічае ва ўсёй праграме.",
+  ],
+  "Сумма по счёту": ["Sum on the account", "Сума па рахунку"],
+  "Останется вернуть: {sum}": ["Will be left to pay back: {sum}", "Застанецца вярнуць: {sum}"],
+  "Долг будет возвращён полностью": [
+    "The debt will be paid back in full",
+    "Доўг будзе вернуты цалкам",
+  ],
+  Возвращено: ["Paid back", "Вернута"],
+  "Взято в долг": ["Borrowed", "Узята ў доўг"],
+  "Дано в долг": ["Lent", "Дадзена ў доўг"],
+  "осталось {sum}": ["{sum} left", "засталося {sum}"],
+  "возвращено {back} из {sum}": ["{back} of {sum} paid back", "вернута {back} з {sum}"],
+  "Вернуть из архива": ["Take out of the archive", "Вярнуць з архіва"],
+  "Архив долгов": ["Archive of debts", "Архіў даўгоў"],
+  "Архив пуст.": ["The archive is empty.", "Архіў пусты."],
+  "Убрать возвращённые в архив": ["Put paid ones into the archive", "Прыбраць вернутыя ў архіў"],
+  /* accounts: a year of the balance */
+  "Баланс за год": ["Balance over a year", "Баланс за год"],
+  "Предыдущий год": ["The year before", "Папярэдні год"],
+  "Следующий год": ["The year after", "Наступны год"],
 };
