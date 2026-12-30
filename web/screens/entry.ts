@@ -3,7 +3,7 @@ import { alike, mergeRecord } from "../core/merge";
 import { NO_RATE, bynOf, makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
-import { ADJ, EXP, INC, TRF, structuredCopy, uid } from "../core/util";
+import { ADJ, EXP, INC, TRF, native, structuredCopy, uid } from "../core/util";
 import {
   A,
   C,
@@ -494,6 +494,31 @@ const typedIn = f => fingerprint(f.dateAuto ? { ...f, date: "" } : f);
 /** The record form on the screen holds something that leaving it would lose. */
 export const formChanged = () =>
   S.tab === "add" && !!S.form?.opened && S.form.opened !== typedIn(S.form);
+/* Android may build the screen anew: what is in the form is kept by the app's own side, which gives
+   it back only after the PIN. The computer has its drafts. */
+let keptDraft: string | undefined;
+export function keepDraft() {
+  if (window.PC || !db || !native?.keepDraft) return;
+  const text = formChanged()
+    ? JSON.stringify({ form: S.form, opened: S.form.opened, edit: S.edit, from: S.from_tab })
+    : "";
+  if (text !== keptDraft) native.keepDraft((keptDraft = text));
+}
+export function restoreDraft() {
+  if (window.PC) return;
+  try {
+    const d = JSON.parse(native?.draft?.() || "null");
+    /* the record or the account may be gone since */
+    if (!d || !A[d.form.acc] || (d.edit && !db.tx.some(x => x.id === d.edit))) return;
+    Object.defineProperty(d.form, "opened", { value: d.opened });
+    Object.assign(S, { form: d.form, edit: d.edit, from_tab: d.from, tab: "add" });
+  } catch {
+    // an unreadable draft is left out
+  }
+}
+addEventListener("input", keepDraft);
+addEventListener("pagehide", keepDraft);
+document.addEventListener("visibilitychange", keepDraft);
 /** A record has to be on an account; false when there is none left. */
 export const hasAccount = () => db.accounts.some(a => !a.gone);
 export function addScreen(v) {

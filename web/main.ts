@@ -4,7 +4,7 @@ import { $, EXP, MONTHS, isLocked, native, ru, whenUnlocked } from "./core/util"
 import { S, amountsHidden, db, index, setDb, splitParents, refreshDay } from "./core/model";
 import { pkey, range, shiftAnchor, startDay } from "./core/period";
 import { closePop, dismissSheet, icon, slideIn, toast, unlessChanged } from "./ui/dom";
-import { formChanged } from "./screens/entry";
+import { formChanged, keepDraft, restoreDraft } from "./screens/entry";
 import { applyTheme } from "./ui/theme";
 import { ensureCurrencies } from "./core/currency";
 import { showDamaged } from "./screens/damaged";
@@ -206,6 +206,7 @@ export function draw() {
   }
   window.scrollTo(0, same ? y : 0);
   (draw as any).snap = snap();
+  keepDraft();
 }
 /* Android back button; false means "leave the app" */
 $("back").onclick = goBack;
@@ -368,9 +369,12 @@ function start() {
   ensureCurrencies();
   save();
   adoptDetails();
+  restoreDraft();
   /* photos no record refers to any more; never for an empty database, which may have lost them */
   if (native && native.prunePhotos && !storageBroken && !legacyJson && db.tx.length)
-    native.prunePhotos(JSON.stringify(db.tx.flatMap(x => x.photos || [])));
+    native.prunePhotos(
+      JSON.stringify([...db.tx.flatMap(x => x.photos || []), ...(S.form?.photos || [])])
+    );
   applyTheme();
   draw();
   window.pcResume?.();

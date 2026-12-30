@@ -139,7 +139,7 @@ final class Bridge {
     @JavascriptInterface public synchronized void forget(boolean everything) {
         if (shut()) return;
         File dir = app.getFilesDir();
-        for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "before-import.json", "before-import.json.tmp", "base.mmbak", "base.mmbak.tmp", "base.tmp"})
+        for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "before-import.json", "before-import.json.tmp", "base.mmbak", "base.mmbak.tmp", "base.tmp", "draft.json"})
             new File(dir, n).delete();
         oldDamaged().delete();
         FinanceDb.forgetDamaged(app);
@@ -157,6 +157,29 @@ final class Bridge {
         secret.clear();
         FinanceDb.drop(app);
         app.getSharedPreferences("finance", Context.MODE_PRIVATE).edit().clear().commit();
+    }
+
+    /* The record form as it is being filled: it outlives the page. */
+
+    private File draftFile() {
+        return new File(app.getFilesDir(), "draft.json");
+    }
+
+    @JavascriptInterface public synchronized String draft() {
+        if (shut() || !draftFile().exists()) return "";
+        try { return new String(Io.readAll(new FileInputStream(draftFile())), "UTF-8"); }
+        catch (IOException e) { return ""; }
+    }
+
+    /** An empty text: there is nothing to keep. */
+    @JavascriptInterface public synchronized void keepDraft(String text) {
+        if (shut()) return;
+        try {
+            if (text.isEmpty()) draftFile().delete();
+            else Io.write(draftFile(), text.getBytes("UTF-8"));
+        } catch (IOException ignored) {
+            // the draft is a convenience: the records are not touched
+        }
     }
 
     /* data.json of versions before 20 */

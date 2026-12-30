@@ -265,6 +265,14 @@ window.Store = (() => {
     photo(n) {
       return "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==";
     },
+    draft() {
+      return shut() ? "" : s.draft || "";
+    },
+    keepDraft(text) {
+      if (shut()) return;
+      s.draft = text;
+      put();
+    },
     prunePhotos(j) {
       window.__kept = JSON.parse(j);
     },

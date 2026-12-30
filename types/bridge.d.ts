@@ -47,6 +47,8 @@ interface Store {
   addPhoto(source: string): void;
   photo(name: string): string;
   prunePhotos(names: string): void;
+  draft?(): string;
+  keepDraft?(text: string): void;
   driveStatus(): string;
   driveConnect(): void;
   driveDisconnect(): void;
