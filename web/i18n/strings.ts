@@ -3365,4 +3365,23 @@ export const DICT: Record<string, [string, string]> = {
     "Вярнуць ранейшыя сумы ў рублях?",
   ],
   "Отменить пересчёт": ["Undo the recalculation", "Адмяніць пералік"],
+  /* transfers with two sums in one currency */
+  "списано {a}, зачислено {b}": ["sent {a}, received {b}", "спісана {a}, залічана {b}"],
+  "Переводы с разными суммами": ["Transfers with two sums", "Пераводы з рознымі сумамі"],
+  "Зачисленная сумма станет равна списанной.": [
+    "The sum received will become the sum sent.",
+    "Залічаная сума стане роўнай спісанай.",
+  ],
+  "Исправить переводы: {n}?": ["Put transfers right: {n}?", "Выправіць пераводы: {n}?"],
+  Исправить: ["Put right", "Выправіць"],
+  "Счета в одной валюте, а зачислено не столько, сколько списано.": [
+    "The accounts share a currency, yet what arrived differs from what was sent.",
+    "Рахункі ў адной валюце, а залічана не столькі, колькі спісана.",
+  ],
+  "Посмотреть: {n}": ["See: {n}", "Паглядзець: {n}"],
+  "Отменить исправление": ["Undo the correction", "Адмяніць выпраўленне"],
+  "Вернуть прежние суммы переводов?": [
+    "Put the earlier sums of the transfers back?",
+    "Вярнуць ранейшыя сумы пераводаў?",
+  ],
 };

@@ -5,7 +5,7 @@ import { card, el } from "../ui/dom";
 import { moved, sortRows } from "../ui/sortable";
 import { designSettings } from "../ui/theme";
 import { currencySettings } from "../core/currency";
-import { oneToOneCard } from "./old-rates";
+import { oddTransferCard, oneToOneCard } from "./old-rates";
 import { save } from "../data/storage";
 import { rateSettings } from "../data/rates";
 import { driveSection } from "../data/cloud";
@@ -142,7 +142,11 @@ export function settings(v) {
   if (S.edited === "cats") return manageCategories(v);
   if (S.edited === "favs") return favSettings(v);
   if (S.edited === "swipe") return swipeSettings(v);
-  if (S.edited === "accs") return accountSettings(v);
+  if (S.edited === "accs") {
+    const odd = oddTransferCard(true);
+    if (odd) v.append(odd);
+    return accountSettings(v);
+  }
   if (S.edited === "capital") return capitalSettings(v);
   if (S.edited === "rates") return rateSettings(v);
   if (S.edited === "curs") {
