@@ -22,6 +22,9 @@ DATA = {
            {"id": "f", "date": "2026-12-01", "t": 1, "type": 2, "acc": "card", "to": "inv", "amt": 300000, "toAmt": 100000, "byn": 300000, "note": ""}],
 }
 
+# an installation from before 1.0.71, where dollars are shown without cents; the setting stays
+DATA.setdefault("cur", {})["USD"] = {"sym": "$", "name": "Доллар США", "dec": 0}
+
 with sync_playwright() as p:
     b = p.chromium.launch(); g = b.new_page(viewport={"width": 390, "height": 860})
     errors = []; g.on("pageerror", lambda e: errors.append(str(e)))

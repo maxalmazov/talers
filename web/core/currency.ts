@@ -16,8 +16,8 @@ provide({
 /* currencies */
 export const CUR_DEF = {
   BYN: ["Br", N("Белорусский рубль"), 2],
-  USD: ["$", N("Доллар США"), 0],
-  RUB: ["₽", N("Российский рубль"), 0],
+  USD: ["$", N("Доллар США"), 2],
+  RUB: ["₽", N("Российский рубль"), 2],
   EUR: ["€", N("Евро"), 2],
 };
 export function ensureCurrencies(info?) {
