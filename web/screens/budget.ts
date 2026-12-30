@@ -137,7 +137,7 @@ export function purchaseSheet(month, p?) {
               sum: Math.round(n * 100),
               name: name.value.trim(),
             },
-            l = (db.buy[month] ||= []);
+            l = ((db.buy ||= {})[month] ||= []);
           const i = l.findIndex(x => x.id === item.id);
           if (i < 0) l.push(item);
           else l[i] = item;

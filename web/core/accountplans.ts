@@ -166,14 +166,12 @@ export function payoutOn(a: Account, day: string): number {
   const d = depositOf(a);
   return (d && payouts(d, x => rawOn(a.id, x) || 0, day, day)[0]?.sum) || 0;
 }
-/** The last payout day that has passed without a record; "" when there is none. */
-export function payoutMissed(a: Account): string {
+/** The payout days up to today without a record, the oldest first. */
+export function payoutsMissed(a: Account): string[] {
   const d = depositOf(a);
-  if (!d) return "";
-  const day = payoutDates(d, d.start, today)
-    .filter(x => x < today)
-    .pop();
-  return day && !isPaid(d.got?.[day], recordIds()) ? day : "";
+  if (!d) return [];
+  const ids = recordIds();
+  return payoutDates(d, d.start, today).filter(x => !isPaid(d.got?.[x], ids));
 }
 
 /* ---------- investments ---------- */

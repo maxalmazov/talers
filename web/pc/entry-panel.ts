@@ -2,7 +2,7 @@ import { rateLine } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, uid } from "../core/util";
-import { A, C, aname, db, money, today, followDay } from "../core/model";
+import { A, C, S, aname, db, money, today, followDay } from "../core/model";
 import { catName, emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
 import { payPartners } from "../core/loans";
@@ -22,6 +22,7 @@ import {
   twoCurrencies,
   linkRate,
   typedAmount,
+  hasAccount,
 } from "../screens/entry";
 import { setOpenEntry } from "../screens/records";
 import { draw } from "../main";
@@ -75,6 +76,12 @@ export function entryPanel(id: string | null, preset: Record<string, any> = {}) 
   const key = id || "",
     old = id ? db.tx.find(x => x.id === id) : undefined;
   if (id && !old) return;
+  if (!old && !hasAccount())
+    return confirmBox(T("Сначала добавьте счёт"), () => {
+      S.tab = "settings";
+      S.edited = "accs";
+      draw();
+    });
   const kept = drafts.get(key),
     /* asked for something definite (a day, a category, "income"): that, not the half-typed one */
     back = kept && !Object.keys(preset).length;
