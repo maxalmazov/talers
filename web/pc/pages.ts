@@ -12,6 +12,7 @@ import {
   num,
   root,
   toByn,
+  bynRate,
   today,
   worthOf,
   shownBalance,
@@ -20,6 +21,7 @@ import {
 import { pkey } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
 import { card, el } from "../ui/dom";
+import { noRateNote } from "../ui/rate-line";
 import { catSelect, progress, creditNote } from "../ui/widgets";
 import { digits } from "../core/currency";
 import { home, wc } from "../screens/home";
@@ -280,7 +282,14 @@ export function pcAccounts(v) {
               money(shownBalance(a, b[a.id]), a.cur),
               "r " + (shownBalance(a, b[a.id]) < 0 ? "out" : ""),
             ],
-            [cur === "BYN" ? "" : money(toByn(shownBalance(a, b[a.id]), a.id)), "r"],
+            [
+              cur === "BYN"
+                ? ""
+                : bynRate(cur)
+                  ? money(toByn(shownBalance(a, b[a.id]), a.id))
+                  : T("без курса"),
+              "r",
+            ],
             [[edit], "r"],
           ],
           () => late.accountPanel(a.id)
@@ -291,6 +300,7 @@ export function pcAccounts(v) {
   const table = el(
     "div",
     { class: "card pc-records" },
+    noRateNote(live.filter(a => counted(a) && b[a.id]).map(a => a.cur)),
     pcTableOf(
       [
         [T("Счёт")],
@@ -450,6 +460,7 @@ export function pcLoans(v) {
       0
     );
   v.append(
+    noRateNote(rows.map(([l]) => l.cur)) || "",
     el(
       "div",
       { class: "pc-tiles" },

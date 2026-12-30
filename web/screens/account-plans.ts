@@ -8,6 +8,8 @@ import {
   canHaveLimit,
   credit,
   db,
+  bynRate,
+  canExchange,
   full,
   gainThen,
   index,
@@ -16,10 +18,10 @@ import {
   typeOf,
 } from "../core/model";
 import { shiftDays } from "../core/recurcalc";
-import { currencySelect, sym } from "../core/currency";
+import { currencySelect, currencySheet, sym } from "../core/currency";
 import { exchange } from "../core/goals";
 import { catsOf } from "../core/categories";
-import { makeRecord } from "../core/record";
+import { NO_RATE, makeRecord } from "../core/record";
 import {
   type Deposit,
   type Grace,
@@ -276,6 +278,7 @@ const transfer = (
   /** what is known of one of the accounts: its sum in its own currency */
   known: { acc: string; own: number }
 ) => {
+  if (!canExchange(cur, A[from].cur) || !canExchange(cur, A[to].cur)) return { error: T(NO_RATE) };
   const side = (id: string) =>
     A[id].cur === A[known.acc].cur ? known.own : exchange(sum, cur, A[id].cur);
   return writeRecord({ type: TRF, date, acc: from, to, amt: side(from), toAmt: side(to), note });
@@ -946,6 +949,7 @@ function dealSheet(a: Account, h: Holding, sell: boolean) {
         c = typedNumber(price.value);
       if (!(q > 0 && c > 0)) return toast(T("Введите количество и цену"));
       if (sell && q > h.qty) return toast(T("Столько нет: есть {n}", { n: plain(h.qty) }));
+      if (sell && !bynRate(a.cur)) return toast(T(NO_RATE));
       if (sell) {
         const got = sellPart(h, q, c);
         if (got)
@@ -1170,6 +1174,9 @@ export function oweSheet(o: Owe) {
       left
         ? button("sec", o.mine ? T("Мне простили") : T("Простить"), () =>
             confirmBox(T("Закрыть долг без возврата: {sum}?", { sum: money(left, o.cur) }), () => {
+              const acc = o.acc && A[o.acc];
+              if (acc && (!canExchange(o.cur, acc.cur) || !bynRate(acc.cur)))
+                return toast(T(NO_RATE));
               /* what stays on the debt account goes away with a correction */
               if (o.acc && A[o.acc] && o.tx && db.tx.some(x => x.id === o.tx)) {
                 const rest = exchange(left, o.cur, A[o.acc].cur),
@@ -1438,6 +1445,20 @@ export function accountNotes(): (a: Account) => HTMLElement | null {
   const list = dues(shiftDays(today, 366)),
     bal = balances();
   return a => {
+    /* its money is in no total until there is a rate */
+    if (!bynRate(a.cur))
+      return el(
+        "button",
+        {
+          type: "button",
+          class: "acc-note out",
+          onclick: (e: Event) => {
+            e.stopPropagation();
+            currencySheet(a.cur);
+          },
+        },
+        T("без курса — задайте его")
+      );
     let text = "",
       bad = false;
     if (typeOf(a.group) === "Investments" && holdings(a).length) {

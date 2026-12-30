@@ -26,6 +26,7 @@ import {
   toast,
 } from "../ui/dom";
 import { currencySelect } from "../core/currency";
+import { rateNeed } from "../ui/rate-line";
 import { save } from "../data/storage";
 import { typedAmount } from "./entry";
 
@@ -388,7 +389,8 @@ export function accountSettings(v) {
 }
 export function newAccountCard() {
   const name = el("input", { placeholder: T("Название счёта") }),
-    cur = currencySelect(),
+    need = rateNeed(),
+    cur = currencySelect("BYN", need.show),
     first = typeOf(db.accounts[0]?.group || "Accounts"),
     about = el("small", { style: "display:block;margin:0 4px 10px" }, typeInfo(first)),
     grp = select(
@@ -402,6 +404,7 @@ export function newAccountCard() {
     grp,
     about,
     cur,
+    need.box,
     el(
       "button",
       {
@@ -409,6 +412,7 @@ export function newAccountCard() {
         onclick: () => {
           const n = name.value.trim();
           if (!n) return notify(T("Введите название"));
+          if (!need.keep()) return;
           const made: Account = { id: uid(), name: n, group: grp.value, cur: cur.cur };
           db.accounts.push(made);
           index();

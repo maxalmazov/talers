@@ -1,6 +1,8 @@
 import { N } from "../i18n";
 import { ADJ, EXP, TRF, uid } from "./util";
-import { A, today, toByn } from "./model";
+import { A, bynRate, today } from "./model";
+
+export const NO_RATE = N("Нет курса валюты: задайте его в «Настройки → Валюты»");
 
 /** What a new record is made of; amounts in minor units of the account's currency. */
 export interface RecordInput {
@@ -21,6 +23,17 @@ export interface RecordInput {
 }
 
 /**
+ * What a record is worth in rubles today: by its account's rate, a transfer else by what arrived.
+ * Undefined when neither has a rate.
+ */
+export function bynOf(f: RecordInput): number | undefined {
+  const from = bynRate(A[f.acc]?.cur);
+  if (from) return Math.round(f.amt * from);
+  const to = f.type === TRF ? bynRate(A[f.to]?.cur) : 0;
+  return to ? Math.round((f.toAmt ?? f.amt) * to) : undefined;
+}
+
+/**
  * A record as the app stores it: the ruble equivalent at today's rates, the time it was made for
  * ordering within a day, fields only where they apply. The record form and confirmed recurring
  * payments both make records here.
@@ -33,7 +46,7 @@ export function makeRecord(f: RecordInput, id = uid(), t = Date.now()): Tx {
     t,
     acc: f.acc,
     amt: f.amt,
-    byn: Math.round(toByn(f.amt, f.acc)),
+    byn: bynOf(f) ?? 0,
     note: (f.note || "").trim(),
   };
   if (f.desc?.trim()) x.desc = f.desc.trim();
@@ -58,5 +71,6 @@ export function checkRecord(f: RecordInput): string[] {
     if (!(Number.isSafeInteger(f.toAmt ?? f.amt) && (f.toAmt ?? f.amt) > 0))
       out.push(N("Введите сумму, например 12,50"));
   } else if (!f.cat) out.push(N("Выберите категорию"));
+  if (!out.length && bynOf(f) === undefined) out.push(NO_RATE);
   return [...new Set(out)];
 }

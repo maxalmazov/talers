@@ -61,7 +61,8 @@ export function convert(r) {
     rates = {};
   r.cur.forEach(([u, i, k]) => {
     cur[u] = i;
-    rates[i] = +k || 1;
+    /* the file has to say some number: 1 for a foreign currency stands for "no rate" */
+    if (+k > 0 && (i === "BYN" || +k !== 1)) rates[i] = +k;
   });
   const groups = Object.fromEntries(r.groups);
   const accounts = r.accounts

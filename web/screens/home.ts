@@ -22,6 +22,7 @@ import {
 import { keyShift, pbounds, pkey, sum } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
 import { card, closePop, closeSheet, el, popup, sheet, slideIn, switchRow } from "../ui/dom";
+import { noRateNote } from "../ui/rate-line";
 import { progress, creditBar } from "../ui/widgets";
 import { save } from "../data/storage";
 import { CURS, ratesBlock } from "../data/rates";
@@ -142,6 +143,9 @@ export function balanceCard(total) {
       picker
     ),
     el("div", { class: "big" }, money(first ? inc - exp : total)),
+    noRateNote(
+      db.accounts.filter(a => !a.gone && late.counted(a) && balances()[a.id]).map(a => a.cur)
+    ),
     el(
       "div",
       { class: "cols" },

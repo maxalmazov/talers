@@ -3322,4 +3322,21 @@ export const DICT: Record<string, [string, string]> = {
   "Баланс за год": ["Balance over a year", "Баланс за год"],
   "Предыдущий год": ["The year before", "Папярэдні год"],
   "Следующий год": ["The year after", "Наступны год"],
+  /* a currency without a rate */
+  "Нет курса валюты: задайте его в «Настройки → Валюты»": [
+    "No rate for the currency: set it in Settings → Currencies",
+    "Няма курсу валюты: задайце яго ў «Налады → Валюты»",
+  ],
+  "без курса": ["no rate", "без курсу"],
+  "без курса — задайте его": ["no rate — set one", "без курсу — задайце яго"],
+  "без курса — в цель не входит": [
+    "no rate — not counted in the goal",
+    "без курсу — у мэту не ўваходзіць",
+  ],
+  "Сколько Br за 1 {cur}": ["How many Br for 1 {cur}", "Колькі Br за 1 {cur}"],
+  "Введите курс валюты": ["Enter the rate of the currency", "Увядзіце курс валюты"],
+  "Не входит в итог, без курса: {list}": [
+    "Not in the total, no rate: {list}",
+    "Не ўваходзіць у вынік, без курсу: {list}",
+  ],
 };
