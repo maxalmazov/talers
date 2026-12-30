@@ -61,9 +61,11 @@ export function moves(x) {
     [x.to, x.toAmt],
   ];
 }
-export function balances() {
+/* What is on each account at the end of `day`, today by default. Records dated later are not money
+   yet: every screen takes "now" from here. */
+export function balances(day = today) {
   const b = {};
-  for (const x of db.tx) for (const [a, v] of moves(x)) b[a] = (b[a] || 0) + v;
+  for (const x of db.tx) if (x.date <= day) for (const [a, v] of moves(x)) b[a] = (b[a] || 0) + v;
   return b;
 }
 /** Types that work the same are one type; the name of the old one stays for Money Manager files. */

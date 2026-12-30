@@ -364,12 +364,13 @@ export function draw_chart(body) {
     const step = x => {
       for (const [a, v] of moves(x)) run[a] = (run[a] || 0) + v;
     };
-    while (p < src.length && src[p].date < r[0]) step(src[p++]);
+    while (p < src.length && src[p].date < r[0] && src[p].date <= today) step(src[p++]);
     /* days when the gain of investments was noted */
     const noted = [...ids.flatMap(a => (A[a]?.gains || []).map(g => g[0])), today].sort();
     for (const k of B.keys) {
       const day = noted.filter(d => B.key(d) <= k).pop() || "0";
-      while (p < src.length && src[p].date <= r[1] && B.key(src[p].date) <= k) step(src[p++]);
+      const till = r[1] < today ? r[1] : today;
+      while (p < src.length && src[p].date <= till && B.key(src[p].date) <= k) step(src[p++]);
       ids.forEach(a => series[a].push(toByn(worthThen(A[a], run[a], day), a) / 100));
     }
     if (id === "balance") {

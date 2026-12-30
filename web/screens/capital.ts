@@ -17,7 +17,7 @@ import { pbounds, pkey } from "../core/period";
 import { card, closeSheet, el, select, sheet, switchRow } from "../ui/dom";
 import { noRateNote } from "../ui/rate-line";
 import { save } from "../data/storage";
-
+import { pendingNote } from "../core/recurring";
 provide({
   get capitalCard() {
     return capitalCard;
@@ -47,13 +47,15 @@ export function capitalCard(live, b) {
   }
   if (view === "months") {
     const k = db.capMonth || capMonths()[0],
-      end = pbounds(k)[1],
+      end = pbounds(k)[1] < today ? pbounds(k)[1] : today,
       have = {};
     for (const x of db.tx)
       if (x.date <= end) for (const [a, v] of moves(x)) have[a] = (have[a] || 0) + v;
     balance = a => toByn(worthThen(a, have[a.id], end), a.id);
     label += " · " + capMonthName(k);
   }
+  /* a month gone by has nothing still to come */
+  const note = view === "months" ? "" : pendingNote(list);
   const values = list.map(balance),
     total = f => values.filter(f).reduce((s, v) => s + v, 0);
   return el(
@@ -81,7 +83,8 @@ export function capitalCard(live, b) {
       { class: "cols" },
       el("div", {}, el("small", {}, T("Активы")), el("b", {}, num(total(v => v > 0)))),
       el("div", {}, el("small", {}, T("Долги")), el("b", {}, num(total(v => v < 0))))
-    )
+    ),
+    note ? el("small", { class: "pending-note" }, note) : null
   );
 }
 /* the same settings over the card, which follows every change */
@@ -160,7 +163,7 @@ export function netByMonth(accounts, n): [string, number][] {
     steps = db.tx.slice().sort((x, y) => (x.date < y.date ? -1 : 1));
   let at = 0;
   return keys.map(k => {
-    const end = pbounds(k)[1];
+    const end = pbounds(k)[1] < today ? pbounds(k)[1] : today;
     for (; at < steps.length && steps[at].date <= end; at++)
       for (const [a, v] of moves(steps[at])) if (ids.has(a)) have[a] = (have[a] || 0) + v;
     return [
