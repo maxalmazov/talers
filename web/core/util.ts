@@ -98,5 +98,6 @@ export const clockText = d =>
 export let refused = false;
 export function refuse() {
   refused = true;
-  setTimeout(() => (refused = false));
+  /* until the code now running is done; a timer could be late for the next action */
+  queueMicrotask(() => (refused = false));
 }
