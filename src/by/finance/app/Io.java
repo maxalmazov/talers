@@ -3,13 +3,28 @@ package by.finance.app;
 import java.io.*;
 
 final class Io {
+    /** The most a file to be imported may weigh; the computer's uploads have the same limit. */
+    static final int IMPORT_MAX = 40 * 1024 * 1024;
+
     /** Reads to the end and always closes the stream. */
     static byte[] readAll(InputStream in) throws IOException {
+        return readAll(in, Integer.MAX_VALUE);
+    }
+
+    static final class TooBig extends IOException {
+        TooBig() { super("> " + IMPORT_MAX / 1024 / 1024 + " MB"); }
+    }
+
+    /** The same, giving up as soon as there is more than `max`, before it all sits in memory. */
+    static byte[] readAll(InputStream in, int max) throws IOException {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[65536];
             int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            while ((n = in.read(buf)) > 0) {
+                if (n > max - out.size()) throw new TooBig();
+                out.write(buf, 0, n);
+            }
             return out.toByteArray();
         } finally {
             in.close();

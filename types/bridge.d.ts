@@ -28,6 +28,10 @@ interface Store {
   hasBase(): boolean;
   baseRows(): string;
   keepBase(): void;
+  /** the records as they were before a file replaced them */
+  keepSafety(json: string): boolean;
+  hasSafety(): boolean;
+  readSafety(): string;
   exportBackup(name: string, ops: string): void;
   pcStart(title: string, text: string, stop: string, secure: boolean): void;
   pcStatus(): string;

@@ -59,6 +59,18 @@ window.Store = (() => {
       put();
       return true;
     },
+    keepSafety(json) {
+      if (shut() || window.__failSafety) return false;
+      s.safety = json;
+      put();
+      return true;
+    },
+    hasSafety() {
+      return !shut() && !!s.safety;
+    },
+    readSafety() {
+      return shut() ? "" : s.safety || "";
+    },
     saveDamaged() {
       if (!shut()) (window.__files ??= []).push("talers-damaged.db");
       return true;

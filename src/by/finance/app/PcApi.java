@@ -45,6 +45,9 @@ final class PcApi implements WebServer.Api {
                 case "hasBase": return String.valueOf(b.hasBase());
                 case "baseRows": return q(b.baseRows());
                 case "keepBase": b.keepBase(); return "true";
+                case "keepSafety": return String.valueOf(b.keepSafety(a.getString(0)));
+                case "hasSafety": return String.valueOf(b.hasSafety());
+                case "readSafety": return q(b.readSafety());
                 case "exportBackup": return q(Base64.encodeToString(b.buildBackup(a.getString(0)), Base64.NO_WRAP));
                 case "photo": return q(b.photo(a.getString(0)));
                 case "apiKeyHint": return q(b.apiKeyHint());

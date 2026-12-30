@@ -34,6 +34,9 @@ A damaged database is never deleted: the app's own error handler renames it to `
 fact. Until the user has chosen (restore a backup, save the damaged file, start over) nothing is written, on the phone or
 a connected computer, and while a file put aside exists no photo is pruned.
 
+An imported file is checked before it replaces anything (`web/data/check.ts`): wrong settings of looks are dropped, wrong
+records or money refuse the file. The records as they were go to `before-import.json` first and can be brought back.
+
 ## Assistant
 
 `web/data/assistant.ts`: chat with the Claude Messages API with one read-only tool, `query_records`,
@@ -66,6 +69,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   `Bridge.java` refuses the data while locked (on the JVM, `tests/jvm/bridge/`).
 - `tests/damaged_test.py`: a file that is not a database is put aside by the real `FinanceDb.java`, and the app takes
   no input until the user chooses.
+- `tests/import_test.py`: every field of a full backup is spoiled in turn; the import is refused or the app starts.
 - `tests/test_app.py`: the app in a browser with `tests/stub.js` for the Java bridge; `FinanceDb.java` also runs for
   real on the JVM (`tests/jvm/`). Includes the migration check, Drive staging failures and the window functions the
   Android shell calls.

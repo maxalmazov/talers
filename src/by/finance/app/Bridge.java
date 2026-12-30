@@ -139,7 +139,7 @@ final class Bridge {
     @JavascriptInterface public synchronized void forget(boolean everything) {
         if (shut()) return;
         File dir = app.getFilesDir();
-        for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "base.mmbak", "base.mmbak.tmp", "base.tmp"})
+        for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "before-import.json", "before-import.json.tmp", "base.mmbak", "base.mmbak.tmp", "base.tmp"})
             new File(dir, n).delete();
         oldDamaged().delete();
         FinanceDb.forgetDamaged(app);
@@ -230,6 +230,28 @@ final class Bridge {
 
     byte[] buildBackup(String ops) throws Exception {
         return backup.build(new JSONArray(ops));
+    }
+
+    /* the records as they were before a file replaced them */
+
+    private File safety() {
+        return new File(app.getFilesDir(), "before-import.json");
+    }
+
+    @JavascriptInterface public boolean keepSafety(String s) {
+        if (shut()) return false;
+        try { return Io.replace(safety(), s.getBytes("UTF-8")); }
+        catch (UnsupportedEncodingException e) { return false; }
+    }
+
+    @JavascriptInterface public boolean hasSafety() {
+        return !shut() && safety().exists();
+    }
+
+    @JavascriptInterface public String readSafety() {
+        if (shut()) return "";
+        try { return new String(Io.readAll(new FileInputStream(safety())), "UTF-8"); }
+        catch (IOException e) { return ""; }
     }
 
     /** A file sent from the computer, treated like one picked on the phone; true for .mmbak. */

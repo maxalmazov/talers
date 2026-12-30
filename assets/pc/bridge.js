@@ -103,6 +103,9 @@ window.PC = true;
     "hasBase",
     "baseRows",
     "keepBase",
+    "keepSafety",
+    "hasSafety",
+    "readSafety",
     "photo",
     "apiKeyHint",
   ])

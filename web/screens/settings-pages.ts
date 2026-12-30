@@ -5,7 +5,7 @@ import { S, db, today } from "../core/model";
 import { startDay } from "../core/period";
 import { card, el, notify, open_, row, section, select, switchRow } from "../ui/dom";
 import { save } from "../data/storage";
-import { exportFile, exportMm } from "../data/moneymanager";
+import { exportFile, exportMm, restoreSafety } from "../data/moneymanager";
 import { drive } from "../data/cloud";
 import { LAYOUTS } from "./settings";
 
@@ -146,6 +146,13 @@ export function backupSettings(v) {
         },
         T("Сохранить резервную копию")
       ),
+      native?.hasSafety?.()
+        ? el(
+            "button",
+            { class: "sec", onclick: restoreSafety },
+            T("Вернуть данные, какими они были до загрузки файла")
+          )
+        : null,
       el(
         "button",
         {
