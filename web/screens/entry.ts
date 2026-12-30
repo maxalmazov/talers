@@ -17,6 +17,7 @@ import {
   toByn,
   today,
   bynRate,
+  followDay,
 } from "../core/model";
 import { catName, emoji, ordered } from "../core/categories";
 import {
@@ -169,7 +170,10 @@ export function entryDefaults(f, old?: Tx) {
     : (db.accounts.find(a => a.id === db.lastAcc && !a.gone) || db.accounts.find(a => !a.gone)).id;
   f.to ??= old && old.to ? old.to : db.accounts.find(a => !a.gone && a.id !== f.acc)?.id;
   f.cat ??= old ? old.cat : "";
+  /* a date nobody chose is today's, also after midnight */
+  if (f.date === undefined && !old) f.dateAuto = true;
   f.date ??= old ? old.date : today;
+  followDay(f);
   f.note ??= old ? old.note : "";
   f.desc ??= old ? old.desc || "" : "";
   f.tags ??= [...((old && old.tags) || [])];
@@ -583,7 +587,7 @@ export function addScreen(v) {
     const x = r.record;
     if (!r.clash && x)
       toast((editing ? T("Сохранено: ") : T("Добавлено: ")) + money(Math.abs(x.amt), A[x.acc].cur));
-    if (again) S.form = { type: f.type, acc: f.acc, date: f.date };
+    if (again) S.form = { type: f.type, acc: f.acc, date: f.date, dateAuto: f.dateAuto };
     else done();
     late.draw();
   };
@@ -664,6 +668,7 @@ export function addScreen(v) {
     date: () =>
       dateField(f.date, v => {
         f.date = v || today;
+        delete f.dateAuto;
         if (interestChoice(f, 1)) late.draw();
       }),
     note: () => noteField(f),

@@ -2,7 +2,7 @@ import { rateLine } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, uid } from "../core/util";
-import { A, C, aname, db, money, today } from "../core/model";
+import { A, C, aname, db, money, today, followDay } from "../core/model";
 import { catName, emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
 import { payPartners } from "../core/loans";
@@ -91,7 +91,21 @@ export function entryPanel(id: string | null, preset: Record<string, any> = {}) 
 }
 export const draftWaits = () => drafts.has("");
 
+/* the form on the screen; drafts and it follow the day */
+let shown: any;
+addEventListener("newday", () => {
+  for (const f of [...drafts.values(), shown]) {
+    if (!f) continue;
+    const untouched = f.start === fingerprint(f);
+    followDay(f);
+    if (untouched) Object.defineProperty(f, "start", { value: fingerprint(f), configurable: true });
+  }
+  const input = document.querySelector<HTMLInputElement>('#pc-panel [data-field="date"] input');
+  if (input && shown?.dateAuto) input.value = shown.date;
+});
+
 function form(f, id: string | null, back = false, opened = false) {
+  shown = f;
   const errors: Record<string, HTMLElement> = {};
   const again = (focus?: string) => {
     form(f, id);
@@ -196,6 +210,7 @@ function form(f, id: string | null, back = false, opened = false) {
   note.input.maxLength = 200;
   date.onchange = () => {
     f.date = date.value || today;
+    delete f.dateAuto;
     paintInterest();
   };
   const desc = el("textarea", {
@@ -513,7 +528,13 @@ function form(f, id: string | null, back = false, opened = false) {
     if (x && !r.clash)
       toast((id ? T("Сохранено: ") : T("Добавлено: ")) + money(Math.abs(x.amt), A[x.acc].cur));
     if (more) {
-      const next = entryDefaults({ type: f.type, acc: f.acc, to: f.to, date: f.date });
+      const next = entryDefaults({
+        type: f.type,
+        acc: f.acc,
+        to: f.to,
+        date: f.date,
+        dateAuto: f.dateAuto,
+      });
       Object.defineProperty(next, "start", { value: fingerprint(next), configurable: true });
       form(next, null, false, true);
     } else if (id && x) late.recordPanel(x.id);
