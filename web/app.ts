@@ -68,6 +68,7 @@ import * as mr1 from "./core/recurcalc";
 import * as mr2 from "./core/record";
 import * as mapc from "./core/accountplans";
 import * as mr3 from "./core/recurring";
+import * as mr3c from "./core/catmove";
 import * as mr4 from "./screens/payments";
 import * as m44 from "./main";
 
@@ -83,6 +84,7 @@ const modules: Record<string, any>[] = [
   mro,
   mdm,
   mr3,
+  mr3c,
   mr4,
   mg1,
   mg2,

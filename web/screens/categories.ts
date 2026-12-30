@@ -16,7 +16,7 @@ import { moved, sortable } from "../ui/sortable";
 import { catSelect } from "../ui/widgets";
 import { save } from "../data/storage";
 import { setDrill } from "./stats-history";
-
+import { categoryUses, moveCategory } from "../core/catmove";
 provide({
   get categorySheet() {
     return categorySheet;
@@ -348,19 +348,31 @@ export function categorySheet(c, type, under = "", after?) {
 }
 export function removeSheet(c) {
   const ids = [c.id, ...db.cats.filter(x => x.parent === c.id).map(x => x.id)],
-    count = db.tx.filter(x => ids.includes(x.cat)).length;
+    uses = categoryUses(ids),
+    /* all but a limit must go somewhere; a limit moves with them, or is dropped */
+    needed = uses.records + uses.rules + uses.loans + uses.deposits + uses.purchases > 0;
   let target = "";
+  const what = [
+    uses.records ? T("Записей: ") + uses.records : "",
+    uses.rules ? T("Регулярных платежей: {n}", { n: uses.rules }) : "",
+    uses.loans ? T("Кредитов: {n}", { n: uses.loans }) : "",
+    uses.deposits ? T("Вкладов: {n}", { n: uses.deposits }) : "",
+    uses.purchases ? T("Запланированных покупок: {n}", { n: uses.purchases }) : "",
+    uses.budget ? T("Бюджет") : "",
+  ].filter(Boolean);
   sheet(
     T("Удалить «") + catName(c) + "»?",
     ids.length > 1 ? el("small", {}, T("Вместе с подкатегориями: ") + (ids.length - 1)) : null,
-    count
-      ? el(
-          "small",
-          {},
-          T("Записей: ") + count + T(". Они не удаляются — выберите, куда перенести.")
-        )
-      : el("small", {}, T("Записей в ней нет.")),
-    count
+    el(
+      "small",
+      {},
+      needed || uses.budget
+        ? what.join(" · ") +
+            ". " +
+            T("Всё это перейдёт в выбранную категорию, ничего не удаляется.")
+        : T("Записей в ней нет.")
+    ),
+    needed || uses.budget
       ? catSelect(
           "",
           catsOf(c.type).filter(x => !ids.includes(x.id)),
@@ -375,13 +387,9 @@ export function removeSheet(c) {
         class: "main",
         style: "background:var(--out)",
         onclick: () => {
-          if (count && !target) return toast(T("Выберите, куда перенести записи"));
-          db.tx.forEach(x => {
-            if (ids.includes(x.cat)) x.cat = target;
-          });
+          if (needed && !target) return toast(T("Выберите, куда перенести записи"));
+          moveCategory(ids, target);
           db.cats = db.cats.filter(x => !ids.includes(x.id));
-          ids.forEach(i => delete db.budgets[i]);
-          (db.custom || []).forEach(g => (g.cats = g.cats.filter(i => !ids.includes(i))));
           S.cat = "";
           setDrill("");
           index();

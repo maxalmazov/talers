@@ -98,6 +98,8 @@ export interface Loan {
 export interface PayMark {
   as: "own" | "early" | "fine" | "not";
   early?: number;
+  /** interest that stays with the loan though its category is not the loan's (the category moved) */
+  kept?: boolean;
 }
 
 /** The loans, made usable whatever was stored; nothing is dropped. */
@@ -545,7 +547,9 @@ function interestOwner(x: Tx, all: Loan[], seen: Rows): InterestOwner {
   const here = interestLoans(x.cat, all),
     own = (l: Loan) => !!l.marks[x.id] && l.marks[x.id].as !== "not",
     /* a penalty may be written in a category of its own, a payment's half anywhere */
-    marked = here.find(own) || all.find(l => l.marks[x.id]?.as === "fine" || (!!x.pay && own(l)));
+    marked =
+      here.find(own) ||
+      all.find(l => l.marks[x.id]?.as === "fine" || (!!(x.pay || l.marks[x.id]?.kept) && own(l)));
   if (marked) return { loan: marked, how: "mark" };
   if (!here.length) return null;
   const free = here.filter(l => l.marks[x.id]?.as !== "not");
