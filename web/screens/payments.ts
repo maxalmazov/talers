@@ -49,6 +49,7 @@ import {
   reopen,
   resume,
   rules,
+  pendingNote,
   splitRule,
   stop,
   expectedTotals,
@@ -1583,13 +1584,14 @@ function forecastView(v: HTMLElement) {
         ),
         ...accs.map(a => {
           const l = (fc.balance[a.id] || [0]).map(v => shownBalance(a, v)),
+            now = shownBalance(a, fc.now[a.id]),
             min = Math.min(...l),
             at = fc.days[l.indexOf(min)];
           return el(
             "tr",
             { class: fc.negative[a.id] ? "warn" : "" },
             el("td", {}, (fc.negative[a.id] ? "⚠ " : "") + a.name),
-            el("td", {}, money(l[0], a.cur)),
+            el("td", {}, money(now, a.cur)),
             el("td", {}, money(l[l.length - 1], a.cur)),
             el(
               "td",
@@ -1601,6 +1603,7 @@ function forecastView(v: HTMLElement) {
           );
         })
       ),
+      pendingNote(accs) ? el("p", { class: "plan-note" }, pendingNote(accs)) : null,
       ...Object.entries(fc.negative).map(([a, d]) =>
         el(
           "p",

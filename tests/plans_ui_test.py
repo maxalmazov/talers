@@ -228,6 +228,9 @@ def loans_ui(b):
     g.locator("#sheet .pick").nth(4).click(); g.locator("#pop button", has_text=g.evaluate("cname('fee')")).first.click()
     g.click("#sheet .main"); g.wait_for_timeout(150)
     assert g.evaluate("[db.loans[0].acc, db.loans[0].cat]") == ["debt", "fee"]
+    # the payments below are dated January 2027: only records up to today are on an account
+    g.clock.set_system_time("2027-01-20T12:00:00")
+    g.evaluate("refreshDay()")
     g.evaluate("""db.tx.push({id:'p1',date:'2027-01-15',t:5,type:2,acc:'card',to:'debt',amt:80000,toAmt:80000,byn:80000,note:''},
                              {id:'i1',date:'2027-01-15',t:6,type:1,acc:'card',cat:'fee',amt:9000,byn:9000,note:''});index();save();draw()""")
     assert g.evaluate("actualIn(db.loans[0],'2027-01')") == {"principal": 80000, "interest": 9000}
@@ -253,7 +256,7 @@ def loans_ui(b):
     g.click("#sheet .main"); g.wait_for_timeout(150)
     assert g.evaluate("db.loans[0].rates") == [{"from": "2027-06-15", "rateBp": 1800}]
     rates = g.evaluate("loanState(db.loans[0]).plan.rows.map(r=>r.rateBp)")
-    assert rates[:6] == [1200] * 6 and set(rates[6:]) == {1800}, rates
+    assert rates[:5] == [1200] * 5 and set(rates[5:]) == {1800}, rates  # the plan restarts in February
     assert "плавающая" in g.inner_text("main") and "18 %" in g.inner_text("main .plan-table:not(.paid-table)")
     g.click("main >> text=Изменить")
     g.locator("#sheet .rate-line input[aria-label='Ставка, %']").fill("abc")

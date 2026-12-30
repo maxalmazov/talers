@@ -1,6 +1,6 @@
 import { N, T } from "../i18n";
 import { EXP, INC, TRF, uid } from "./util";
-import { A, C, db, index, moves, root, today, credit } from "./model";
+import { A, C, db, index, money, moves, root, today, toByn, credit } from "./model";
 import { dues } from "./accountplans";
 import { type RecordInput, checkRecord, makeRecord } from "./record";
 import {
@@ -645,6 +645,8 @@ export function flows(o: Occurrence): [string, number][] {
 
 export interface Forecast {
   days: string[];
+  /** account → what is on it today, before anything expected or overdue */
+  now: Record<string, number>;
   /** account → expected balance at the end of each day */
   balance: Record<string, number[]>;
   /** account → first day it would go below zero, or over its limit */
@@ -684,7 +686,40 @@ export function forecast(to: string): Forecast {
       if (room(a, now[a]) < 0 && room(a, start[a]) >= 0 && !negative[a]) negative[a] = d;
     }
   }
-  return { days, balance, negative };
+  return { days, now: start, balance, negative };
+}
+
+/**
+ * What today's balances of these accounts do not include yet, in BYN: records dated later, and
+ * payments that are overdue.
+ */
+export function pending(accounts: Account[]): { later: number; overdue: number } {
+  const ids = new Set(accounts.map(a => a.id)),
+    sum = (flow: [string, number][]) =>
+      flow.reduce((s, [a, v]) => s + (ids.has(a) ? toByn(v, a) : 0), 0);
+  return {
+    later: db.tx.reduce(
+      (s, x) => s + (x.date > today ? sum(moves(x) as [string, number][]) : 0),
+      0
+    ),
+    overdue: [
+      ...overdue().map(flows),
+      ...dues(shiftDays(today, -1))
+        .filter(x => x.date < today)
+        .map(x => x.flow),
+    ].reduce((s, f) => s + sum(f), 0),
+  };
+}
+/** The same as a line to show under a balance; "" when there is nothing to tell. */
+export function pendingNote(accounts: Account[]): string {
+  const p = pending(accounts),
+    signed = (v: number) => (v > 0 ? "+" : "") + money(Math.round(v));
+  return [
+    Math.round(p.later) ? T("Записи на будущие даты: {sum}", { sum: signed(p.later) }) : "",
+    Math.round(p.overdue) ? T("Просроченные платежи: {sum}", { sum: signed(p.overdue) }) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /** Totals of expected payments by kind and currency. */

@@ -79,6 +79,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
 - `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
 - `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
+- `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
@@ -451,6 +452,10 @@ payments and received payouts paid: their marks become `""`, not a record's id.
 net in BYN, marked as planned), month, week, list (7/30/90 days, filters by type, account, category, rule, status,
 paid shown or hidden), rules (sorting, active/paused/archived), forecast. Loan schedules are shown on their dates
 (🏦). Status is shown by a sign as well as colour. The home screen block "Upcoming payments" can be turned off.
+
+**Balance now**: `balances()` in `core/model.ts` counts records up to today, and every screen, the computer and the
+assistant take "now" from it. Records dated later and overdue payments are told in a line under the balance
+(`pendingNote`).
 
 **Forecast**: balances of records up to today, plus records dated later, plus expected payments (overdue ones counted
 today) per day to 7/30/90 days or a date; transfers move money between accounts and never change the total. Accounts

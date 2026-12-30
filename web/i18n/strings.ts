@@ -2016,6 +2016,8 @@ export const DICT: Record<string, [string, string]> = {
   "Все правила": ["All rules", "Усе правілы"],
   "Все статусы": ["All statuses", "Усе статусы"],
   "Все счета, Br": ["All accounts, Br", "Усе рахункі, Br"],
+  "Записи на будущие даты: {sum}": ["Records dated later: {sum}", "Запісы на будучыя даты: {sum}"],
+  "Просроченные платежи: {sum}": ["Overdue payments: {sum}", "Пратэрмінаваныя плацяжы: {sum}"],
   "Всё правило": ["The whole rule", "Усё правіла"],
   "Выберите тип": ["Choose a type", "Выберыце тып"],
   Выбрать: ["Select", "Выбраць"],

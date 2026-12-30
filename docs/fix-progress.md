@@ -18,6 +18,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 12. Instalment remainder follows the money paid (6) | Merged, not released | #12 | 1.0.72 | Open an instalment purchase with payments made, change the number of payments: "Осталось выплатить" stays equal to the debt on the account |
 | 13. Editing a rule keeps the schedule (7, 8) | Merged, not released | #13 | 1.0.72 | Change the day of a paid monthly payment with "Всё правило": nothing becomes overdue. Change the sum with "Со сегодняшнего дня": the day stays |
 | 14. Pause, archive and record reset (20, 56) | Merged, not released | #14 | 1.0.72 | Pause a rule, archive it, restore it: payments are expected again |
+| 15. One balance "now" (13) | Merged, not released | #15 | 1.0.72 | With a record dated later and an overdue payment, home, "Счета" and the forecast column "Сейчас" show the same sum; the two are told in a line below |
 
 ## Found on the way
 

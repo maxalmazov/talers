@@ -69,7 +69,7 @@ import { occurrences, overdue, rules } from "../core/recurring";
 import { shiftDays } from "../core/recurcalc";
 import { budgetFor } from "../screens/budget";
 import { occSheet } from "../screens/payments";
-
+import { pendingNote } from "../core/recurring";
 /* The overview: tiles, ready charts and the user's own ones, in any order and width. */
 export let pcCharts = [],
   pcMonth = pkey(today),
@@ -870,7 +870,12 @@ export function pcBoard(v) {
     el(
       "div",
       { class: "pc-tiles" },
-      tile(T("Общий баланс"), money(worth), worth < 0 ? "out" : "", T("все счета, в рублях")),
+      tile(
+        T("Общий баланс"),
+        money(worth),
+        worth < 0 ? "out" : "",
+        pendingNote(d.live) || T("все счета, в рублях")
+      ),
       tile(T("Доход за месяц"), money(inc), "in", T("Записей: ") + d.month.length),
       tile(
         T("Расход за месяц"),

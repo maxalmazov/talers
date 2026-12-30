@@ -27,7 +27,7 @@ import { progress, creditBar } from "../ui/widgets";
 import { save } from "../data/storage";
 import { CURS, ratesBlock } from "../data/rates";
 import { oddTransferCard, oneToOneCard } from "./old-rates";
-
+import { pendingNote } from "../core/recurring";
 provide({
   get wc() {
     return wc;
@@ -134,6 +134,7 @@ export function balanceCard(total) {
         monthName(month) + " ✎"
       )
     : null;
+  const note = pendingNote(db.accounts.filter(a => !a.gone && late.counted(a)));
   const box = el(
     "div",
     { class: "card hero" },
@@ -154,7 +155,8 @@ export function balanceCard(total) {
       w.exp ? cell(T("Расход за месяц"), exp) : null,
       w.mbal && !first ? cell(T("Баланс месяца"), inc - exp) : null,
       w.tot && first ? cell(T("Общий баланс"), total) : null
-    )
+    ),
+    note ? el("small", { class: "pending-note" }, note) : null
   );
   if (w.picker) {
     let x0 = null,

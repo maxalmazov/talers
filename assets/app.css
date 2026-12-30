@@ -154,6 +154,10 @@ main.enter {
   background: linear-gradient(135deg, #6a63e0, #4b4fc4);
   color: #fff;
 }
+.hero small.pending-note {
+  display: block;
+  margin-top: 8px;
+}
 .hero small {
   color: #fff;
   opacity: 0.75;
