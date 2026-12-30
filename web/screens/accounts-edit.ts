@@ -416,7 +416,7 @@ export function newAccountCard() {
           const made: Account = { id: uid(), name: n, group: grp.value, cur: cur.cur };
           db.accounts.push(made);
           index();
-          save();
+          if (!save()) return;
           late.draw();
           /* its limit or terms are asked for at once */
           late.hasPlan(made) ? accountSheet(made) : notify(T("Счёт добавлен"));

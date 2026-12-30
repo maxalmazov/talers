@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { EXP, INC, isLocked, native, uid } from "../core/util";
-import { db, setDb } from "../core/model";
+import { EXP, INC, isLocked, native, uid, refuse } from "../core/util";
+import { db, index, setDb } from "../core/model";
 import { canonical } from "../core/merge";
 import { confirmBox, notify } from "../ui/dom";
 
@@ -212,11 +212,48 @@ export function persist(): boolean {
   } catch {
     ok = false;
   }
-  if (!ok) notify(T("Не удалось сохранить данные"));
+  if (!ok) {
+    /* what the user just did is taken back, or trying again would add it twice; a change made
+       without them stays and is written at the next chance */
+    if (window.event) rollBack();
+    notify(T("Не удалось сохранить данные"));
+    refuse();
+  }
   return ok;
 }
-export function save() {
-  persist();
+/** False when the changes were not saved, and so were taken back. */
+export function save(): boolean {
+  return persist();
+}
+/*
+ * Makes `now` hold what `was` holds, keeping the objects themselves: a form that is still open goes
+ * on working with the record or account it was opened on.
+ */
+function restore(now: any, was: any): any {
+  if (Array.isArray(was) && Array.isArray(now)) {
+    const byId = new Map(now.filter(x => x?.id !== undefined).map(x => [x.id, x])),
+      out = was.map((w, i) => restore(w?.id !== undefined ? byId.get(w.id) : now[i], w));
+    now.splice(0, now.length, ...out);
+    return now;
+  }
+  const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!plain(was) || !plain(now)) return was;
+  for (const k in now) if (!(k in was)) delete now[k];
+  for (const k in was) now[k] = restore(now[k], was[k]);
+  return now;
+}
+/* back to what the database holds, so that trying again does not add a second copy */
+function rollBack() {
+  if (!saved.accounts) return;
+  db.tx = restore(
+    db.tx,
+    [...saved.tx.values()].map(s => JSON.parse(s))
+  );
+  db.accounts = restore(db.accounts, JSON.parse(saved.accounts));
+  db.cats = restore(db.cats, JSON.parse(saved.cats));
+  for (const k in db) if (!LISTS.includes(k) && !(k in saved.meta)) delete db[k];
+  for (const k in saved.meta) db[k] = restore(db[k], JSON.parse(saved.meta[k]));
+  index();
 }
 /* what a new installation starts with */
 export function emptyDb(cash = T("Наличные")) {
