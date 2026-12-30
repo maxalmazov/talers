@@ -52,6 +52,8 @@ FUZZ = """async backup => {
     const k = path[path.length - 1];
     if (JSON.stringify(o[k]) === JSON.stringify(bad)) continue;
     if (bad === undefined) delete o[k]; else o[k] = bad;
+    /* a turn of the event loop: without it the browser never frees what each screen held */
+    await new Promise(next => setTimeout(next, 0));
     const what = path.join('.') + ' = ' + (bad === undefined ? 'absent' : JSON.stringify(bad));
     setDb(JSON.parse(start)); index(); save(); closePop(); closeSheet(); S.tab = 'home'; S.acc = '';
     const before = JSON.stringify(db);
@@ -111,6 +113,8 @@ with sync_playwright() as p:
     g.add_init_script(STUB)
     g.goto(URL); g.wait_for_timeout(500)
     backup = g.evaluate(FILL)
+    # charts are drawn, only not animated: well over a thousand imports are tried
+    g.evaluate("Chart.defaults.animation = false; 1")
     g.evaluate(SCREENS)
     g.evaluate("tryScreens(); 1")
     assert g.errors == [], g.errors
