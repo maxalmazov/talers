@@ -192,7 +192,11 @@ export function catSelect(value, cats, placeholder, on, canPick?) {
   return b;
 }
 /* accounts as tiles: the usual ones first, then by type, small types sharing a line */
-export function accSelect(value, on, { all = false, multi = false, empty = "" } = {}) {
+export function accSelect(
+  value,
+  on,
+  { all = false, multi = false, empty = "", add = null as null | ((set) => void) } = {}
+) {
   const label = v => accLabel(v, empty || (all ? T("Все счета") : T("Выберите счёт")));
   /* a button keeps only text in its value: several accounts are remembered here */
   let chosen = value || "";
@@ -277,6 +281,13 @@ export function accSelect(value, on, { all = false, multi = false, empty = "" } 
         often.length ? block(T("Часто"), often) : null,
         ...groups.map(([g, l]) => block(late.typeName(g), l))
       ),
+      add
+        ? el(
+            "button",
+            { type: "button", class: "sec", onclick: () => add(set) },
+            T("＋ Создать счёт")
+          )
+        : null,
       multi
         ? el(
             "button",

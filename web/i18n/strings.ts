@@ -2024,6 +2024,7 @@ export const DICT: Record<string, [string, string]> = {
     "Усё гэта пяройдзе ў выбраную катэгорыю, нічога не выдаляецца.",
   ],
   "Капитал изменится на {sum}": ["Net worth will change by {sum}", "Капітал зменіцца на {sum}"],
+  "＋ Создать счёт": ["＋ Create an account", "＋ Стварыць рахунак"],
   "Отменить прощение": ["Undo forgiving", "Скасаваць дараванне"],
   "Вернуть прощённый долг?": ["Bring the forgiven debt back?", "Вярнуць дараваны доўг?"],
   "Записи на будущие даты: {sum}": ["Records dated later: {sum}", "Запісы на будучыя даты: {sum}"],
@@ -3282,11 +3283,10 @@ export const DICT: Record<string, [string, string]> = {
     "A transfer from “{a}” to “{b}” is recorded: neither an expense nor income.",
     "Запішацца перавод паміж рахункамі «{a}» і «{b}»: гэта не расход і не даход.",
   ],
-  "Выберите счёт, на котором будет числиться долг. Новый счёт можно добавить в настройках счетов.":
-    [
-      "Choose the account the debt is kept on. A new account can be added in the account settings.",
-      "Выберыце рахунак, на якім будзе лічыцца доўг. Новы рахунак можна дадаць у наладах рахункаў.",
-    ],
+  "Выберите счёт, на котором будет числиться долг. Новый счёт можно создать там же.": [
+    "Choose the account the debt is kept on. A new account can be created right there.",
+    "Выберыце рахунак, на якім будзе лічыцца доўг. Новы рахунак можна стварыць там жа.",
+  ],
   /* accounts: what a tap opens */
   "При нажатии на счёт открывать": [
     "A tap on an account opens",
