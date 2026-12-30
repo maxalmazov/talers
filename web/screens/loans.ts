@@ -1945,7 +1945,7 @@ export function loanForm(l?: Loan) {
             return;
           }
           const made = saveLoan(input, l?.id);
-          save();
+          if (!save()) return;
           closeSheet();
           S.loan = made.id;
           late.draw();

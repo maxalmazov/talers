@@ -125,8 +125,7 @@ export function saveLoanPay(p: LoanPayInput): string {
   if (penalty?.record && !penalty.clash) markPayment(l, penalty.record.id, "fine");
   if (p.interest && !l.cat) l.cat = p.cat;
   index();
-  save();
-  return "";
+  return save() ? "" : T("Не удалось сохранить данные");
 }
 
 /** The interest category to start with: the loan's own; of a category with subcategories, the last used. */

@@ -784,7 +784,7 @@ export function goalForm(g?: Goal) {
               const free = canAdd(made, id);
               if (free > 0) addMove(made, free, today, "", id);
             }
-          save();
+          if (!save()) return;
           closeSheet();
           S.goal = made.id;
           late.draw();

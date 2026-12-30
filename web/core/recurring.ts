@@ -339,7 +339,8 @@ export function confirm(
   };
   index();
   if (!persist()) {
-    db.tx.splice(db.tx.indexOf(x), 1);
+    /* the app's own save has taken it back already */
+    if (db.tx.includes(x)) db.tx.splice(db.tx.indexOf(x), 1);
     if (before) r.occ[o.date] = before;
     else delete r.occ[o.date];
     index();

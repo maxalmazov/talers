@@ -118,7 +118,7 @@ export function currencySheet(code, after?) {
           }
           db.cur[id] = { sym: s.value.trim(), name: n.value.trim(), dec: +d.value, edited: true };
           if (r) db.rates[id] = rate;
-          late.save();
+          if (!late.save()) return;
           closeSheet();
           after ? after(id) : late.draw();
         },

@@ -90,3 +90,13 @@ export const clockText = d =>
   late.db.clock === "12"
     ? (d.getHours() % 12 || 12) + ":" + pad(d.getMinutes()) + (d.getHours() < 12 ? " AM" : " PM")
     : pad(d.getHours()) + ":" + pad(d.getMinutes());
+
+/**
+ * True for the rest of an action whose changes could not be saved: its window stays open and nothing
+ * says it was done (ui/dom.ts).
+ */
+export let refused = false;
+export function refuse() {
+  refused = true;
+  setTimeout(() => (refused = false));
+}

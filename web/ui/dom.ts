@@ -1,6 +1,6 @@
 import { late } from "../late";
 import { LANG, T } from "../i18n";
-import { $, MONTHS, pad } from "../core/util";
+import { $, MONTHS, pad, refused } from "../core/util";
 import { S, aname, db, full, today } from "../core/model";
 
 /* DOM helpers */
@@ -61,11 +61,13 @@ export function icon(n) {
 }
 /* Sheet, toast, bars */
 export function sheet(title, ...nodes) {
+  if (refused) return;
   delete $("sheet").dataset.day;
   $("sheet").replaceChildren(el("h2", {}, title), ...nodes.filter(Boolean));
   $("shade").hidden = false;
 }
 export function closeSheet() {
+  if (refused) return;
   $("shade").hidden = true;
   delete $("sheet").dataset.day;
 }
@@ -74,6 +76,7 @@ $("shade").onclick = e => {
 };
 export let toastTimer;
 export function toast(s) {
+  if (refused) return;
   const t = $("toast");
   t.textContent = s;
   t.hidden = false;
@@ -82,6 +85,7 @@ export function toast(s) {
 }
 /* ===== Own dialogs, lists and calendar instead of the system ones ===== */
 export function popup(...nodes) {
+  if (refused) return;
   const box = $("popbox");
   box.replaceChildren(...nodes.filter(Boolean));
   $("pop").hidden = false;
@@ -89,6 +93,7 @@ export function popup(...nodes) {
   if (document.activeElement) document.activeElement.blur();
 }
 export function closePop() {
+  if (refused) return;
   $("pop").hidden = true;
 }
 $("pop").onclick = e => {

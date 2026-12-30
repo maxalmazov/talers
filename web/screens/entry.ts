@@ -442,7 +442,7 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
   }
   if (!hold) {
     index();
-    save();
+    if (!save()) return { error: T("Не удалось сохранить данные"), field: "amt" };
   }
   if (clash) setTimeout(() => late.showConflicts());
   return { record: put, clash };
