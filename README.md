@@ -253,6 +253,9 @@ before its first record are empty, records dated ahead are left out; a swipe or 
 can be made until there is one. An exchange with a side in rubles takes its value from that side. A Money Manager file
 must give a number, so 1 for a foreign currency is read as "no rate".
 
+`screens/old-rates.ts` (1.0.69) lists records whose `byn` equals `amt` in a foreign currency and recalculates the chosen
+ones after a confirmation; the earlier values stay in `db.recalcUndo` as `[before, after]`.
+
 ## Rates typed by hand (1.0.64)
 
 `ui/rate-line.ts` has the rate of a transfer between currencies. It is said in rubles for the foreign currency (for 100 of

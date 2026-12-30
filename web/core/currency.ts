@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { N, T, allForms } from "../i18n";
 import { db, offeredRate } from "./model";
-import { card, closeSheet, confirmBox, el, select, sheet, toast } from "../ui/dom";
+import { card, closeSheet, confirmBox, el, notify, select, sheet, toast } from "../ui/dom";
 
 provide({
   get digits() {
@@ -47,6 +47,21 @@ export const curName = c => {
 export const purName = p => p.name;
 export const sym = c => (db && db.cur && db.cur[c] ? db.cur[c].sym : c);
 export const digits = c => (db && db.cur && db.cur[c] ? db.cur[c].dec : 2);
+/** What holds a currency in place, said for the user. */
+export function currencyUsers(code: string): string[] {
+  const of = (list: any[] | undefined, name: (x: any) => string) =>
+    (list || []).filter(x => x.cur === code).map(name);
+  return [
+    ...of(db.accounts, a => T("счёт «{name}»", { name: a.name })),
+    ...of(db.goals, g => T("цель «{name}»", { name: g.name })),
+    ...of(db.owes, o => T("долг «{name}»", { name: o.who })),
+    ...of(db.loans, l => T("кредит «{name}»", { name: l.name })),
+    /* a payment's currency is its account's, unless a confirmed one named another */
+    ...(db.recurring || [])
+      .filter(r => db.accounts.find(a => a.id === r.acc)?.cur === code)
+      .map(r => T("платёж «{name}»", { name: r.name })),
+  ];
+}
 export function currencySheet(code, after?) {
   const x = code ? db.cur[code] : { sym: "", name: "", dec: 2 };
   const s = el("input", { placeholder: T("Значок"), value: x.sym, maxLength: 6 }),
@@ -116,8 +131,11 @@ export function currencySheet(code, after?) {
           {
             class: "sec out",
             onclick: () => {
-              if (db.accounts.some(a => a.cur === code))
-                return toast(T("Валюта используется в счетах"));
+              const used = currencyUsers(code);
+              if (used.length)
+                return notify(
+                  T("Валюту нельзя удалить, она используется:") + " " + used.join(", ")
+                );
               confirmBox(T("Удалить валюту?") + "\n" + curName(code), () => {
                 delete db.cur[code];
                 delete db.rates[code];

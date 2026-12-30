@@ -1,6 +1,6 @@
 import { N } from "../i18n";
 import { ADJ, EXP, TRF, uid } from "./util";
-import { A, bynRate, today } from "./model";
+import { A, bynRate, db, today } from "./model";
 
 export const NO_RATE = N("Нет курса валюты: задайте его в «Настройки → Валюты»");
 
@@ -74,3 +74,17 @@ export function checkRecord(f: RecordInput): string[] {
   if (!out.length && bynOf(f) === undefined) out.push(NO_RATE);
   return [...new Set(out)];
 }
+
+/**
+ * Records in a foreign currency whose value in rubles equals the amount itself: they were counted one
+ * to one while the currency had no rate. A currency whose rate really is 1 has none.
+ */
+export function oneToOne(): Tx[] {
+  return db.tx.filter(x => {
+    const cur = A[x.acc]?.cur;
+    return !!cur && cur !== "BYN" && db.rates[cur] !== 1 && x.amt !== 0 && x.byn === x.amt;
+  });
+}
+/** The value such a record gets at a rate; an exchange into rubles takes what arrived. */
+export const recalculated = (x: Tx, rate: number): number =>
+  x.type === TRF && A[x.to!]?.cur === "BYN" ? x.toAmt! : Math.round(x.amt * rate);
