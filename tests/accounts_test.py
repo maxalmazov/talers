@@ -75,7 +75,7 @@ with sync_playwright() as p:
     g.evaluate("db.tx.push(window.__x); index()"); assert g.evaluate(f"instalmentState({acc('part')}.parts[0]).paidCount") == 1
     # the bank's own payment that does not fit
     btn("Изменить"); lab("Платёж в месяц").fill("50"); assert "не сходится" in sheet(); btn("Сохранить"); assert g.evaluate(f"{acc('part')}.parts[0].pay === undefined")
-    lab("Платёж в месяц").fill("105"); btn("Сохранить"); assert g.evaluate(f"instalmentState({acc('part')}.parts[0]).rows.at(-1).sum") == 120000 - 11 * 10500
+    lab("Платёж в месяц").fill("105"); btn("Сохранить"); assert g.evaluate(f"instalmentState({acc('part')}.parts[0]).rows.at(-1).sum") == 120000 - 10000 - 10 * 10500  # 100 paid, the rest at 105
     btn("Изменить"); lab("Платёж в месяц").fill(""); btn("Сохранить"); btn("Назад")
 
     # ---- grace: December's groceries by 25 January; the fridge has payments of its own, January's café is for later

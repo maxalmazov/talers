@@ -107,6 +107,7 @@ function wrong(v, path: string): string {
     if (none(x)) continue;
     if (NUMBERS.includes(k) && !isNum(x)) return at;
     if (STRINGS.includes(k) && !isStr(x)) return at;
+    if (k === "sums" && !mapOf(x, isNum)) return at;
     if (DAYS.includes(k) && x !== "" && !isDay(x)) return at;
     if (LISTS.includes(k) && !Array.isArray(x)) return at;
     if (OBJECTS.includes(k) && !isObj(x)) return at;

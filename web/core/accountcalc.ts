@@ -40,6 +40,8 @@ export interface Instalment {
   remind?: number;
   /** payment number (from 1) → the record made, or "" when paid without one */
   paid: Record<string, string>;
+  /** payment number → the money of a payment made without a record */
+  sums?: Record<string, number>;
 }
 export interface InstalmentRow {
   k: number;
@@ -56,6 +58,37 @@ export function instalmentRows(p: Instalment): InstalmentRow[] {
     date: addMonths(p.first, i),
     sum: i < p.months - 1 ? each : p.sum - each * (p.months - 1),
   }));
+}
+/** What payment `k` is when every payment is made as planned. */
+export const plannedSum = (p: Instalment, k: number): number =>
+  k === p.months ? p.sum - monthly(p) * (p.months - 1) : monthly(p);
+/**
+ * The payments as they stand: those made with the money paid (`got`: number → sum), and what is left
+ * of the purchase divided over the rest. Left to pay is therefore always the purchase less the money
+ * paid, also when the number of months was changed; if every month is paid and money is still owed,
+ * one more payment follows.
+ */
+export function instalmentPlan(
+  p: Instalment,
+  got: Record<string, number>
+): (InstalmentRow & { paid: boolean })[] {
+  const made = Object.keys(got).map(Number),
+    given = made.reduce((s, k) => s + got[k], 0),
+    open: number[] = [];
+  let rest = Math.max(0, p.sum - given);
+  for (let k = 1; k <= p.months; k++) if (!(k in got)) open.push(k);
+  if (!open.length && rest) open.push(Math.max(p.months, ...made) + 1);
+  /* while payments go as planned the rest of the plan stays as it was */
+  const asPlanned = given === made.reduce((s, k) => s + plannedSum(p, k), 0),
+    each = p.pay || (asPlanned ? monthly(p) : Math.floor(rest / open.length));
+  const rows = made.map(k => ({ k, date: addMonths(p.first, k - 1), sum: got[k], paid: true }));
+  open.forEach((k, i) => {
+    const sum = i < open.length - 1 ? Math.min(each, rest) : rest;
+    rest -= sum;
+    /* nothing left to ask for: the month counts as paid */
+    rows.push({ k, date: addMonths(p.first, k - 1), sum, paid: !sum });
+  });
+  return rows.sort((a, b) => a.k - b.k);
 }
 /** A named payment has to leave something for the last month. */
 export const instalmentFits = (sum: number, months: number, pay?: number): boolean =>

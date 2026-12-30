@@ -34,6 +34,7 @@ import {
   instalmentFits,
   investedIn,
   monthly,
+  plannedSum,
   sellPart,
   statements,
   valueOf,
@@ -286,10 +287,18 @@ const transfer = (
 
 /* ---------- instalments and the grace period ---------- */
 
+/* payments without a record keep the money they were made with, whatever the plan becomes */
+function noted(p: Instalment): Record<string, number> {
+  const sums = { ...p.sums };
+  for (const [k, mark] of Object.entries(p.paid || {}))
+    if (mark === "") sums[k] ??= plannedSum(p, +k);
+  return sums;
+}
+
 function payPart(a: Account, p: Instalment, k: number, back: () => void) {
-  const r = instalmentState(p).rows[k - 1];
+  const r = instalmentState(p).rows.find(x => x.k === k)!;
   payWindow({
-    title: p.name + " · " + k + "/" + p.months,
+    title: p.name + " · " + k + "/" + instalmentState(p).rows.length,
     sum: r.sum,
     cur: a.cur,
     fixed: true,
@@ -304,7 +313,10 @@ function payPart(a: Account, p: Instalment, k: number, back: () => void) {
         if (w.error) return w.error;
         p.paid[k] = w.id!;
         a.payFrom = x.acc;
-      } else p.paid[k] = "";
+      } else {
+        p.paid[k] = "";
+        (p.sums ??= {})[k] = x.sum;
+      }
       return "";
     },
   });
@@ -316,8 +328,8 @@ function partSheet(a: Account, p: Instalment) {
     p.name,
     pairs([
       [T("Сумма покупки"), money(p.sum, a.cur)],
-      [T("Платёж в месяц"), money(monthly(p), a.cur)],
-      [T("Оплачено платежей"), st.paidCount + " / " + p.months],
+      [T("Платёж в месяц"), money(st.next?.sum ?? monthly(p), a.cur)],
+      [T("Оплачено платежей"), st.paidCount + " / " + st.rows.length],
       [T("Осталось выплатить"), money(st.left, a.cur)],
     ]),
     st.next
@@ -343,17 +355,20 @@ function partSheet(a: Account, p: Instalment) {
             )
           ),
           el("span", { class: "sum" }, money(r.sum, a.cur)),
-          r.paid
-            ? button("link", T("Отменить"), () => {
-                const x = db.tx.find(t => t.id === p.paid[r.k]),
-                  undo = () => {
-                    delete p.paid[r.k];
-                    stored();
-                    again();
-                  };
-                x ? askDelete(x, undo) : undo();
-              })
-            : button("link", T("Внести"), () => payPart(a, p, r.k, again))
+          r.paid && !(r.k in p.paid)
+            ? null
+            : r.paid
+              ? button("link", T("Отменить"), () => {
+                  const x = db.tx.find(t => t.id === p.paid[r.k]),
+                    undo = () => {
+                      delete p.paid[r.k];
+                      delete p.sums?.[r.k];
+                      stored();
+                      again();
+                    };
+                  x ? askDelete(x, undo) : undo();
+                })
+              : button("link", T("Внести"), () => payPart(a, p, r.k, again))
         )
       )
     ),
@@ -373,7 +388,7 @@ function partSheet(a: Account, p: Instalment) {
     button("sec", T("Назад"), () => accountPlan(a))
   );
 }
-function partForm(a: Account, p?: Instalment) {
+export function partForm(a: Account, p?: Instalment) {
   const name = typing(p?.name || "", { maxLength: 60, placeholder: T("Например, холодильник") }),
     sum = amount(p?.sum, T("Сумма покупки")),
     months = typing(p ? String(p.months) : "", {
@@ -408,10 +423,12 @@ function partForm(a: Account, p?: Instalment) {
     pay.placeholder = x.sum && x.months ? plain(Math.floor(x.sum / x.months) / 100) : "";
     if (!touched) before.value = ok && !p ? String(paidBefore(x) || "") : "";
     const last = ok ? addMonths(x.first, x.months - 1) : "";
+    /* a plan with payments made: what is left is divided over the others */
+    const st = ok && p ? instalmentState({ ...p, ...x, sums: noted(p) }) : null;
     result.textContent = ok
       ? T("{sum} в месяц, последний платёж {date}", {
-          sum: money(monthly(x), a.cur),
-          date: ru(last),
+          sum: money(st?.next?.sum ?? monthly(x), a.cur),
+          date: ru(st ? st.rows.at(-1)!.date : last),
         })
       : x.sum && x.months
         ? T("Платёж не сходится с суммой и сроком")
@@ -492,7 +509,11 @@ function partForm(a: Account, p?: Instalment) {
       const r = reminded(remind);
       if (r !== undefined) made.remind = r;
       if (tx || (p as any)?.tx) made.tx = tx || (p as any).tx;
-      for (let k = 1; k <= done; k++) made.paid[k] = "";
+      if (p) made.sums = noted(p);
+      for (let k = 1; k <= done; k++) {
+        made.paid[k] = "";
+        (made.sums ??= {})[k] = plannedSum(made, k);
+      }
       const l = instalments(a);
       a.parts = p ? l.map(q => (q === p ? made : q)) : [...l, made];
       stored(r);

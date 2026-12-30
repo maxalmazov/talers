@@ -1,4 +1,5 @@
 import { T } from "../i18n";
+import { INC, TRF } from "./util";
 import {
   A,
   canExchange,
@@ -23,7 +24,8 @@ import {
   addMonths,
   dueOf,
   gainOf,
-  instalmentRows,
+  instalmentPlan,
+  plannedSum,
   payoutDates,
   payouts,
   statements,
@@ -38,6 +40,7 @@ import {
  */
 
 const recordIds = () => new Set(db.tx.map(x => x.id));
+const recordsById = () => new Map(db.tx.map(x => [x.id, x]));
 /** Payments marked as made: with a record that is still there, or without one ("" as the id). */
 const isPaid = (mark: string | undefined, ids: Set<string>) =>
   mark === "" || (!!mark && ids.has(mark));
@@ -53,8 +56,22 @@ export interface InstalmentState {
   left: number;
   paidCount: number;
 }
-export function instalmentState(p: Instalment, ids = recordIds()): InstalmentState {
-  const rows = instalmentRows(p).map(r => ({ ...r, paid: isPaid(p.paid?.[r.k], ids) })),
+/** The money of each payment made: of its record, or as noted when there is none. */
+export function paidSums(p: Instalment, byId = recordsById()): Record<string, number> {
+  const got: Record<string, number> = {};
+  for (const [k, mark] of Object.entries(p.paid || {})) {
+    if (mark === "") got[k] = p.sums?.[k] ?? plannedSum(p, +k);
+    else {
+      const x = byId.get(mark);
+      if (x?.type === TRF) got[k] = x.toAmt ?? x.amt;
+      else if (x?.type === INC) got[k] = x.amt;
+    }
+  }
+  return got;
+}
+export function instalmentState(p: Instalment, byId = recordsById()): InstalmentState {
+  const got = paidSums(p, byId),
+    rows = instalmentPlan(p, got),
     open = rows.filter(r => !r.paid);
   return {
     rows,
@@ -87,8 +104,7 @@ function rawOn(id: string, day: string): number | undefined {
 export function graceNeeds(a: Account): GraceNeed[] {
   const g: Grace | undefined = canHaveLimit(a) ? a.grace : undefined;
   if (!g || !credit(a, 0)) return [];
-  const ids = recordIds(),
-    byParts = new Map<string, string>();
+  const byParts = new Map<string, string>();
   for (const p of instalments(a))
     for (const [k, tx] of Object.entries(p.paid || {})) if (tx) byParts.set(tx, p.id + k);
   const dateOf = new Map(db.tx.map(x => [x.id, x.date])),
@@ -103,9 +119,9 @@ export function graceNeeds(a: Account): GraceNeed[] {
       let need = credit(a, raw)!.debt;
       for (const p of instalments(a))
         if (p.date <= s.statement)
-          for (const r of instalmentRows(p)) {
+          for (const r of instalmentState(p).rows) {
             const mark = p.paid?.[r.k],
-              before = isPaid(mark, ids) && (mark === "" || dateOf.get(mark!)! <= s.statement);
+              before = r.paid && (!mark || dateOf.get(mark)! <= s.statement);
             if (!before) need -= r.sum;
           }
       for (const x of db.tx)
@@ -293,11 +309,12 @@ const paidFrom = (a: Account, sum: number): [string, number][] =>
 /** Everything not paid yet with a date up to `to`, late payments included, by date. */
 export function dues(to: string): Due[] {
   const out: Due[] = [],
+    byId = recordsById(),
     ids = recordIds();
   for (const a of db.accounts) {
     if (a.gone) continue;
     for (const p of instalments(a))
-      for (const r of instalmentState(p, ids).rows)
+      for (const r of instalmentState(p, byId).rows)
         if (!r.paid && r.date <= to)
           out.push({
             id: ["part", a.id, p.id, r.k].join(":"),

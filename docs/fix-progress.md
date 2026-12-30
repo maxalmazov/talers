@@ -15,11 +15,15 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 9. "Added" only after saving (10) | Merged, not released | #9 | 1.0.72 | A failed write cannot be forced on a phone: check that ordinary saving works in every form and windows close |
 | 10. A damaged database is not lost (9, 10) | Merged, not released | #10 | 1.0.72 | Install over 1.0.64: records and photos are there, no "data cannot be read" screen appears. The damaged screen cannot be forced without root |
 | 11. An import is checked first (14, 63) | Merged, not released | #11 | 1.0.72 | Load a Money Manager file and a Talers copy: both load as before; then "Вернуть данные, какими они были до загрузки файла" in backup settings brings the earlier records back. Same from a connected computer |
+| 12. Instalment remainder follows the money paid (6) | Merged, not released | #12 | 1.0.72 | Open an instalment purchase with payments made, change the number of payments: "Осталось выплатить" stays equal to the debt on the account |
 
 ## Found on the way
 
 - Branches cannot be deleted on GitHub from the environment the fixes are made in (403). Merged branches and the probe
   `probe/workflow-access` remain; the owner can delete them or enable "Automatically delete head branches".
+
+- `tests/pc_ui_test.py` failed once on CI (step 11: horizontal overflow of "accounts" at 80% zoom) and passed on a rerun and
+  three times locally. A timing flake is likely; not changed.
 
 ## Decisions
 
