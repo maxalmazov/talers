@@ -60,19 +60,95 @@ export function icon(n) {
   return s;
 }
 /* Sheet, toast, bars */
+/*
+ * A window with a button that saves what is in it (.main) is not closed by "back", a tap beside it
+ * or a swipe while something in it was changed: it asks first. What it holds is noted when the user
+ * first reaches for it, so that what the app fills in by itself does not count. A window whose
+ * changes are saved at once says so with dataset.live.
+ */
+let before: string | null = null,
+  /* it was changed and then drawn anew */
+  redrawn = false,
+  titled = "";
+function held() {
+  return JSON.stringify(
+    [
+      ...$("sheet").querySelectorAll<HTMLInputElement>(
+        "input:not([type=search]), textarea, button"
+      ),
+    ].map((x: HTMLInputElement) =>
+      x.tagName === "BUTTON"
+        ? x.classList.contains("pick")
+          ? x.value
+          : x.classList.contains("on")
+            ? x.textContent || "on"
+            : ""
+        : x.type === "checkbox" || x.type === "radio"
+          ? x.checked
+          : x.value
+    )
+  );
+}
+const unsaved = () =>
+  !$("shade").hidden &&
+  !$("sheet").dataset.live &&
+  !!$("sheet").querySelector("button.main") &&
+  (redrawn || (before !== null && held() !== before));
+const note = () => {
+  before ??= held();
+};
+for (const type of ["pointerdown", "keydown", "beforeinput", "click"])
+  $("sheet").addEventListener(type, note, true);
+$("sheet").addEventListener(
+  "focusin",
+  e => {
+    if ((e.target as HTMLElement).matches("input, textarea")) note();
+  },
+  true
+);
+const forget = () => {
+  before = null;
+  redrawn = false;
+};
 export function sheet(title, ...nodes) {
   if (refused) return;
+  redrawn = String(title) === titled && unsaved();
+  before = null;
+  titled = String(title);
   delete $("sheet").dataset.day;
+  delete $("sheet").dataset.live;
   $("sheet").replaceChildren(el("h2", {}, title), ...nodes.filter(Boolean));
   $("shade").hidden = false;
 }
 export function closeSheet() {
   if (refused) return;
   $("shade").hidden = true;
+  forget();
   delete $("sheet").dataset.day;
 }
+/** Runs `go` at once when nothing would be lost by it, otherwise after a question. */
+export function unlessChanged(changed: boolean, go: () => void) {
+  if (!changed) return go();
+  confirmBox(T("Закрыть без сохранения? Введённое пропадёт."), go);
+}
+/** Closing by the user, as against closing after a save. */
+export const dismissSheet = () => unlessChanged(unsaved(), closeSheet);
+/* a window's own way back to where it was opened from is a way of closing it too */
+$("sheet").addEventListener(
+  "click",
+  e => {
+    const b = (e.target as HTMLElement).closest("button");
+    if (!b || b.textContent !== T("Назад") || !unsaved()) return;
+    e.stopPropagation();
+    unlessChanged(true, () => {
+      forget();
+      b.click();
+    });
+  },
+  true
+);
 $("shade").onclick = e => {
-  if (e.target === $("shade")) closeSheet();
+  if (e.target === $("shade")) dismissSheet();
 };
 export let toastTimer;
 export function toast(s) {

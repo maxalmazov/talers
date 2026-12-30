@@ -1,5 +1,5 @@
 import { $ } from "../core/util";
-import { closePop, closeSheet } from "./dom";
+import { closePop, dismissSheet } from "./dom";
 
 /*
  * Every window that slides up (sheets) and every dialog follows a swipe down and goes away when
@@ -85,7 +85,7 @@ function swipeDown(box: HTMLElement, shade: HTMLElement, close: () => void, open
 swipeDown(
   $("sheet"),
   $("shade"),
-  () => closeSheet(),
+  () => dismissSheet(),
   () => !$("shade").hidden
 );
 swipeDown(

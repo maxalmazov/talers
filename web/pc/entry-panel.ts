@@ -23,6 +23,7 @@ import {
   linkRate,
   typedAmount,
   hasAccount,
+  fingerprint,
 } from "../screens/entry";
 import { setOpenEntry } from "../screens/records";
 import { draw } from "../main";
@@ -66,10 +67,6 @@ export function sumTyped(text: string): { cents: number; worked: boolean } | nul
 const asText = (cents: number) =>
   String(Math.floor(cents / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") +
   (cents % 100 ? "," + String(cents % 100).padStart(2, "0") : "");
-
-const USER =
-  "type acc to cat date note desc tags photos amt toAmt loan loanEarly loanEarlySum int".split(" ");
-const fingerprint = f => JSON.stringify(USER.map(k => f[k] ?? ""));
 
 /** Opens the form: a new record with a preset, or a change of an existing one. */
 export function entryPanel(id: string | null, preset: Record<string, any> = {}) {

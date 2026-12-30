@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
 import { $, native, runWaiting } from "../core/util";
-import { card, closePop, closeSheet, el, section, switchRow, toast } from "./dom";
+import { card, el, section, switchRow, toast } from "./dom";
 
 provide({
   get lockSection() {
@@ -116,8 +116,7 @@ export const wrongPin = r =>
 export function showLock(prompt) {
   const s = lockState();
   if (!s || !s.pin) return;
-  closePop();
-  closeSheet();
+  /* open windows stay, with what is typed in them: the lock hides and shuts them */
   const ask = () => native.lockPrompt(T("Вход в Talers"), T("Ввести PIN-код"));
   pinPad(
     "unlock",

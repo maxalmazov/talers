@@ -1,7 +1,7 @@
 import { N, T } from "../i18n";
 import { $ } from "../core/util";
 import { S, db } from "../core/model";
-import { closeSheet, confirmBox, el, icon, setSheet, sheet } from "../ui/dom";
+import { confirmBox, dismissSheet, el, icon, setSheet, sheet } from "../ui/dom";
 import { STYLES, applyTheme, setApplyTheme, styleId } from "../ui/theme";
 import { save } from "../data/storage";
 import { openEntry } from "../screens/records";
@@ -381,7 +381,7 @@ setSheet(function (title, ...nodes) {
         class: "tool sheet-x",
         title: T("Закрыть") + " (Esc)",
         ariaLabel: T("Закрыть"),
-        onclick: () => closeSheet(),
+        onclick: () => dismissSheet(),
       },
       "✕"
     )

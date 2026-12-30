@@ -25,6 +25,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 19. Debts in another currency (17, 18, 48) | Merged, not released | #19 | 1.0.72 | Move a dollar debt with a part paid back to another account: the remainder is the same. Correct the sum of a repayment made in another currency: the remainder follows. Forgive a debt, then "Отменить прощение" |
 | 20. First debt and first instalment (34, 35) | Merged, not released | #20 | 1.0.72 | With one account, add a debt: "Счёт долга" → "＋ Создать счёт", what was typed stays. "Счета": a card with a limit has "Рассрочки" |
 | 21. Deposit, purchase, empty account list (19, 21, 22) | Merged, not released | #21 | 1.0.72 | A deposit opened months ago offers interest for every month. After a clean install a planned purchase saves. Delete all accounts: "＋" says to add one first |
+| 22. Windows keep what was typed (24, 74) | Merged, not released | #22 | 1.0.72 | Fill a window or the record form and press Back, tap beside it, swipe it down: it asks. With a PIN, leave the app for more than a minute and return: after the PIN the window and its text are there |
 
 ## Found on the way
 

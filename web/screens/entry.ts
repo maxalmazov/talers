@@ -485,6 +485,15 @@ const lost = (was: Tx, x: Tx) =>
       .map(k => [k, undefined])
   );
 
+const USER =
+  "type acc to cat date note desc tags photos amt toAmt loan loanEarly loanEarlySum int".split(" ");
+/** What the user can fill in a record form, to tell whether it was changed. */
+export const fingerprint = f => JSON.stringify(USER.map(k => f[k] ?? ""));
+/* a date nobody chose moves to the new day by itself: not a change */
+const typedIn = f => fingerprint(f.dateAuto ? { ...f, date: "" } : f);
+/** The record form on the screen holds something that leaving it would lose. */
+export const formChanged = () =>
+  S.tab === "add" && !!S.form?.opened && S.form.opened !== typedIn(S.form);
 /** A record has to be on an account; false when there is none left. */
 export const hasAccount = () => db.accounts.some(a => !a.gone);
 export function addScreen(v) {
@@ -723,4 +732,6 @@ export function addScreen(v) {
         : el("button", { class: "sec", onclick: () => submit(true) }, T("Продолжить"))
     )
   );
+  /* as it was opened, after the screen has filled in what it does by itself */
+  if (!("opened" in f)) Object.defineProperty(f, "opened", { value: typedIn(f) });
 }

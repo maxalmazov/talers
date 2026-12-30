@@ -1,8 +1,9 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { $ } from "../core/util";
+import { $, EXP } from "../core/util";
 import { S, db } from "../core/model";
-import { card, el, icon, switchRow, toast } from "./dom";
+import { card, el, icon, switchRow, toast, unlessChanged } from "./dom";
+import { formChanged } from "../screens/entry";
 import { save } from "../data/storage";
 import { moved, sortable } from "./sortable";
 import { openEntry } from "../screens/records";
@@ -126,6 +127,11 @@ export function navCurrent() {
   return S.tab;
 }
 export function goNav(k) {
+  if (formChanged())
+    return unlessChanged(true, () => {
+      S.form = { type: EXP };
+      goNav(k);
+    });
   S.arrange = false;
   S.open = "";
   S.edit = null;
