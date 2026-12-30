@@ -113,6 +113,7 @@ export function loadRates(force) {
   }
 }
 window.onRates = (key, ok, body) => {
+  if (!db) return;
   const c = (db.rc ??= {});
   RATE.busy[key] = false;
   if (key === "mtbank") {

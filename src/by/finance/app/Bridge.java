@@ -8,21 +8,37 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
 
-/** window.Store: everything the web part can ask Android to do. */
+/**
+ * window.Store: everything the web part can ask Android to do. While the phone waits for the PIN the
+ * page is refused whatever reads, changes or sends out the user's data: the lock does not depend on
+ * the page alone. The computer has an instance of its own (PcApi) with rules of its own.
+ */
 final class Bridge {
     private final MainActivity app;
     private final MmBackup backup;
     private final Secret secret;
-    private String sqlJson = "";
+    private final boolean computer;
+    // one for both instances: a computer page left open does not send it again after a reconnection
+    private static volatile String sqlJson = "";
 
     Bridge(MainActivity app) {
+        this(app, false);
+    }
+
+    /** computer: asked by a logged-in computer through PcApi, which the phone's lock does not stop. */
+    Bridge(MainActivity app, boolean computer) {
         this.app = app;
+        this.computer = computer;
         this.backup = new MmBackup(app);
         this.secret = new Secret(app);
     }
 
     private FinanceDb db() {
         return FinanceDb.get(app);
+    }
+
+    private boolean shut() {
+        return !computer && app.locked;
     }
 
     /* storage */
@@ -32,20 +48,34 @@ final class Bridge {
         try {
             String v = db().meta("lang");
             if (v != null) return v.replace("\"", "");
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"lang\":\"(\\w+)\"").matcher(oldData());
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"lang\":\"(\\w+)\"").matcher(readOld());
             return m.find() ? m.group(1) : "";
         } catch (Exception e) {
             return "";
         }
     }
 
+    /** How the app looks, so the lock screen is dressed before the records may be read. */
+    @JavascriptInterface public String look() {
+        JSONObject o = new JSONObject();
+        try {
+            for (String k : new String[]{"dark", "black", "style", "styles", "ui"}) {
+                String v = db().meta(k);
+                if (v != null) o.put(k, v);
+            }
+        } catch (Exception ignored) { }
+        return o.toString();
+    }
+
     @JavascriptInterface public String dbLoad() {
+        if (shut()) return "ERROR";
         try { return db().load(); }
         catch (Exception e) { return "ERROR"; }
     }
 
     /** FinanceDb.write's answer, or "" when saving failed. */
     @JavascriptInterface public String dbWrite(String delta) {
+        if (shut()) return "";
         try { return db().write(delta); }
         catch (Exception e) { return ""; }
     }
@@ -57,16 +87,19 @@ final class Bridge {
 
     /** What changed after a revision; "" when it cannot be read. */
     @JavascriptInterface public String dbSince(String rev) {
+        if (shut()) return "";
         try { return db().since(Long.parseLong(rev)); }
         catch (Exception e) { return ""; }
     }
 
     @JavascriptInterface public void dbReset() {
+        if (shut()) return;
         db().reset();
     }
 
     /** Gives the space of deleted rows back, so nothing of them stays in the file. */
     @JavascriptInterface public void compact() {
+        if (shut()) return;
         db().compact();
     }
 
@@ -76,6 +109,7 @@ final class Bridge {
      * With everything = true the database and the settings of version 1 go too.
      */
     @JavascriptInterface public synchronized void forget(boolean everything) {
+        if (shut()) return;
         File dir = app.getFilesDir();
         for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "base.mmbak", "base.mmbak.tmp", "base.tmp"})
             new File(dir, n).delete();
@@ -102,6 +136,10 @@ final class Bridge {
     }
 
     @JavascriptInterface public String oldData() {
+        return shut() ? "ERROR" : readOld();
+    }
+
+    private String readOld() {
         if (!oldFile().exists()) return "";
         try { return new String(Io.readAll(new FileInputStream(oldFile())), "UTF-8"); }
         catch (IOException e) { return "ERROR"; }
@@ -109,12 +147,14 @@ final class Bridge {
 
     /** Only used if moving to SQLite failed. */
     @JavascriptInterface public boolean oldSave(String s) {
+        if (shut()) return false;
         try { return Io.replace(oldFile(), s.getBytes("UTF-8")); }
         catch (UnsupportedEncodingException e) { return false; }
     }
 
     /** Kept on the phone as a safety copy. */
     @JavascriptInterface public void oldDataDone() {
+        if (shut()) return;
         oldFile().renameTo(new File(app.getFilesDir(), "data.before-sqlite.json"));
     }
 
@@ -129,7 +169,7 @@ final class Bridge {
     }
 
     @JavascriptInterface public String pending() {
-        return app.pending;
+        return shut() ? "" : app.pending;
     }
 
     @JavascriptInterface public boolean hasBase() {
@@ -138,16 +178,18 @@ final class Bridge {
 
     /** Rows of the last Money Manager file: what a new backup is built on. */
     @JavascriptInterface public String baseRows() {
+        if (shut()) return "";
         try { return backup.read(backup.base(), new JSONObject(sqlJson)); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 
     /** The file just imported becomes the new base. */
     @JavascriptInterface public void keepBase() {
-        if (app.imported != null) backup.keepBase(app.imported);
+        if (!shut() && app.imported != null) backup.keepBase(app.imported);
     }
 
     @JavascriptInterface public void exportBackup(String name, String ops) {
+        if (shut()) return;
         try { app.save(name, backup.build(new JSONArray(ops))); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
@@ -167,6 +209,7 @@ final class Bridge {
     /* computer */
 
     @JavascriptInterface public void pcStart(final String title, final String text, final String stop, final boolean secure) {
+        if (shut()) return;
         app.runOnUiThread(new Runnable() { public void run() {
             PcService.labels(title, text, stop);
             app.startPc(secure);
@@ -175,6 +218,8 @@ final class Bridge {
 
     /** Payment reminders of the coming weeks; "" when kept, otherwise the reason. */
     @JavascriptInterface public String remindersSet(String json) {
+        // a locked page has not read the records: its list would replace the good one
+        if (shut()) return "locked";
         try {
             Reminders.set(app, json);
             return "";
@@ -194,8 +239,9 @@ final class Bridge {
         return ok;
     }
 
+    /** Holds the code that lets a computer in: not told while locked. */
     @JavascriptInterface public String pcStatus() {
-        return PcService.status();
+        return shut() ? "" : PcService.status();
     }
 
     @JavascriptInterface public void pcStop() {
@@ -205,10 +251,12 @@ final class Bridge {
     /* files */
 
     @JavascriptInterface public void pickFile() {
+        if (shut()) return;
         app.pickFile();
     }
 
     @JavascriptInterface public void exportFile(String name, String text) {
+        if (shut()) return;
         try { app.save(name, text.getBytes("UTF-8")); }
         catch (UnsupportedEncodingException e) { throw new RuntimeException(e); }
     }
@@ -243,20 +291,25 @@ final class Bridge {
     /* assistant */
 
     @JavascriptInterface public boolean setApiKey(String key) {
-        return secret.set(key);
+        return !shut() && secret.set(key);
     }
 
     /** Only the last four characters ever go back to the page. */
     @JavascriptInterface public String apiKeyHint() {
+        if (shut()) return "";
         String k = secret.get();
         return k.length() < 8 ? "" : k.substring(k.length() - 4);
     }
 
     @JavascriptInterface public void clearApiKey() {
-        secret.clear();
+        if (!shut()) secret.clear();
     }
 
     @JavascriptInterface public void askClaude(final int id, final String body) {
+        if (shut()) {
+            app.js("window.onClaude(" + id + ",0,'locked')");
+            return;
+        }
         new Thread() { public void run() {
             String[] r = claude(body);
             app.js("window.onClaude(" + id + "," + r[0] + "," + JSONObject.quote(r[1]) + ")");
@@ -273,16 +326,17 @@ final class Bridge {
     /* photos */
 
     @JavascriptInterface public void addPhoto(String source) {
+        if (shut()) return;
         app.addPhoto(source);
     }
 
     @JavascriptInterface public String photo(String name) {
-        return Photos.dataUrl(app, name);
+        return shut() ? "" : Photos.dataUrl(app, name);
     }
 
     /** Not while a computer is connected: a form open there may hold a photo no record has yet. */
     @JavascriptInterface public void prunePhotos(String names) {
-        if (PcService.active()) return;
+        if (shut() || PcService.active()) return;
         try { Photos.keepOnly(app, new JSONArray(names)); }
         catch (org.json.JSONException ignored) { }
     }
@@ -294,14 +348,17 @@ final class Bridge {
     }
 
     @JavascriptInterface public void driveConnect() {
+        if (shut()) return;
         app.driveConnect();
     }
 
     @JavascriptInterface public void driveDisconnect() {
+        if (shut()) return;
         DriveSync.disconnect(app);
     }
 
     @JavascriptInterface public void driveEvery(int days) {
+        if (shut()) return;
         DriveSync.schedule(app, days);
     }
 
@@ -311,6 +368,7 @@ final class Bridge {
      * nothing changes and the copy staged before stays.
      */
     @JavascriptInterface public String driveStage(String json, String ops, boolean withMmbak) {
+        if (shut()) return "locked";
         try {
             byte[] mmbak = withMmbak ? backup.build(new JSONArray(ops)) : null;
             DriveSync.stage(app, json.getBytes("UTF-8"), mmbak);
@@ -323,6 +381,7 @@ final class Bridge {
     }
 
     @JavascriptInterface public void driveNow() {
+        if (shut()) return;
         new Thread() { public void run() {
             DriveSync.upload(app);
             app.js("window.onDrive()");
@@ -330,6 +389,7 @@ final class Bridge {
     }
 
     @JavascriptInterface public void driveList() {
+        if (shut()) return;
         new Thread() { public void run() {
             try {
                 String files = DriveSync.with(app, new DriveSync.Task<String>() {
@@ -343,6 +403,7 @@ final class Bridge {
     }
 
     @JavascriptInterface public void driveRestore(final String id) {
+        if (shut()) return;
         new Thread() { public void run() {
             try {
                 app.load(DriveSync.with(app, new DriveSync.Task<byte[]>() {

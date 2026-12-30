@@ -1,6 +1,18 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { ADJ, EXP, TRF, cents, errorText, iso, native, pad, uid } from "../core/util";
+import {
+  ADJ,
+  EXP,
+  TRF,
+  cents,
+  errorText,
+  isLocked,
+  iso,
+  native,
+  pad,
+  uid,
+  whenUnlocked,
+} from "../core/util";
 import { A, C, S, db, index, setDb, today } from "../core/model";
 import { pkey } from "../core/period";
 import { closePop, confirmBox, dialog, el, notify, popup } from "../ui/dom";
@@ -298,6 +310,8 @@ export function checkData(d): string[] {
   return [...new Set(out)].slice(0, 6);
 }
 window.onImport = function (sqlite) {
+  /* a file picked before the app locked waits for the PIN */
+  if (isLocked()) return whenUnlocked(() => window.onImport(sqlite));
   try {
     const raw = JSON.parse(native.pending()),
       rawProblems = sqlite ? checkRows(raw) : [];

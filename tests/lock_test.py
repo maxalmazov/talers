@@ -1,6 +1,6 @@
 """Under the lock the page gives nothing away: no focus outside it, nothing in the accessibility tree,
 and it is there even when the data cannot be drawn. Run: python3 tests/lock_test.py"""
-import json
+import json, subprocess, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
@@ -93,5 +93,34 @@ with sync_playwright() as p:
         sealed(g, what)
         g.close()
 
+    # Java refuses as well: the records are read only after the PIN, and nothing is lost meanwhile
+    g = start(b)
+    g.evaluate("db.dark=true;save();Store.lockSet('1234')")
+    g.evaluate("(()=>{const s=JSON.parse(window.name);s.open=false;window.name=JSON.stringify(s)})()")
+    g.reload(); g.wait_for_timeout(600)
+    assert g.evaluate("db === undefined"), "the records were read under the lock"
+    assert g.evaluate("[Store.dbLoad(),Store.dbWrite('{}'),(Store.exportFile('x',''),window.__files||0)]") == ["ERROR", "", 0]
+    assert g.evaluate("document.body.classList.contains('dark')"), "the lock screen has the chosen colors"
+    g.evaluate("syncNow();stageCloud()")
+    pin(g, "1234")
+    assert g.evaluate("db.tx.map(x=>x.note)") == ["secretnote"] and AMOUNT in told(g), "read after the PIN"
+    assert g.evaluate("(Store.exportFile('x',''),window.__files.length)") == 1
+    # a change that comes while the app is locked is written after the PIN
+    g.evaluate("Store.lockNow();db.tx[0].note='later';save()")
+    assert g.evaluate("JSON.parse(window.name).db.tx.x1.note") == "secretnote"
+    assert g.evaluate("$('popbox').textContent.includes('Не удалось')") is False, "no false alarm"
+    pin(g, "1234")
+    assert g.evaluate("JSON.parse(window.name).db.tx.x1.note") == "later"
+    assert g.errors == [], g.errors
+    g.close()
+
     b.close()
+
+# the real Bridge.java, with stand-ins for everything behind it
+with tempfile.TemporaryDirectory() as tmp:
+    jvm = ROOT / "tests/jvm/bridge"
+    cp = "/usr/share/java/com.android.json.jar"
+    sources = [str(f) for f in jvm.rglob("*.java")] + [str(ROOT / "src/by/finance/app" / n) for n in ("Bridge.java", "Io.java")]
+    subprocess.run(["javac", "-nowarn", "-encoding", "utf-8", "-cp", cp, "-d", tmp, *sources], check=True)
+    subprocess.run(["java", "-cp", f"{tmp}:{cp}", "by.finance.app.BridgeTest", tmp], check=True)
 print("the lock covers the page: ok")

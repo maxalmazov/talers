@@ -5,6 +5,8 @@
  */
 interface Store {
   lang(): string;
+  /** The settings of looks as stored JSON texts, readable while locked. */
+  look?(): string;
   dbLoad(): string;
   /** {"ok", "rev"} as JSON; ok is false when the change was made on data that is not current. "" on failure. */
   dbWrite(delta: string): string;

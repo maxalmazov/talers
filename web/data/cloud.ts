@@ -1,6 +1,6 @@
 import { late } from "../late";
 import { LOCALE, T } from "../i18n";
-import { native } from "../core/util";
+import { isLocked, native } from "../core/util";
 import { S, db } from "../core/model";
 import { card, closePop, confirmBox, el, notify, popup, section, select, toast } from "../ui/dom";
 import { cloudDirty, needsBase, setCloudDirty, storageBroken } from "./storage";
@@ -21,7 +21,7 @@ export type StageResult = "staged" | "skipped" | "failed";
 export function stageCloud(force?: boolean): StageResult {
   const d = drive();
   /* an empty database (just reset) must not become the newest copy */
-  if (!d || !d.account || storageBroken || !db.tx.length || !(force || cloudDirty))
+  if (!d || !d.account || storageBroken || isLocked() || !db?.tx.length || !(force || cloudDirty))
     return "skipped";
   /* without the last imported Money Manager file a correct one cannot be built: none is wanted */
   const withMmbak = !needsBase();
