@@ -2028,6 +2028,43 @@ export const DICT: Record<string, [string, string]> = {
     "Close without saving? What you typed will be lost.",
     "Закрыць без захавання? Уведзенае прападзе.",
   ],
+  "Копия от {date}.": ["Copy of {date}.", "Копія ад {date}."],
+  "Последняя запись в файле: {date}.": [
+    "The latest record in the file: {date}.",
+    "Апошні запіс у файле: {date}.",
+  ],
+  "Фото, которых нет на этом телефоне: {n}. Их можно вернуть из файла фото.": [
+    "Photos not on this phone: {n}. They can be brought back from a photo file.",
+    "Фота, якіх няма на гэтым тэлефоне: {n}. Іх можна вярнуць з файла фота.",
+  ],
+  "В файле нет кредитов, целей, лимитов и долгов: ваши останутся.": [
+    "The file has no loans, goals, limits or debts: yours stay.",
+    "У файле няма крэдытаў, мэт, лімітаў і даўгоў: вашы застануцца.",
+  ],
+  "В файле нет кредитов, целей, лимитов и долгов.": [
+    "The file has no loans, goals, limits or debts.",
+    "У файле няма крэдытаў, мэт, лімітаў і даўгоў.",
+  ],
+  "В файле Money Manager (.mmbak) нет кредитов, целей, лимитов и долгов.": [
+    "A Money Manager file (.mmbak) has no loans, goals, limits or debts.",
+    "У файле Money Manager (.mmbak) няма крэдытаў, мэт, лімітаў і даўгоў.",
+  ],
+  "Полная копия (.json): всё, кроме самих фото чеков.": [
+    "A full copy (.json): everything but the receipt photos themselves.",
+    "Поўная копія (.json): усё, апроч саміх фота чэкаў.",
+  ],
+  "Сохранить фото файлом ({n})": ["Save photos to a file ({n})", "Захаваць фота файлам ({n})"],
+  "Вернуть фото из файла": ["Bring photos back from a file", "Вярнуць фота з файла"],
+  "На новом телефоне сначала загрузите копию записей, затем фото: фото, на которые не ссылается ни одна запись, удаляются.":
+    [
+      "On a new phone load the copy of the records first, then the photos: photos no record refers to are deleted.",
+      "На новым тэлефоне спачатку загрузіце копію запісаў, потым фота: фота, на якія не спасылаецца ніводзін запіс, выдаляюцца.",
+    ],
+  "Не получилось прочитать фото из этого файла": [
+    "Could not read photos from this file",
+    "Не атрымалася прачытаць фота з гэтага файла",
+  ],
+  "Фото возвращено: {n}": ["Photos brought back: {n}", "Фота вернута: {n}"],
   "Сначала добавьте счёт": ["Add an account first", "Спачатку дадайце рахунак"],
   "＋ Создать счёт": ["＋ Create an account", "＋ Стварыць рахунак"],
   "Отменить прощение": ["Undo forgiving", "Скасаваць дараванне"],

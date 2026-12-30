@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Android Auto Backup (to the user's Google account) keeps the records, settings, entry PIN hash,
-  the last Money Manager file and receipt photos, so a new phone or a reinstall gets them back.
+  the last Money Manager file, so a new phone or a reinstall gets them back.
   Left out:
+  - files/photos: receipt photos would use up Android's 25 MB quota, after which nothing is backed up
+    at all; the app saves and restores them as a file of their own;
   - files/cloud: copies waiting for the Talers Google Drive backup; they duplicate the database,
     count against Android's 25 MB backup quota and are made again on the next change;
   - claude.xml: an API key encrypted with a key in Android's keystore, which is never backed up,
@@ -14,6 +16,7 @@
 -->
 <full-backup-content>
     <exclude domain="file" path="cloud/"/>
+    <exclude domain="file" path="photos/"/>
     <exclude domain="sharedpref" path="claude.xml"/>
     <exclude domain="sharedpref" path="drive.xml"/>
 </full-backup-content>

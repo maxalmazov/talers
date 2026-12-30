@@ -158,6 +158,18 @@ window.Store = (() => {
     fetchRates() {},
     openUrl() {},
     pickFile() {},
+    photoCount() {
+      return shut() ? "" : String((window.__photos || []).length);
+    },
+    missingPhotos(names) {
+      return shut() ? "" : String(JSON.parse(names).filter(n => !(window.__photos || []).includes(n)).length);
+    },
+    exportPhotos(name) {
+      if (!shut()) (window.__files ??= []).push(name);
+    },
+    pickPhotos() {
+      (window.__asked ??= []).push("photos");
+    },
     exportFile(name) {
       if (!shut()) (window.__files ??= []).push(name);
     },

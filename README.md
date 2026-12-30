@@ -103,7 +103,8 @@ Google Drive and the Claude API.
 ## Tags, description, photos (v22)
 
 Records have a note, a description (Money Manager `ZDATA`), tags (`TAG`/`TX_TAG`) and photos.
-Photos are private JPEG files (`files/photos`, `Photos.java`); `PhotoProvider` only lets the camera write the capture file.
+Photos are private JPEG files (`files/photos`, `Photos.java`). Copies of the records only name them; the backup
+settings save and restore them as a zip of their own (`PhotoArchive.java`). `PhotoProvider` only lets the camera write the capture file.
 
 ## Google Drive backup (v25)
 
@@ -202,7 +203,8 @@ What protects what, honestly:
   if the threat is a rooted or forensically read phone; not done yet.
 - **API key** (`Secret.java`): AES-GCM with a non-exportable Android keystore key.
 - **Android backup** (`res/xml/backup_rules.xml`): Auto Backup to the user's Google account keeps the records,
-  settings, PIN hash, Money Manager file and photos; it leaves out the Drive staging copies, the encrypted API key
+  settings, PIN hash and Money Manager file; it leaves out receipt photos (they would use up the 25 MB quota and stop the
+  whole backup), the Drive staging copies, the encrypted API key
   (undecryptable elsewhere) and the Drive account and schedule. On Android 9+ the backup is end-to-end encrypted with
   the phone's screen lock. Device-to-device transfer on Android 12+ copies everything (the rules for it,
   `dataExtractionRules`, need a newer build tool than the android-23 `aapt` this project uses).

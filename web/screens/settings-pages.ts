@@ -3,9 +3,9 @@ import { LANG, LANG_NAMES, T } from "../i18n";
 import { native } from "../core/util";
 import { S, db, today } from "../core/model";
 import { startDay } from "../core/period";
-import { card, el, notify, open_, row, section, select, switchRow } from "../ui/dom";
+import { card, el, notify, open_, row, section, select, switchRow, toast } from "../ui/dom";
 import { save } from "../data/storage";
-import { exportFile, exportMm, restoreSafety } from "../data/moneymanager";
+import { exportCopy, exportMm, restoreSafety } from "../data/moneymanager";
 import { drive } from "../data/cloud";
 import { LAYOUTS } from "./settings";
 
@@ -127,6 +127,38 @@ export function calendarSettings(v) {
     )
   );
 }
+/* photos are not in the copies of the records: a file of their own, on the phone only */
+function photoButtons(): HTMLElement[] {
+  if (!native?.exportPhotos) return [];
+  const n = +native.photoCount();
+  return [
+    ...(n
+      ? [
+          el(
+            "button",
+            { class: "sec", onclick: () => native.exportPhotos("talers-photos-" + today + ".zip") },
+            T("Сохранить фото файлом ({n})", { n })
+          ),
+        ]
+      : []),
+    el("button", { class: "sec", onclick: () => native.pickPhotos() }, T("Вернуть фото из файла")),
+    el(
+      "small",
+      { style: "display:block;margin:0 4px 12px" },
+      T(
+        "На новом телефоне сначала загрузите копию записей, затем фото: фото, на которые не ссылается ни одна запись, удаляются."
+      )
+    ),
+  ];
+}
+window.onPhotosBack = added => {
+  toast(
+    added < 0
+      ? T("Не получилось прочитать фото из этого файла")
+      : T("Фото возвращено: {n}", { n: added })
+  );
+  late.draw();
+};
 export function backupSettings(v) {
   v.append(
     card(
@@ -139,13 +171,24 @@ export function backupSettings(v) {
         )
       ),
       el(
+        "small",
+        { style: "display:block;margin:0 4px 12px" },
+        T("В файле Money Manager (.mmbak) нет кредитов, целей, лимитов и долгов.")
+      ),
+      el(
         "button",
         {
           class: "sec",
-          onclick: () => exportFile("talers-" + today + ".json", JSON.stringify(db)),
+          onclick: exportCopy,
         },
         T("Сохранить резервную копию")
       ),
+      el(
+        "small",
+        { style: "display:block;margin:0 4px 12px" },
+        T("Полная копия (.json): всё, кроме самих фото чеков.")
+      ),
+      ...photoButtons(),
       native?.hasSafety?.()
         ? el(
             "button",

@@ -17,6 +17,8 @@ public class MainActivity extends android.content.Context {
     void startPc(boolean secure) { Fakes.note("startPc"); }
     void stopPc() { }
     void pickFile() { Fakes.note("pickFile"); }
+    void pickPhotos() { Fakes.note("pickPhotos"); }
+    void savePhotos(String name) { Fakes.note("savePhotos"); }
     void load(byte[] b) { }
     void driveConnect() { Fakes.note("driveConnect"); }
     void addPhoto(String s) { Fakes.note("addPhoto"); }

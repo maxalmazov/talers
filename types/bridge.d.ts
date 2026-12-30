@@ -37,6 +37,10 @@ interface Store {
   pcStatus(): string;
   pcStop(): void;
   pickFile(): void;
+  photoCount?(): string;
+  missingPhotos?(names: string): string;
+  exportPhotos?(name: string): void;
+  pickPhotos?(): void;
   exportFile(name: string, text: string): void;
   fetchRates(key: string): void;
   openUrl(url: string): void;

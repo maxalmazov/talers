@@ -10,6 +10,7 @@ import {
   iso,
   native,
   pad,
+  ru,
   uid,
   whenUnlocked,
 } from "../core/util";
@@ -56,6 +57,8 @@ const ACC_OWN = [
   "gains",
   "people",
 ];
+/* what a replacement from Money Manager takes from the file, or drops with the old records */
+const NOT_KEPT = "v accounts cats tx rates tags conflicts recalcUndo transferUndo".split(" ");
 /* Money Manager rows -> app model. A transfer is stored there as two rows (3 = out, 4 = in). */
 export function convert(r) {
   const cur = {},
@@ -139,6 +142,34 @@ export function exportFile(name, text) {
     a.click();
     window.onSaved?.();
   }
+}
+/** A full copy: everything the app holds; photos are only named. `savedAt` says from when it is. */
+export const exportCopy = () =>
+  exportFile("talers-" + today + ".json", JSON.stringify({ ...db, savedAt: today }));
+/* what a file would bring back and what it would not, said before anything is replaced */
+function contents(d, savedAt: string, fromMm: boolean, keeps: boolean): string {
+  const last = d.tx.reduce((day, x) => (x.date > day ? x.date : day), ""),
+    photos = d.tx.flatMap(x => x.photos || []),
+    missing = photos.length ? +(native?.missingPhotos?.(JSON.stringify(photos)) || 0) : 0;
+  return [
+    savedAt
+      ? T("Копия от {date}.", { date: ru(savedAt) })
+      : last
+        ? T("Последняя запись в файле: {date}.", { date: ru(last) })
+        : "",
+    missing
+      ? T("Фото, которых нет на этом телефоне: {n}. Их можно вернуть из файла фото.", {
+          n: missing,
+        })
+      : "",
+    !fromMm
+      ? ""
+      : keeps
+        ? T("В файле нет кредитов, целей, лимитов и долгов: ваши останутся.")
+        : T("В файле нет кредитов, целей, лимитов и долгов."),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 /* ----- Money Manager: merge an imported backup, and write one ----- */
 export const readBase = () => {
@@ -367,12 +398,18 @@ window.onImport = function (sqlite) {
       throw new Error(T("это не резервная копия") + " (" + rawProblems.join("; ") + ")");
     const d = sqlite ? convert(raw) : raw;
     if (!sqlite) tidyLooks(d);
+    const savedAt = /^\d{4}-\d\d-\d\d$/.test(d.savedAt) ? d.savedAt : "";
+    delete d.savedAt;
     const problems = checkData(d, !sqlite);
     if (problems.length)
       throw new Error(T("это не резервная копия") + " (" + problems.join("; ") + ")");
     if (storageBroken)
-      return confirmBox(T("Восстановить эту копию? Операций в ней: ") + d.tx.length, () =>
-        restoreDamaged(d, sqlite ? raw.cur : null, sqlite)
+      return confirmBox(
+        T("Восстановить эту копию? Операций в ней: ") +
+          d.tx.length +
+          "\n" +
+          contents(d, savedAt, sqlite, false),
+        () => restoreDamaged(d, sqlite ? raw.cur : null, sqlite)
       );
     const finish = () => show(sqlite ? raw.cur : null);
     const replace = () =>
@@ -382,39 +419,11 @@ window.onImport = function (sqlite) {
           if (!x.photos && photos.has(x.id)) x.photos = photos.get(x.id);
         });
         if (sqlite) {
-          const own: any = {};
-          for (const k of [
-            "lang",
-            "dark",
-            "black",
-            "ui",
-            "hue",
-            "startDay",
-            "homeFirst",
-            "widgets",
-            "layout",
-            "favs",
-            "swipe",
-            "custom",
-            "loan",
-            "nav",
-            "calAccs",
-            "cur",
-            "budgets",
-            "bm",
-            "bfrom",
-            "buy",
-            "marked",
-            "cleaned",
-            "lean",
-            "planned",
-            "split",
-            "goals",
-            "recurring",
-            "owes",
-            "loans",
-          ])
-            if (db[k] !== undefined) own[k] = db[k];
+          /* everything the file says nothing about stays: settings, one's own rates, goals, loans,
+             debts. What pointed into the replaced records does not. */
+          const own: any = Object.fromEntries(
+            Object.entries(db).filter(([k, v]) => v !== undefined && !NOT_KEPT.includes(k))
+          );
           if (!Object.keys(own.budgets || {}).length) delete own.budgets;
           const mine = new Map(db.cats.map(c => [c.id, c]));
           /* the file knows nothing of limits, deposits and the like: accounts that are still there keep theirs */
@@ -428,7 +437,12 @@ window.onImport = function (sqlite) {
             const m = mine.get(c.id);
             if (m) Object.assign(c, { icon: m.icon, ord: m.ord, tr: m.tr });
           });
-          setDb({ ...d, ...own });
+          setDb({
+            ...d,
+            ...own,
+            rates: { ...d.rates, ...db.rates },
+            tags: [...d.tags, ...(db.tags || []).filter(t => !d.tags.some(x => x.id === t.id))],
+          });
           db.mmDetails = true;
           if (finish()) native.keepBase?.();
         } else {
@@ -438,7 +452,11 @@ window.onImport = function (sqlite) {
       });
     if (!sqlite)
       return confirmBox(
-        T("Заменить все текущие данные на данные из файла (") + d.tx.length + T(" операций)?"),
+        T("Заменить все текущие данные на данные из файла (") +
+          d.tx.length +
+          T(" операций)?") +
+          "\n" +
+          contents(d, savedAt, false, false),
         replace
       );
     popup(
@@ -446,6 +464,7 @@ window.onImport = function (sqlite) {
         "div",
         {},
         el("p", { style: "margin-bottom:14px" }, T("Файл Money Manager, операций: ") + d.tx.length),
+        el("p", { class: "plan-note" }, contents(d, "", true, true)),
         needsBase()
           ? el(
               "button",
@@ -505,7 +524,9 @@ window.onImport = function (sqlite) {
               confirmBox(
                 T("Заменить все текущие данные на данные из файла (") +
                   d.tx.length +
-                  T(" операций)?"),
+                  T(" операций)?") +
+                  "\n" +
+                  contents(d, "", true, true),
                 replace
               );
             },

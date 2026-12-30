@@ -38,6 +38,7 @@ final class DriveSync {
 }
 
 final class Photos {
+    static java.io.File dir(MainActivity a) { Fakes.note("photos"); return a.dir; }
     static void keepOnly(MainActivity a, JSONArray names) { Fakes.note("keepOnly"); }
     static String dataUrl(MainActivity a, String n) { Fakes.note("photo"); return "data:secret"; }
 }

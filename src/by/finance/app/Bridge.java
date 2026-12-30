@@ -413,6 +413,37 @@ final class Bridge {
         return shut() ? "" : Photos.dataUrl(app, name);
     }
 
+    /* a file of their own for the photos: the copies of the records only name them */
+
+    /** A number as text, like everything here: "" while the PIN is awaited. */
+    @JavascriptInterface public String photoCount() {
+        if (shut()) return "";
+        String[] names = Photos.dir(app).list();
+        return String.valueOf(names == null ? 0 : names.length);
+    }
+
+    /** How many of the named photos are not on this phone. */
+    @JavascriptInterface public String missingPhotos(String names) {
+        if (shut()) return "";
+        try {
+            JSONArray all = new JSONArray(names);
+            int missing = 0;
+            for (int i = 0; i < all.length(); i++)
+                if (!new File(Photos.dir(app), all.optString(i)).isFile()) missing++;
+            return String.valueOf(missing);
+        } catch (org.json.JSONException e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface public void exportPhotos(String name) {
+        if (!shut()) app.savePhotos(name);
+    }
+
+    @JavascriptInterface public void pickPhotos() {
+        if (!shut()) app.pickPhotos();
+    }
+
     /** Not while a computer is connected: a form open there may hold a photo no record has yet. */
     @JavascriptInterface public void prunePhotos(String names) {
         // a database put aside may name photos the current records do not
