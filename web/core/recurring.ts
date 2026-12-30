@@ -2,6 +2,8 @@ import { N, T } from "../i18n";
 import { EXP, INC, TRF, uid } from "./util";
 import { A, C, db, index, money, moves, root, today, toByn, credit } from "./model";
 import { dues } from "./accountplans";
+import { exchange } from "./goals";
+import { type Loan, type LoanBook, type LoanRow, loanBook, loanRows, openLoans } from "./loans";
 import { type RecordInput, checkRecord, makeRecord } from "./record";
 import {
   type Repeat,
@@ -653,6 +655,77 @@ export interface Forecast {
   negative: Record<string, string>;
 }
 
+/* ===== Loan payments, and the recurring payments that stand for them ===== */
+
+export interface LoanDue extends LoanRow {
+  /** the recurring payment that is this same payment: it is counted there */
+  by?: Occurrence;
+}
+const OPEN_OR_PAID: OccStatus[] = ["upcoming", "due", "overdue", "completed"];
+
+/**
+ * Whether a rule stands for this loan payment: linked to the loan, or a transfer to its account (of
+ * about the same sum, when several loans are paid into it).
+ */
+function standsFor(r: Rule, row: LoanRow, shared: boolean): boolean {
+  if (r.loan === row.loan.id) return true;
+  if (r.loan || r.type !== TRF || !row.loan.acc || r.to !== row.loan.acc) return false;
+  return !shared || Math.abs((r.toAmount ?? r.amount) - row.sum) <= row.sum * 0.15;
+}
+
+/** Loan payments in [from, to], each with the occurrence of a rule that already counts it. */
+export function loanDues(from: string, to: string): LoanDue[] {
+  const rows = loanRows(from, to);
+  if (!rows.length) return [];
+  const near = occurrences(shiftDays(from, -15), shiftDays(to, 15)).filter(o =>
+      OPEN_OR_PAID.includes(o.status)
+    ),
+    used = new Set<string>(),
+    open = openLoans();
+  return rows.map(row => {
+    const shared = open.filter(l => l.acc === row.loan.acc).length > 1,
+      by = near
+        .filter(
+          o =>
+            !used.has(o.key) &&
+            Math.abs(days(o.when, row.date)) <= 15 &&
+            standsFor(o.rule, row, shared)
+        )
+        .sort((a, b) => Math.abs(days(a.when, row.date)) - Math.abs(days(b.when, row.date)))[0];
+    if (by) used.add(by.key);
+    return { ...row, by };
+  });
+}
+/** Occurrences that are not to be expected: the loan payment they stand for is in the records. */
+export const settledByLoan = (dues: LoanDue[]): Set<string> =>
+  new Set(dues.filter(d => d.state === "paid" && d.by).map(d => d.by!.key));
+/** Not paid and counted nowhere else; a past one only when the records say it is owed. */
+const unpaidLoans = (dues: LoanDue[]) =>
+  dues.filter(
+    d => !d.by && d.state !== "paid" && (d.date >= today || d.state !== "due") && d.sum > 0
+  );
+
+/** The account a loan is paid from: that of the last payment, else the usual one in its currency. */
+function paysFrom(l: Loan, book: LoanBook): string {
+  const usable = (id?: string) => !!id && !!A[id] && !A[id].gone && id !== l.acc,
+    last = [...(book.by.get(l.id) || [])].sort((a, b) => b.tx.date.localeCompare(a.tx.date))[0];
+  if (usable(last?.tx.acc)) return last.tx.acc;
+  return (
+    [db.lastAcc, ...db.accounts.filter(a => !a.excluded).map(a => a.id)].find(
+      id => usable(id) && A[id].cur === l.cur
+    ) || ""
+  );
+}
+/** What a loan payment does to the accounts: the money leaves, the principal lowers the debt. */
+function loanFlow(d: LoanDue, book: LoanBook): [string, number][] {
+  const l = d.loan,
+    from = paysFrom(l, book),
+    out: [string, number][] = [];
+  if (from) out.push([from, -exchange(d.sum, l.cur, A[from].cur)]);
+  if (l.acc && A[l.acc] && A[l.acc].cur === l.cur) out.push([l.acc, d.principal]);
+  return out;
+}
+
 /**
  * Expected balances from today to `to`: today's actual balances (records up to today), then, day
  * by day, records already entered for later dates and the expected payments. Overdue payments not
@@ -666,8 +739,12 @@ export function forecast(to: string): Forecast {
     if (x.date <= today) for (const [a, v] of moves(x)) start[a] = (start[a] || 0) + v;
     else if (x.date <= to) add(x.date, moves(x) as [string, number][]);
   }
+  const loans = loanDues("1900-01-01", to),
+    settled = settledByLoan(loans),
+    book = loanBook();
+  for (const d of unpaidLoans(loans)) add(d.date < today ? today : d.date, loanFlow(d, book));
   for (const o of [...overdue(), ...occurrences(today, to)])
-    if (o.status === "overdue" || o.status === "due" || o.status === "upcoming")
+    if (!settled.has(o.key) && ["overdue", "due", "upcoming"].includes(o.status))
       add(o.when < today ? today : o.when, flows(o));
   /* instalments, grace periods, deposits and debts, where the accounts are known */
   for (const x of dues(to)) if (x.flow.length) add(x.date < today ? today : x.date, x.flow);
@@ -695,6 +772,9 @@ export function forecast(to: string): Forecast {
  */
 export function pending(accounts: Account[]): { later: number; overdue: number } {
   const ids = new Set(accounts.map(a => a.id)),
+    loans = loanDues("1900-01-01", shiftDays(today, -1)),
+    settled = settledByLoan(loans),
+    book = loanBook(),
     sum = (flow: [string, number][]) =>
       flow.reduce((s, [a, v]) => s + (ids.has(a) ? toByn(v, a) : 0), 0);
   return {
@@ -703,7 +783,10 @@ export function pending(accounts: Account[]): { later: number; overdue: number }
       0
     ),
     overdue: [
-      ...overdue().map(flows),
+      ...overdue()
+        .filter(o => !settled.has(o.key))
+        .map(flows),
+      ...unpaidLoans(loans).map(d => loanFlow(d, book)),
       ...dues(shiftDays(today, -1))
         .filter(x => x.date < today)
         .map(x => x.flow),
@@ -744,8 +827,14 @@ export function expectedTotals(list: Occurrence[]) {
  */
 export function reminders(): { id: string; at: string; title: string; text: string }[] {
   const out: { id: string; at: string; title: string; text: string }[] = [];
+  const loans = loanDues(today, shiftDays(today, 60)),
+    settled = settledByLoan(loans);
   for (const o of occurrences(today, shiftDays(today, 60)))
-    if (o.rule.status === "active" && (o.status === "upcoming" || o.status === "due"))
+    if (
+      o.rule.status === "active" &&
+      !settled.has(o.key) &&
+      (o.status === "upcoming" || o.status === "due")
+    )
       for (const d of o.rule.remind) {
         const at = shiftDays(o.when, -d);
         if (at < today) continue;
@@ -761,6 +850,22 @@ export function reminders(): { id: string; at: string; title: string; text: stri
             o.cur,
         });
       }
+  for (const d of unpaidLoans(loans)) {
+    const before = d.loan.remind ?? 1,
+      at = shiftDays(d.date, -before);
+    if (before < 0 || at < today) continue;
+    out.push({
+      id: "loan|" + d.loan.id + "|" + d.date + "|" + before,
+      at,
+      title: d.loan.name,
+      text:
+        (before === 0 ? T("Сегодня") : T("Через {n} дн.", { n: before })) +
+        " · " +
+        (d.sum / 100).toFixed(2) +
+        " " +
+        d.loan.cur,
+    });
+  }
   for (const x of dues(shiftDays(today, 60))) {
     if (x.remind === undefined) continue;
     const at = shiftDays(x.date, -x.remind);

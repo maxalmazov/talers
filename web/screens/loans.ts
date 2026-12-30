@@ -1792,7 +1792,8 @@ export function loanForm(l?: Loan) {
   const end = el("small", { class: "plan-note" }),
     changes = rateLines("date", l?.rates || []);
   let early = strategyOf(l?.earlyStrategy || "");
-  let due: "day" | "by" = l?.due === "by" ? "by" : "day";
+  let due: "day" | "by" = l?.due === "by" ? "by" : "day",
+    remind = l?.remind ?? 1;
   let kind = l?.kind || "annuity",
     cur = l?.cur || "BYN",
     acc = l?.acc ?? (debt.accs && debt.accs[0]) ?? "",
@@ -1893,6 +1894,18 @@ export function loanForm(l?: Loan) {
       { class: "plan-note" },
       T("Можно одну на все кредиты: проценты каждого считаются отдельно.")
     ),
+    el("small", {}, T("Напомнить")),
+    select(
+      String(remind),
+      [
+        ["-1", T("Не напоминать")],
+        ["0", T("В тот же день")],
+        ["1", T("За день")],
+        ["3", T("За 3 дня")],
+        ["7", T("За неделю")],
+      ],
+      x => (remind = +x)
+    ),
     el("small", {}, T("После досрочного погашения")),
     select(
       early,
@@ -1935,6 +1948,7 @@ export function loanForm(l?: Loan) {
               cat,
               earlyStrategy: early,
               due,
+              remind,
             },
             problems = f.rate.value.trim()
               ? checkLoan(input)
