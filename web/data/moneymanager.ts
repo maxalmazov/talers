@@ -19,6 +19,7 @@ import { closePop, confirmBox, dialog, el, notify, popup } from "../ui/dom";
 import { mergeTags } from "../ui/details";
 import { applyTheme } from "../ui/theme";
 import { ensureCurrencies } from "../core/currency";
+import { checkData, tidyLooks } from "./check";
 import { needsBase, save, useAsBase, setStorageBroken, storageBroken } from "./storage";
 
 provide({
@@ -285,31 +286,6 @@ export function checkRows(raw): string[] {
   return out.slice(0, 6);
 }
 
-/** Checks a Talers JSON backup the same way: lists present, every id there once. */
-export function checkData(d): string[] {
-  const out: string[] = [];
-  if (
-    !d ||
-    d.v !== 2 ||
-    !Array.isArray(d.tx) ||
-    !Array.isArray(d.accounts) ||
-    !Array.isArray(d.cats)
-  )
-    return ["not a backup"];
-  if (!d.accounts.length) out.push("no accounts");
-  for (const k of ["tx", "accounts", "cats"]) {
-    const seen = new Set<string>();
-    for (const x of d[k]) {
-      if (!x || typeof x.id !== "string" || !x.id || seen.has(x.id))
-        out.push(k + ": id missing or repeated");
-      else seen.add(x.id);
-    }
-  }
-  for (const x of d.tx)
-    if (x && (typeof x.date !== "string" || typeof x.amt !== "number" || typeof x.byn !== "number"))
-      out.push("record " + x.id + ": date or amount");
-  return [...new Set(out)].slice(0, 6);
-}
 /* The records on the phone cannot be read: the copy takes their place, and the app starts anew. */
 function restoreDamaged(d, currencies, fromMm) {
   if (!native.dbSetAside()) return notify(T("Не получилось отложить повреждённый файл."));
@@ -321,6 +297,66 @@ function restoreDamaged(d, currencies, fromMm) {
   if (save()) setTimeout(() => location.reload(), 50);
   else setStorageBroken(true);
 }
+/*
+ * Draws the data that was just put in and saves it; throws when the app could not start on it, false
+ * when it could not be saved (persist has said so and taken it back).
+ */
+function show(currencies) {
+  ensureCurrencies(currencies);
+  index();
+  applyTheme();
+  S.acc = S.cat = S.open = S.edited = "";
+  S.edit = null;
+  S.form = { type: EXP };
+  for (const tab of ["records", "accounts", "stats", "payments", "goals", "loans", "home"]) {
+    S.tab = tab;
+    late.draw();
+  }
+  if (save()) return true;
+  late.draw();
+  return false;
+}
+/*
+ * A mass replacement: the records as they were are kept in a file first, and come back when the new
+ * ones cannot be shown. False when nothing was replaced.
+ */
+function replacing(change: () => void): boolean {
+  const before = JSON.stringify(db);
+  if (native?.keepSafety && !native.keepSafety(before)) {
+    notify(T("Не получилось сохранить страховочную копию. Ничего не изменено."));
+    return false;
+  }
+  try {
+    change();
+    return true;
+  } catch (e) {
+    setDb(JSON.parse(before));
+    index();
+    applyTheme();
+    S.tab = "home";
+    late.draw();
+    notify(T("Не получилось загрузить: ") + errorText(e));
+    return false;
+  }
+}
+/* "as it was before the last file": the same replacement, so it can be taken back the same way */
+export function restoreSafety() {
+  let d;
+  try {
+    d = JSON.parse(native.readSafety());
+  } catch (e) {
+    return notify(T("Не получилось загрузить: ") + errorText(e));
+  }
+  confirmBox(
+    T("Вернуть записи, какими они были до загрузки файла? Операций в них: ") + d.tx.length,
+    () =>
+      replacing(() => {
+        setDb(d);
+        show(null);
+      })
+  );
+}
+window.onImportTooBig = () => notify(T("Файл слишком большой: можно загрузить не больше 40 МБ."));
 window.onImport = function (sqlite) {
   /* a file picked before the app locked waits for the PIN */
   if (isLocked()) return whenUnlocked(() => window.onImport(sqlite));
@@ -329,82 +365,77 @@ window.onImport = function (sqlite) {
       rawProblems = sqlite ? checkRows(raw) : [];
     if (rawProblems.length)
       throw new Error(T("это не резервная копия") + " (" + rawProblems.join("; ") + ")");
-    const d = sqlite ? convert(raw) : raw,
-      problems = checkData(d);
+    const d = sqlite ? convert(raw) : raw;
+    if (!sqlite) tidyLooks(d);
+    const problems = checkData(d, !sqlite);
     if (problems.length)
       throw new Error(T("это не резервная копия") + " (" + problems.join("; ") + ")");
     if (storageBroken)
       return confirmBox(T("Восстановить эту копию? Операций в ней: ") + d.tx.length, () =>
         restoreDamaged(d, sqlite ? raw.cur : null, sqlite)
       );
-    const finish = () => {
-      ensureCurrencies(sqlite ? raw.cur : null);
-      index();
-      save();
-      applyTheme();
-      S.acc = S.cat = "";
-      S.edit = null;
-      S.form = { type: EXP };
-      S.tab = "home";
-      late.draw();
-    };
-    const replace = () => {
-      const photos = new Map(db.tx.filter(x => x.photos).map(x => [x.id, x.photos]));
-      d.tx.forEach(x => {
-        if (!x.photos && photos.has(x.id)) x.photos = photos.get(x.id);
+    const finish = () => show(sqlite ? raw.cur : null);
+    const replace = () =>
+      replacing(() => {
+        const photos = new Map(db.tx.filter(x => x.photos).map(x => [x.id, x.photos]));
+        d.tx.forEach(x => {
+          if (!x.photos && photos.has(x.id)) x.photos = photos.get(x.id);
+        });
+        if (sqlite) {
+          const own: any = {};
+          for (const k of [
+            "lang",
+            "dark",
+            "black",
+            "ui",
+            "hue",
+            "startDay",
+            "homeFirst",
+            "widgets",
+            "layout",
+            "favs",
+            "swipe",
+            "custom",
+            "loan",
+            "nav",
+            "calAccs",
+            "cur",
+            "budgets",
+            "bm",
+            "bfrom",
+            "buy",
+            "marked",
+            "cleaned",
+            "lean",
+            "planned",
+            "split",
+            "goals",
+            "recurring",
+            "owes",
+            "loans",
+          ])
+            if (db[k] !== undefined) own[k] = db[k];
+          if (!Object.keys(own.budgets || {}).length) delete own.budgets;
+          const mine = new Map(db.cats.map(c => [c.id, c]));
+          /* the file knows nothing of limits, deposits and the like: accounts that are still there keep theirs */
+          const accs = new Map(db.accounts.map(a => [a.id, a]));
+          d.accounts.forEach(a => {
+            const m = accs.get(a.id);
+            if (m)
+              for (const k of ACC_OWN) if (m[k] !== undefined && a[k] === undefined) a[k] = m[k];
+          });
+          d.cats.forEach(c => {
+            const m = mine.get(c.id);
+            if (m) Object.assign(c, { icon: m.icon, ord: m.ord, tr: m.tr });
+          });
+          setDb({ ...d, ...own });
+          db.mmDetails = true;
+          if (finish()) native.keepBase?.();
+        } else {
+          setDb(d);
+          finish();
+        }
       });
-      if (sqlite) {
-        const own: any = {};
-        for (const k of [
-          "lang",
-          "dark",
-          "black",
-          "ui",
-          "hue",
-          "startDay",
-          "homeFirst",
-          "widgets",
-          "layout",
-          "favs",
-          "swipe",
-          "custom",
-          "loan",
-          "nav",
-          "calAccs",
-          "cur",
-          "budgets",
-          "bm",
-          "bfrom",
-          "buy",
-          "marked",
-          "cleaned",
-          "lean",
-          "planned",
-          "split",
-          "goals",
-          "recurring",
-          "owes",
-          "loans",
-        ])
-          if (db[k] !== undefined) own[k] = db[k];
-        if (!Object.keys(own.budgets || {}).length) delete own.budgets;
-        const mine = new Map(db.cats.map(c => [c.id, c]));
-        /* the file knows nothing of limits, deposits and the like: accounts that are still there keep theirs */
-        const accs = new Map(db.accounts.map(a => [a.id, a]));
-        d.accounts.forEach(a => {
-          const m = accs.get(a.id);
-          if (m) for (const k of ACC_OWN) if (m[k] !== undefined && a[k] === undefined) a[k] = m[k];
-        });
-        d.cats.forEach(c => {
-          const m = mine.get(c.id);
-          if (m) Object.assign(c, { icon: m.icon, ord: m.ord, tr: m.tr });
-        });
-        setDb({ ...d, ...own });
-        native.keepBase && native.keepBase();
-        db.mmDetails = true;
-      } else setDb(d);
-      finish();
-    };
     if (!sqlite)
       return confirmBox(
         T("Заменить все текущие данные на данные из файла (") + d.tx.length + T(" операций)?"),
@@ -435,15 +466,17 @@ window.onImport = function (sqlite) {
             onclick: () => {
               closePop();
               /* the merge either completes or leaves the data as it was */
-              const before = JSON.stringify(db);
-              try {
-                const st = mergeData(
+              let st: ReturnType<typeof mergeData>;
+              const done = replacing(() => {
+                st = mergeData(
                   readBase().data,
                   d,
                   (raw.deleted || []).map(x => x[0])
                 );
-                native.keepBase();
-                finish();
+                /* the file becomes the base only when what came from it is saved */
+                if (finish()) native.keepBase();
+              });
+              if (done)
                 dialog(
                   T("Объединено. Добавлено: ") +
                     st.added +
@@ -459,11 +492,6 @@ window.onImport = function (sqlite) {
                         )
                       : "")
                 );
-              } catch (e) {
-                setDb(JSON.parse(before));
-                index();
-                notify(T("Не получилось загрузить: ") + errorText(e));
-              }
             },
           },
           T("Объединить с моими данными")

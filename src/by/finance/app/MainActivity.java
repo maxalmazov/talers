@@ -399,7 +399,9 @@ public class MainActivity extends Activity {
                 web.evaluateJavascript("window.onSaved && window.onSaved()", null);
                 return;
             }
-            load(Io.readAll(getContentResolver().openInputStream(uri)));
+            load(Io.readAll(getContentResolver().openInputStream(uri), Io.IMPORT_MAX));
+        } catch (Io.TooBig e) {
+            js("window.onImportTooBig()");
         } catch (Exception e) {
             Toast.makeText(this, "⚠ " + e.getMessage(), Toast.LENGTH_LONG).show();
         }

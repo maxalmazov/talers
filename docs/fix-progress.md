@@ -14,6 +14,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 8. "Today" after midnight (5) | Merged, not released | #8 | 1.0.72 | Open a new record before midnight, come back after: new date, the typed sum is there; reminders for the new day |
 | 9. "Added" only after saving (10) | Merged, not released | #9 | 1.0.72 | A failed write cannot be forced on a phone: check that ordinary saving works in every form and windows close |
 | 10. A damaged database is not lost (9, 10) | Merged, not released | #10 | 1.0.72 | Install over 1.0.64: records and photos are there, no "data cannot be read" screen appears. The damaged screen cannot be forced without root |
+| 11. An import is checked first (14, 63) | Merged, not released | #11 | 1.0.72 | Load a Money Manager file and a Talers copy: both load as before; then "Вернуть данные, какими они были до загрузки файла" in backup settings brings the earlier records back. Same from a connected computer |
 
 ## Found on the way
 

@@ -57,7 +57,7 @@ final class Drive {
             int status = c.getResponseCode();
             if (status == 401) throw new Unauthorized();
             if (status >= 300) throw new IOException(status + " " + errorText(c));
-            return Io.readAll(c.getInputStream());
+            return Io.readAll(c.getInputStream(), Io.IMPORT_MAX);
         } finally {
             c.disconnect();
         }

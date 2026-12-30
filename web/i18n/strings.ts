@@ -3414,4 +3414,24 @@ export const DICT: Record<string, [string, string]> = {
     "The damaged file could not be read.",
     "Не атрымалася прачытаць пашкоджаны файл.",
   ],
+  /* import */
+  счёт: ["account", "рахунак"],
+  категория: ["category", "катэгорыя"],
+  запись: ["record", "запіс"],
+  "Не получилось сохранить страховочную копию. Ничего не изменено.": [
+    "The safety copy could not be saved. Nothing was changed.",
+    "Не атрымалася захаваць страхавальную копію. Нічога не зменена.",
+  ],
+  "Вернуть записи, какими они были до загрузки файла? Операций в них: ": [
+    "Bring back the records as they were before the file was loaded? Operations in them: ",
+    "Вярнуць запісы, якімі яны былі да загрузкі файла? Аперацый у іх: ",
+  ],
+  "Вернуть данные, какими они были до загрузки файла": [
+    "Bring back the data as before the file",
+    "Вярнуць даныя, якімі яны былі да загрузкі файла",
+  ],
+  "Файл слишком большой: можно загрузить не больше 40 МБ.": [
+    "The file is too big: at most 40 MB can be loaded.",
+    "Файл занадта вялікі: можна загрузіць не больш за 40 МБ.",
+  ],
 };

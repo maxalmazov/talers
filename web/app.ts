@@ -21,6 +21,7 @@ import * as m11m from "./core/merge";
 import * as m12 from "./data/storage";
 import * as m12s from "./data/sync";
 import * as m12c from "./ui/conflicts";
+import * as mck from "./data/check";
 import * as m13 from "./data/moneymanager";
 import * as m14 from "./data/rates";
 import * as m15 from "./data/assistant";
@@ -109,6 +110,7 @@ const modules: Record<string, any>[] = [
   m12,
   m12s,
   m12c,
+  mck,
   m13,
   m14,
   m15,
