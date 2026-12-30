@@ -1,10 +1,10 @@
 import { provide } from "../late";
 import { N, T } from "../i18n";
 import { native } from "../core/util";
-import { db, index, setDb, today } from "../core/model";
+import { db, index, setDb } from "../core/model";
 import { card, confirmBox, el, switchRow } from "../ui/dom";
 import { emptyDb, save, setLegacyJson, setSaved, setStorageBroken } from "../data/storage";
-import { exportFile } from "../data/moneymanager";
+import { exportCopy } from "../data/moneymanager";
 import { clearChat } from "../data/assistant";
 import { paidSums } from "../core/accountplans";
 import { rules } from "../core/recurring";
@@ -132,7 +132,7 @@ export function resetScreen(v) {
         {
           class: "main",
           style: "margin-top:10px",
-          onclick: () => exportFile("talers-" + today + ".json", JSON.stringify(db)),
+          onclick: exportCopy,
         },
         T("Сначала сохранить копию")
       )

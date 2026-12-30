@@ -12,7 +12,7 @@ public class OutgoingTest {
         File dir = new File(args[0]);
         byte[] copy = "{\"tx\":[]}".getBytes("UTF-8");
         Outgoing.keep(dir, copy);
-        ok(Arrays.equals(Outgoing.take(dir), copy), "what was kept is what is written");
+        ok(Arrays.equals(Io.readAll(Outgoing.take(dir)), copy), "what was kept is what is written");
         Outgoing.drop(dir);
         try {
             Outgoing.take(dir);

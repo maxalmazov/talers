@@ -27,6 +27,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 21. Deposit, purchase, empty account list (19, 21, 22) | Merged, not released | #21 | 1.0.72 | A deposit opened months ago offers interest for every month. After a clean install a planned purchase saves. Delete all accounts: "＋" says to add one first |
 | 22. Windows keep what was typed (24, 74) | Merged, not released | #22 | 1.0.72 | Fill a window or the record form and press Back, tap beside it, swipe it down: it asks. With a PIN, leave the app for more than a minute and return: after the PIN the window and its text are there |
 | 23. Android screen recreation (23, 25) | Merged, not released | #23 | 1.0.72 | Start a record, change the system font size or kill the app in recent apps, return: the form is there (after the PIN). Save a copy of the data, choose a folder: the file is not empty |
+| 24. Honest backups (26, 27, 55) | Merged, not released | #24 | 1.0.72 | Backup settings: save photos to a file, on another phone or after clearing load the records copy and then the photos. Load a Money Manager file with "Заменить всё": your rates and settings stay |
 
 ## Found on the way
 

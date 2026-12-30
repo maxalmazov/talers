@@ -34,7 +34,7 @@ import java.io.OutputStream;
 
 /** A WebView with the app inside, plus the system file dialogs. */
 public class MainActivity extends Activity {
-    private static final int PICK = 1, CREATE = 2, GALLERY = 3, CAMERA = 4, ACCOUNT = 5, RECOVER = 6;
+    private static final int PICK = 1, CREATE = 2, GALLERY = 3, CAMERA = 4, ACCOUNT = 5, RECOVER = 6, PHOTOS = 7;
     private WebView web;
     private Bridge bridge;
     /** Waiting for the PIN. */
@@ -164,10 +164,27 @@ public class MainActivity extends Activity {
     }
 
     void pickFile() {
+        open(PICK);
+    }
+
+    void pickPhotos() {
+        open(PHOTOS);
+    }
+
+    private void open(int request) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        startActivityForResult(i, PICK);
+        startActivityForResult(i, request);
+    }
+
+    private void readPhotos(final Uri uri) {
+        new Thread() { public void run() {
+            int added = -1;
+            try { added = PhotoArchive.read(getContentResolver().openInputStream(uri), Photos.dir(MainActivity.this)); }
+            catch (Exception ignored) { }
+            js("window.onPhotosBack(" + added + ")");
+        } }.start();
     }
 
     /** The system's account chooser, then Google's own consent screen. */
@@ -362,6 +379,21 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "⚠ " + Outgoing.failed(bridge.lang()), Toast.LENGTH_LONG).show();
             return;
         }
+        askWhere(name);
+    }
+
+    /** The photos go straight to the kept file: they need not fit in memory. */
+    void savePhotos(String name) {
+        try { PhotoArchive.write(Photos.dir(this), Outgoing.file(getCacheDir())); }
+        catch (java.io.IOException e) {
+            Outgoing.drop(getCacheDir());
+            Toast.makeText(this, "⚠ " + Outgoing.failed(bridge.lang()), Toast.LENGTH_LONG).show();
+            return;
+        }
+        askWhere(name);
+    }
+
+    private void askWhere(String name) {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/octet-stream");
@@ -399,6 +431,10 @@ public class MainActivity extends Activity {
             write(uri);
             return;
         }
+        if (req == PHOTOS) {
+            readPhotos(uri);
+            return;
+        }
         try {
             load(Io.readAll(getContentResolver().openInputStream(uri), Io.IMPORT_MAX));
         } catch (Io.TooBig e) {
@@ -412,11 +448,13 @@ public class MainActivity extends Activity {
     private void write(Uri uri) {
         boolean opened = false;
         try {
-            byte[] bytes = Outgoing.take(getCacheDir());
-            OutputStream o = getContentResolver().openOutputStream(uri, "wt");
-            opened = true;
-            try { o.write(bytes); }
-            finally { o.close(); }
+            java.io.InputStream in = Outgoing.take(getCacheDir());
+            try {
+                OutputStream o = getContentResolver().openOutputStream(uri, "wt");
+                opened = true;
+                try { PhotoArchive.copy(in, o, Long.MAX_VALUE); }
+                finally { o.close(); }
+            } finally { in.close(); }
             Toast.makeText(this, "✓", Toast.LENGTH_SHORT).show();
             web.evaluateJavascript("window.onSaved && window.onSaved()", null);
         } catch (Exception e) {
