@@ -485,7 +485,30 @@ const lost = (was: Tx, x: Tx) =>
       .map(k => [k, undefined])
   );
 
+/** A record has to be on an account; false when there is none left. */
+export const hasAccount = () => db.accounts.some(a => !a.gone);
 export function addScreen(v) {
+  if (!S.edit && !hasAccount()) {
+    v.append(
+      card(
+        el("p", {}, T("Сначала добавьте счёт")),
+        el(
+          "button",
+          {
+            type: "button",
+            class: "main",
+            onclick: () => {
+              S.tab = "settings";
+              S.edited = "accs";
+              late.draw();
+            },
+          },
+          T("Добавить счёт")
+        )
+      )
+    );
+    return;
+  }
   const old = S.edit && db.tx.find(x => x.id === S.edit),
     f = entryDefaults(S.form, old || undefined);
   const loanList = payableLoans(f.loan);

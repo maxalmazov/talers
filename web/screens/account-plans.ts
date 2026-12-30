@@ -57,7 +57,7 @@ import {
   oweLeft,
   owes,
   paidBefore,
-  payoutMissed,
+  payoutsMissed,
   payoutOn,
   writeRecord,
 } from "../core/accountplans";
@@ -818,33 +818,28 @@ function depositPlan(a: Account): (HTMLElement | null)[] {
   );
   out.hidden = pay !== "out";
   tell();
-  const missed = payoutMissed(a),
-    next = depositOf(a)
-      ? dues(shiftDays(today, 0)).find(x => x.kind === "deposit" && x.ref === a.id)
-      : null,
-    ready = next
-      ? { day: next.date, sum: next.sum }
-      : missed
-        ? { day: missed, sum: payoutOn(a, missed) }
-        : null;
+  /* every day without a record, the oldest first: each adds to the balance the next one counts */
+  const missed = payoutsMissed(a)
+    .map(day => ({ day, sum: payoutOn(a, day) }))
+    .filter(x => x.sum > 0);
   return [
-    ready && ready.sum > 0
-      ? el(
-          "div",
-          { class: "entry-loan" },
-          el(
-            "small",
-            {},
-            T("Проценты за {date} ещё не записаны: {sum}", {
-              date: ru(ready.day),
-              sum: money(ready.sum, a.cur),
-            })
-          ),
-          button("sec", T("Записать проценты"), () =>
-            payDeposit(a, ready.day, ready.sum, () => accountPlan(a))
-          )
+    ...missed.map(x =>
+      el(
+        "div",
+        { class: "entry-loan" },
+        el(
+          "small",
+          {},
+          T("Проценты за {date} ещё не записаны: {sum}", {
+            date: ru(x.day),
+            sum: money(x.sum, a.cur),
+          })
+        ),
+        button("sec", T("Записать проценты"), () =>
+          payDeposit(a, x.day, x.sum, () => accountPlan(a))
         )
-      : null,
+      )
+    ),
     field(T("Ставка, % годовых"), rate),
     pickField(T("Открыт"), start),
     pickField(T("Окончание, если есть"), end),
