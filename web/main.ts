@@ -3,7 +3,8 @@ import { T } from "./i18n";
 import { $, EXP, MONTHS, isLocked, native, ru, whenUnlocked } from "./core/util";
 import { S, amountsHidden, db, index, setDb, splitParents, refreshDay } from "./core/model";
 import { pkey, range, shiftAnchor, startDay } from "./core/period";
-import { closePop, closeSheet, icon, slideIn, toast } from "./ui/dom";
+import { closePop, dismissSheet, icon, slideIn, toast, unlessChanged } from "./ui/dom";
+import { formChanged } from "./screens/entry";
 import { applyTheme } from "./ui/theme";
 import { ensureCurrencies } from "./core/currency";
 import { showDamaged } from "./screens/damaged";
@@ -304,11 +305,18 @@ export function goBack() {
     return true;
   }
   if (!$("shade").hidden) {
-    closeSheet();
+    dismissSheet();
     return true;
   }
   if (S.balTip) {
     closeBalanceTip();
+    return true;
+  }
+  if (formChanged()) {
+    unlessChanged(true, () => {
+      S.form = { type: EXP };
+      goBack();
+    });
     return true;
   }
   let h = HIST.pop();

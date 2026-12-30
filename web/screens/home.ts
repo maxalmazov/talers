@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { COLORS, colorAt, EXP, INC, MONTHS, WD, iso, parseD, ru } from "../core/util";
+import { $, COLORS, colorAt, EXP, INC, MONTHS, WD, iso, parseD, ru } from "../core/util";
 import {
   C,
   S,
@@ -670,4 +670,6 @@ export function widgetSheet(id) {
       T("Убрать с главной")
     )
   );
+  /* every change is saved at once */
+  $("sheet").dataset.live = "1";
 }

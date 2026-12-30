@@ -13,6 +13,7 @@ import {
   worthOf,
   worthThen,
 } from "../core/model";
+import { $ } from "../core/util";
 import { pbounds, pkey } from "../core/period";
 import { card, closeSheet, el, select, sheet, switchRow } from "../ui/dom";
 import { noRateNote } from "../ui/rate-line";
@@ -103,6 +104,8 @@ export function capitalSheet() {
     box,
     el("button", { type: "button", class: "main", onclick: closeSheet }, T("Готово"))
   );
+  /* every change is saved at once */
+  $("sheet").dataset.live = "1";
 }
 export function capitalSettings(v, changed = late.draw) {
   const view = db.capView || "total",
