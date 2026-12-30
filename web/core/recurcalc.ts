@@ -27,6 +27,11 @@ export interface Repeat {
   weekday?: number;
   /** first possible date */
   start: string;
+  /**
+   * No payment before this date, set when the schedule is edited. `start` stays, so the day of the
+   * month, the weeks of "every other week" and the number of payments are still counted from it.
+   */
+  since?: string;
   /** last possible date, inclusive */
   end?: string;
   /** at most this many payments in all */
@@ -103,7 +108,7 @@ export function dates(r: Repeat, from: string, to: string, limit = 5000): string
     if (d > end) return false;
     n++;
     if (r.count && n > r.count) return false;
-    if (d >= from) out.push(d);
+    if (d >= from && !(r.since && d < r.since)) out.push(d);
     return out.length < limit;
   };
   if (r.unit === "day" || r.unit === "week") {
@@ -133,6 +138,25 @@ export function dates(r: Repeat, from: string, to: string, limit = 5000): string
   }
   return out;
 }
+
+/** The first day of the week, month or year `d` is in, by the unit of a rule. */
+export const periodStart = (d: string, unit: Unit): string =>
+  unit === "year"
+    ? d.slice(0, 4) + "-01-01"
+    : unit === "month"
+      ? d.slice(0, 7) + "-01"
+      : unit === "week"
+        ? shiftDays(d, -weekday(d))
+        : d;
+/** The last day of that week, month or year. */
+export const periodEnd = (d: string, unit: Unit): string =>
+  unit === "year"
+    ? d.slice(0, 4) + "-12-31"
+    : unit === "month"
+      ? d.slice(0, 7) + "-" + pad(daysIn(+d.slice(0, 4), +d.slice(5, 7) - 1))
+      : unit === "week"
+        ? shiftDays(periodStart(d, unit), 6)
+        : d;
 
 /** The first payment on or after `from`, or null when the rule has ended. */
 export const nextDate = (r: Repeat, from: string): string | null =>

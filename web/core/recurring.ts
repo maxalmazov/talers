@@ -3,7 +3,16 @@ import { EXP, INC, TRF, uid } from "./util";
 import { A, C, db, index, moves, root, today, credit } from "./model";
 import { dues } from "./accountplans";
 import { type RecordInput, checkRecord, makeRecord } from "./record";
-import { type Repeat, shiftDays, checkRepeat, dates, nextDate } from "./recurcalc";
+import {
+  type Repeat,
+  shiftDays,
+  checkRepeat,
+  dates,
+  nextDate,
+  periodStart,
+  periodEnd,
+  weekday,
+} from "./recurcalc";
 
 /*
  * Recurring payments. Three things are kept apart:
@@ -250,35 +259,85 @@ export function addRule(x: RuleInput): Rule {
   return r;
 }
 
-/**
- * Changes the whole rule. Paid, skipped and cancelled dates keep what was expected when they were
- * decided; dates changed one by one keep their change.
- */
-export function updateRule(r: Rule, x: RuleInput) {
-  Object.assign(r, fields(x), { updated: today });
+const weekdayOf = (r: Repeat) => r.weekday ?? weekday(r.start);
+const later = (a?: string, b?: string) => (a && (!b || a > b) ? a : b);
+/** Whether two repeats fall on the same days; where they end does not matter. */
+function sameDays(a: Repeat, b: Repeat): boolean {
+  const all = (r: Repeat) =>
+    dates(
+      { ...r, end: undefined, since: undefined, count: undefined },
+      r.start,
+      shiftDays(today, 1500)
+    ).join();
+  return a.unit === b.unit && a.every === b.every && all(a) === all(b);
+}
+/** The last date the user has decided about (paid, skipped, cancelled), or "". */
+const lastDecided = (r: Rule) =>
+  Object.keys(r.occ)
+    .filter(d => r.occ[d].status)
+    .sort()
+    .pop() || "";
+/** Another weekday of "every N weeks" stays in the same weeks as before. */
+function sameWeeks(old: Repeat, rp: Repeat): Repeat {
+  if (old.unit !== "week" || rp.unit !== "week" || rp.start !== old.start) return rp;
+  if (weekdayOf(old) === weekdayOf(rp)) return rp;
+  return { ...rp, start: periodStart(rp.start, "week"), weekday: weekdayOf(rp) };
 }
 
 /**
- * Changes this and every following date: the rule ends the day before `date`, and a new rule with
- * the new values starts on it, linked to the old one. Decisions about later dates move with them.
+ * Changes the whole rule. Paid, skipped and cancelled dates keep what was expected when they were
+ * decided; dates changed one by one keep their change. New days never fall in a period that has a
+ * decided date or before it, and dates left unpaid before it stay where they were.
+ */
+export function updateRule(r: Rule, x: RuleInput) {
+  const old = r.repeat,
+    next: Omit<ReturnType<typeof fields>, "repeat"> & { repeat: Repeat } = fields(x),
+    rp = sameWeeks(old, next.repeat),
+    kept = rp.start === old.start ? old.since : undefined;
+  if (sameDays(old, rp)) next.repeat = { ...rp, since: kept };
+  else {
+    const last = lastDecided(r);
+    if (last) {
+      for (const d of dates(old, old.start, last))
+        if (d < today && !r.occ[d]?.status)
+          r.occ[d] = { ...r.occ[d], change: { date: d, ...r.occ[d]?.change } };
+    }
+    next.repeat = {
+      ...rp,
+      since: later(last ? shiftDays(periodEnd(last, old.unit), 1) : undefined, kept),
+    };
+  }
+  Object.assign(r, next, { updated: today });
+}
+
+/**
+ * Changes this and every following date, counted from the next date of the old schedule on or after
+ * `date`: the rule ends before it, and a new rule with the new values covers its period and after,
+ * linked to the old one. It keeps the start date unless the user changed it, so the day of the month and
+ * the weeks stay. Decisions about later dates move with it.
  */
 export function splitRule(r: Rule, date: string, x: RuleInput): Rule {
-  const before = dates(r.repeat, r.repeat.start, shiftDays(date, -1)).length;
-  const next = addRule({
-    ...x,
-    repeat: {
-      ...x.repeat,
-      start: date,
-      count: r.repeat.count ? Math.max(1, r.repeat.count - before) : x.repeat.count,
-    },
-  });
+  const old = r.repeat,
+    cut = nextDate(old, date) || date,
+    rp = sameWeeks(old, x.repeat);
+  let since = periodStart(cut, old.unit);
+  const last = lastDecided(r);
+  if (!sameDays(old, rp) && last >= since) since = shiftDays(periodEnd(last, old.unit), 1);
+  if (since < old.start) since = old.start;
+  /* the number of payments counts the whole series: the dates before the change as the old rule had them */
+  const counted = (r: Repeat) =>
+      dates({ ...r, since: undefined, count: undefined }, r.start, shiftDays(since, -1)).length,
+    skipped = counted(rp),
+    count = x.repeat.count && Math.max(skipped + 1, x.repeat.count - counted(old) + skipped);
+  const next = addRule({ ...x, repeat: { ...rp, since, count } });
   next.prev = r.id;
   for (const d of Object.keys(r.occ))
-    if (d >= date) {
+    if (d >= since) {
       next.occ[d] = r.occ[d];
       delete r.occ[d];
     }
-  r.repeat = { ...r.repeat, end: shiftDays(date, -1) };
+  /* no date of the old schedule lies between the start of the period and `cut` */
+  r.repeat = { ...old, end: shiftDays(since > cut ? since : cut, -1) };
   r.updated = today;
   return next;
 }
@@ -553,7 +612,7 @@ export function describe(rp: Repeat): string {
     else
       s = (rp.every === 1 ? T("Каждый месяц") : T("Каждые {n} мес.", { n: rp.every })) + " " + on;
   }
-  s += ", " + T("с {date}", { date: ru(rp.start) });
+  s += ", " + T("с {date}", { date: ru(later(rp.since, rp.start)) });
   if (rp.end) s += ", " + T("до {date}", { date: ru(rp.end) });
   if (rp.count) s += ", " + T("всего {n} раз", { n: rp.count });
   return s;
