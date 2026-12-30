@@ -62,20 +62,23 @@ import {
   writeRecord,
 } from "../core/accountplans";
 import { save } from "../data/storage";
-import { linkedSums } from "../ui/rate-line";
+import { linkedSums, rateNeed } from "../ui/rate-line";
 import {
   card,
+  closePop,
   closeSheet,
   confirmBox,
   dateField,
   el,
   notify,
+  popup,
   select,
   sheet,
   toast,
 } from "../ui/dom";
 import { accSelect, askDelete, catSelect } from "../ui/widgets";
 import { typedAmount } from "./entry";
+import { typeInfo } from "./accounts-edit";
 
 provide({
   get accountPlan() {
@@ -211,7 +214,9 @@ function payWindow(o: PayWindow) {
       ? null
       : pickField(
           T("Счёт долга"),
-          accSelect(debt, (v: string) => (debt = v))
+          accSelect(debt, (v: string) => (debt = v), {
+            add: set => newDebtAccount(o.cur, set),
+          })
         );
   const tell = () => {
     if (other) other.hidden = !from;
@@ -1086,6 +1091,30 @@ function investPlan(a: Account): (HTMLElement | null)[] {
 
 /* ---------- debts between people ---------- */
 
+/** A new account to keep debts on, asked for over the window so that nothing typed there is lost. */
+function newDebtAccount(cur: string, chosen: (id: string) => void) {
+  const name = typing(T("Долги"), { maxLength: 40, ariaLabel: T("Название счёта") }),
+    need = rateNeed();
+  need.show(cur);
+  popup(
+    el("small", {}, T("Название счёта")),
+    name,
+    el("p", { class: "plan-note" }, typeInfo("Loan")),
+    need.box,
+    button("main", T("Добавить счёт"), () => {
+      const n = name.value.trim();
+      if (!n) return toast(T("Введите название"));
+      if (!need.keep()) return;
+      const made: Account = { id: uid(), name: n, group: "Loan", cur };
+      db.accounts.push(made);
+      index();
+      if (!save()) return;
+      chosen(made.id);
+    }),
+    button("sec", T("Отмена"), closePop)
+  );
+}
+
 function payOwe(o: Owe, back: () => void) {
   const kept = oweAccount(o);
   payWindow({
@@ -1272,10 +1301,14 @@ export function oweForm(o?: Owe) {
   });
   const debtField = pickField(
     T("Счёт долга"),
-    accSelect(debt, (v: string) => {
-      debt = v;
-      tell();
-    })
+    accSelect(
+      debt,
+      (v: string) => {
+        debt = v;
+        tell();
+      },
+      { add: set => newDebtAccount(o ? o.cur : cur.cur || "BYN", set) }
+    )
   );
   const accName = el("small", {}),
     tell = () => {
@@ -1288,9 +1321,7 @@ export function oweForm(o?: Owe) {
               a: A[mine ? debt : from].name,
               b: A[mine ? from : debt].name,
             })
-          : T(
-              "Выберите счёт, на котором будет числиться долг. Новый счёт можно добавить в настройках счетов."
-            )
+          : T("Выберите счёт, на котором будет числиться долг. Новый счёт можно создать там же.")
         : T("Без записи: балансы не изменятся, долг будет только в списке.");
     };
   tell();
@@ -1535,7 +1566,22 @@ export function accountNotes(): (a: Account) => HTMLElement | null {
           },
           text
         )
-      : null;
+      : credit(a, 0)
+        ? /* the way to the first purchase */
+          el(
+            "button",
+            {
+              type: "button",
+              class: "acc-note",
+              title: hasPlan(a),
+              onclick: (e: Event) => {
+                e.stopPropagation();
+                accountPlan(a);
+              },
+            },
+            T("Рассрочки")
+          )
+        : null;
   };
 }
 

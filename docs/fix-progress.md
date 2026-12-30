@@ -23,6 +23,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 17. Loans in the forecast, the total and the reminders (12) | Merged, not released | #17 | 1.0.72 | With an unpaid loan payment ahead: the forecast and "Итого по плану" go down by it, a reminder comes the day before |
 | 18. Deleting a category or an account (15, 54) | Merged, not released | #18 | 1.0.72 | Delete a category used by a loan or a recurring payment: the window lists it and the payment then writes into the new category |
 | 19. Debts in another currency (17, 18, 48) | Merged, not released | #19 | 1.0.72 | Move a dollar debt with a part paid back to another account: the remainder is the same. Correct the sum of a repayment made in another currency: the remainder follows. Forgive a debt, then "Отменить прощение" |
+| 20. First debt and first instalment (34, 35) | Merged, not released | #20 | 1.0.72 | With one account, add a debt: "Счёт долга" → "＋ Создать счёт", what was typed stays. "Счета": a card with a limit has "Рассрочки" |
 
 ## Found on the way
 

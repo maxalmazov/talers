@@ -88,6 +88,8 @@ jobs:
         run: python3 tests/delete_refs_test.py
       - name: Debts in another currency
         run: python3 tests/owe_currency_test.py
+      - name: First debt and first instalment
+        run: python3 tests/first_debt_test.py
       - name: "savings goals and loans: calculations"
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"
