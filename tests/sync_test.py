@@ -16,7 +16,7 @@ JVM = APP / "tests/jvm"
 CP = "/usr/share/java/com.android.json.jar:/usr/share/java/sqlite-jdbc.jar:/usr/share/java/slf4j-api.jar"
 OUT = Path(tempfile.mkdtemp())
 SRC = "../../src/by/finance/app/"
-subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "android/content/Context.java", "android/database/Cursor.java",
+subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "android/content/Context.java", "android/database/Cursor.java", "android/database/DatabaseErrorHandler.java",
                 "android/database/sqlite/SQLiteDatabase.java", "by/finance/app/DbAccess.java", "by/finance/app/PcAccess.java",
                 SRC + "FinanceDb.java", SRC + "WebServer.java", SRC + "LockPolicy.java", "PcHarness.java", "LockTest.java"],
                cwd=JVM, check=True, capture_output=True)

@@ -26,6 +26,7 @@ import * as m14 from "./data/rates";
 import * as m15 from "./data/assistant";
 import * as m16 from "./data/cloud";
 import * as mro from "./screens/old-rates";
+import * as mdm from "./screens/damaged";
 import * as m17 from "./screens/home";
 import * as m18 from "./screens/records-calendar";
 import * as m19 from "./screens/records-months";
@@ -79,6 +80,7 @@ const modules: Record<string, any>[] = [
   mr1,
   mr2,
   mro,
+  mdm,
   mr3,
   mr4,
   mg1,

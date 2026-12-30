@@ -1,10 +1,13 @@
 package by.finance.app;
 
 import android.database.Cursor;
+import android.database.DatabaseErrorHandler;
 import android.database.sqlite.SQLiteDatabase;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import java.io.File;
+import java.io.IOException;
 import java.util.Iterator;
 
 /**
@@ -28,10 +31,28 @@ final class FinanceDb {
     private volatile long rev;
     private long floor;
 
+    private static final String NAME = "finance.db";
+    /** The user chose to go on without the damaged data; the mark goes with the first write. */
+    private static boolean chosen;
+
     /** The database of the app, the same object for every screen and the computer connection. */
     static synchronized FinanceDb get(android.content.Context c) {
-        if (shared == null)
-            shared = new FinanceDb(c.getApplicationContext().openOrCreateDatabase("finance.db", android.content.Context.MODE_PRIVATE, null));
+        if (shared == null) {
+            final File file = c.getApplicationContext().getDatabasePath(NAME);
+            // Android's own handler deletes a damaged file; this one puts it aside for the user
+            DatabaseErrorHandler keep = new DatabaseErrorHandler() {
+                public void onCorruption(SQLiteDatabase damaged) {
+                    synchronized (FinanceDb.class) {
+                        // one that failed while opening is not open, and is opened again by Android
+                        if (damaged.isOpen()) damaged.close();
+                        shared = null;
+                        chosen = false;
+                        setAside(file);
+                    }
+                }
+            };
+            shared = new FinanceDb(c.getApplicationContext().openOrCreateDatabase(NAME, android.content.Context.MODE_PRIVATE, null, keep));
+        }
         return shared;
     }
 
@@ -39,7 +60,94 @@ final class FinanceDb {
     static synchronized void drop(android.content.Context c) {
         if (shared != null) shared.close();
         shared = null;
-        c.getApplicationContext().deleteDatabase("finance.db");
+        c.getApplicationContext().deleteDatabase(NAME);
+        forgetDamaged(c);
+    }
+
+    /** For tests: what a new process starts with. */
+    static synchronized void forgetProcess() {
+        if (shared != null) shared.close();
+        shared = null;
+        chosen = false;
+    }
+
+    /* A damaged database. The mark stays until the user has chosen and something was written, so
+       that the empty database opened in its place is never taken for a new installation. */
+
+    private static File mark(File db) {
+        return new File(db.getPath() + ".broken");
+    }
+
+    private static File damaged(File db, int n) {
+        return new File(db.getPath() + ".damaged-" + n);
+    }
+
+    /** Renames the database and its side files; nothing is deleted or written over. */
+    private static void setAside(File db) {
+        try {
+            mark(db).createNewFile();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        if (!db.exists()) return;
+        int n = 1;
+        while (damaged(db, n).exists()) n++;
+        // a journal left under the old name would be played into the next database
+        for (String side : new String[]{"-journal", "-wal", "-shm", ""}) {
+            File from = new File(db.getPath() + side);
+            if (from.exists() && !from.renameTo(new File(damaged(db, n).getPath() + side)))
+                throw new RuntimeException("cannot put aside " + from.getName());
+        }
+    }
+
+    /** Whether the database was found damaged and the user has not chosen what to do yet. */
+    static synchronized boolean broken(android.content.Context c) {
+        try {
+            get(c);
+        } catch (RuntimeException e) {
+            // the mark tells whether it was damage
+        }
+        return !chosen && mark(c.getApplicationContext().getDatabasePath(NAME)).exists();
+    }
+
+    /** The user's choice to go on with an empty database, also for one that opens but cannot be read. */
+    static synchronized void startAnew(android.content.Context c) {
+        File db = c.getApplicationContext().getDatabasePath(NAME);
+        if (!mark(db).exists()) {
+            if (shared != null) shared.close();
+            shared = null;
+            setAside(db);
+        }
+        chosen = true;
+    }
+
+    /** After a successful write: the chosen data is on disk. */
+    static synchronized void written(android.content.Context c) {
+        if (!chosen) return;
+        mark(c.getApplicationContext().getDatabasePath(NAME)).delete();
+        chosen = false;
+    }
+
+    /** The newest file put aside, else the database as it is; null when there is neither. */
+    static synchronized File damagedFile(android.content.Context c) {
+        File db = c.getApplicationContext().getDatabasePath(NAME);
+        int n = 0;
+        while (damaged(db, n + 1).exists()) n++;
+        if (n > 0) return damaged(db, n);
+        return db.exists() ? db : null;
+    }
+
+    static synchronized boolean hasDamaged(android.content.Context c) {
+        return damaged(c.getApplicationContext().getDatabasePath(NAME), 1).exists();
+    }
+
+    /** Part of a reset: the files put aside are copies of the records too. */
+    static synchronized void forgetDamaged(android.content.Context c) {
+        File db = c.getApplicationContext().getDatabasePath(NAME);
+        File[] files = db.getParentFile().listFiles();
+        if (files != null) for (File f : files) if (f.getName().startsWith(NAME + ".damaged")) f.delete();
+        mark(db).delete();
+        chosen = false;
     }
 
     FinanceDb(SQLiteDatabase db) {

@@ -58,7 +58,7 @@ import { loanState, openLoans } from "../core/loans";
 import { card, closeSheet, confirmBox, el, notify, section, select, sheet, toast } from "../ui/dom";
 import { accSelect, catSelect } from "../ui/widgets";
 import type { DueItem } from "./account-plans";
-import { persist, save } from "../data/storage";
+import { persist, save, storageBroken } from "../data/storage";
 import { parseAmount } from "./goals";
 
 provide({
@@ -100,7 +100,7 @@ const signed = (o: Occurrence) =>
 /** Hands the reminders of the coming weeks to Android; the computer has none of its own. */
 export function syncReminders() {
   const n = window.Store;
-  if (!n?.remindersSet || isLocked() || !db) return;
+  if (!n?.remindersSet || isLocked() || !db || storageBroken) return;
   const why = n.remindersSet(JSON.stringify(reminders()));
   if (why) console.warn("reminders", why);
 }

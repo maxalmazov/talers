@@ -1,27 +1,34 @@
-# Ход исправлений
+# Fix progress
 
-План: [fix-plan.md](fix-plan.md). Базовый прогон `npm run check` и `npm test` на `3b3305a6b90a` (1.0.64) прошёл целиком.
+Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on `3b3305a6b90a` (1.0.64) passed in full.
 
-| Шаг | Статус | PR | Версия | Что проверить на телефоне |
+| Step | Status | PR | Version | What to check on the phone |
 | --- | --- | --- | --- | --- |
-| 1. Ключ подписи отдельно от npm (28, 65, 66) | Выпущен | #1 | 1.0.65 | Поставить 1.0.65 поверх 1.0.64 без удаления: записи на месте, PIN работает, в настройках версия 1.0.65 |
-| 2. Экран PIN закрывает страницу (1, 11) | Выпущен | #2 | 1.0.66 | С включённым PIN и TalkBack: под замком не читаются суммы и названия, в том числе если открыть боковое меню и свернуть приложение; после PIN всё нажимается. Внешняя клавиатура: Tab не уходит из замка |
-| 3. Java не отдаёт данные под замком (1) | Выпущен | #3 | 1.0.67 | Холодный запуск с PIN: записи появляются после входа (PIN и отпечаток), замок в цветах выбранной темы. Начатая запись переживает уход в фон и вход заново. Напоминания приходят, после перезапуска под замком тоже. С подключённым компьютером: «Заблокировать сейчас» не обрывает работу на компьютере, после входа изменения видны на телефоне. «Забыли PIN?» открывает данные после нового PIN |
-| 4. Валюта без курса (2) | Выпущен | #4 | 1.0.68 | Создать долларовый счёт при незаданном курсе: поле курса с курсом Нацбанка. Запись на старом счёте без курса открывает окно валюты. На главной, в «Счетах» и капитале видно «без курса» |
-| 5. Старые записи без курса и удаление валюты (2, 16) | Выпущен | #5 | 1.0.69 | Если есть старые валютные суммы 1 к 1: карточка на главной, список, пересчёт, «Отменить пересчёт». Удаление используемой валюты называет, что мешает |
-| 6. Изменённый перевод из списка (3) | Выпущен | #6 | 1.0.70 | Изменить сумму одного платежа-перевода, оплатить «Оплатить отмеченные»: списано и зачислено поровну. Карточка старых переводов, исправление и отмена |
-| 7. Центы и копейки (4) | Выпущен | #7 | 1.0.71 | Для валюты с «0 знаков» ввести 12,75 цифровой клавиатурой приложения: сохраняется и показывается 12,75 |
-| 8. «Сегодня» после полуночи (5) | Смержен, без релиза | #8 | 1.0.72 | Открыть новую запись до полуночи, вернуться после: дата новая, введённая сумма на месте; напоминания на новый день |
-| 9. «Добавлено» только после сохранения (10) | Смержен, без релиза | #9 | 1.0.72 | Сбой записи на телефоне вызвать нечем: убедиться, что обычное сохранение во всех формах работает и окна закрываются |
+| 1. Signing key kept apart from npm (28, 65, 66) | Released | #1 | 1.0.65 | Install 1.0.65 over 1.0.64 without removing it: records are there, the PIN works, settings show 1.0.65 |
+| 2. The PIN screen covers the page (1, 11) | Released | #2 | 1.0.66 | With PIN and TalkBack on: no sums or names are read under the lock, also after opening the side menu and minimizing; after the PIN everything can be pressed. External keyboard: Tab stays inside the lock |
+| 3. Java gives no data while locked (1) | Released | #3 | 1.0.67 | Cold start with a PIN: records appear after entry (PIN and fingerprint), the lock has the theme colors. A record being typed survives background and re-entry. Reminders arrive, also after a restart under the lock. With a computer connected: "Lock now" does not stop work on the computer, its changes show on the phone after entry. "Forgot PIN?" opens the data after a new PIN |
+| 4. Currency without a rate (2) | Released | #4 | 1.0.68 | Create a dollar account with no rate set: the rate field offers the National Bank rate. A record on an old account without a rate opens the currency window. Home, "Accounts" and capital show "без курса" |
+| 5. Old records without a rate, deleting a currency (2, 16) | Released | #5 | 1.0.69 | If there are old 1:1 sums in a currency: card on home, list, recalculation, undo. Deleting a currency in use says what is in the way |
+| 6. Changed transfer paid from the list (3) | Released | #6 | 1.0.70 | Change the sum of one transfer payment, pay it with "Оплатить отмеченные": sent and received are equal. Card of old transfers, correction and undo |
+| 7. Cents and kopecks (4) | Released | #7 | 1.0.71 | For a currency with "0 decimals" type 12,75 on the app's keypad: 12,75 is saved and shown |
+| 8. "Today" after midnight (5) | Merged, not released | #8 | 1.0.72 | Open a new record before midnight, come back after: new date, the typed sum is there; reminders for the new day |
+| 9. "Added" only after saving (10) | Merged, not released | #9 | 1.0.72 | A failed write cannot be forced on a phone: check that ordinary saving works in every form and windows close |
+| 10. A damaged database is not lost (9, 10) | Merged, not released | #10 | 1.0.72 | Install over 1.0.64: records and photos are there, no "data cannot be read" screen appears. The damaged screen cannot be forced without root |
 
-## Найдено по пути
+## Found on the way
 
-- Из среды, где идут исправления, нельзя удалять ветки на GitHub (403). Смерженные ветки и пробная `probe/workflow-access` остаются; их удалит владелец или настройка «Automatically delete head branches».
+- Branches cannot be deleted on GitHub from the environment the fixes are made in (403). Merged branches and the probe
+  `probe/workflow-access` remain; the owner can delete them or enable "Automatically delete head branches".
 
-## Решения
+## Decisions
 
-- Отсюда нельзя отправить тег (403), поэтому релизы запускаются вручную (workflow `release` на `main`); тег создаёт сам релиз.
-
-- Локально `build.sh` убирает ключ из окружения `npm ci` и сборщика, но программа с правами пользователя всё равно может прочитать файл `release.jks`. Полное разделение есть только в CI.
-
-- С шага 8 владелец просил не выпускать релиз на каждый шаг: PR, тесты, мерж, проверка сборки на `main`. Версия на это время одна — 1.0.72, в её разделе CHANGELOG копятся изменения.
+- A tag cannot be pushed from here (403), so releases are dispatched by hand (workflow `release` on `main`); the release
+  creates the tag.
+- Locally `build.sh` removes the key from the environment of `npm ci` and the bundler, but a program with the user's
+  rights can still read `release.jks`. Only CI separates them fully.
+- From step 8 on the owner asked for no release per step: PR, tests, merge, check of the build on `main`. One version,
+  1.0.72, collects the changes in its CHANGELOG section.
+- From step 10 on development is written in English (commits, PRs, code comments, this file). The app's texts and
+  CHANGELOG.md stay in Russian.
+- Step 10: photos are not pruned while a file put aside exists, since it may name photos the restored records do not.
+  A full or records reset removes those files and pruning resumes.

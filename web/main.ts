@@ -6,6 +6,7 @@ import { pkey, range, shiftAnchor, startDay } from "./core/period";
 import { closePop, closeSheet, icon, slideIn, toast } from "./ui/dom";
 import { applyTheme } from "./ui/theme";
 import { ensureCurrencies } from "./core/currency";
+import { showDamaged } from "./screens/damaged";
 import { legacyJson, load, save, storageBroken } from "./data/storage";
 import { adoptDetails } from "./data/moneymanager";
 import { home } from "./screens/home";
@@ -344,6 +345,12 @@ function dressLock() {
 }
 function start() {
   load();
+  /* nothing is filled in or written over records that could not be read */
+  if (storageBroken && native) {
+    applyTheme();
+    showDamaged();
+    return;
+  }
   db.budgets ??= {};
   db.favs ??= ["donut", "flow", "balance"];
   db.custom ??= [];
@@ -353,8 +360,8 @@ function start() {
   ensureCurrencies();
   save();
   adoptDetails();
-  /* photos no record refers to any more; never when the records could not be read */
-  if (native && native.prunePhotos && !storageBroken && !legacyJson)
+  /* photos no record refers to any more; never for an empty database, which may have lost them */
+  if (native && native.prunePhotos && !storageBroken && !legacyJson && db.tx.length)
     native.prunePhotos(JSON.stringify(db.tx.flatMap(x => x.photos || [])));
   applyTheme();
   draw();

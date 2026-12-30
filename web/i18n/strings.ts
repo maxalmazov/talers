@@ -3384,4 +3384,34 @@ export const DICT: Record<string, [string, string]> = {
     "Put the earlier sums of the transfers back?",
     "Вярнуць ранейшыя сумы пераводаў?",
   ],
+  /* damaged data */
+  "Данные не читаются": ["The data cannot be read", "Даныя не чытаюцца"],
+  "Данные на телефоне не читаются. Откройте Talers на телефоне и выберите, что делать.": [
+    "The data on the phone cannot be read. Open Talers on the phone and choose what to do.",
+    "Даныя на тэлефоне не чытаюцца. Адкрыйце Talers на тэлефоне і выберыце, што рабіць.",
+  ],
+  "Файл с записями повреждён. Он не удалён, фото тоже на месте. Пока вы не выберете, что делать, новые записи не принимаются.":
+    [
+      "The file with your records is damaged. It has not been deleted, and the photos are in place. New records are not taken until you choose what to do.",
+      "Файл з запісамі пашкоджаны. Ён не выдалены, фота таксама на месцы. Пакуль вы не выберыце, што рабіць, новыя запісы не прымаюцца.",
+    ],
+  "Восстановить из файла копии": ["Restore from a backup file", "Аднавіць з файла копіі"],
+  "Сохранить повреждённый файл": ["Save the damaged file", "Захаваць пашкоджаны файл"],
+  "Проверить ещё раз": ["Check again", "Праверыць яшчэ раз"],
+  "Начать с пустыми записями? Повреждённый файл останется на телефоне.": [
+    "Start with no records? The damaged file stays on the phone.",
+    "Пачаць з пустымі запісамі? Пашкоджаны файл застанецца на тэлефоне.",
+  ],
+  "Восстановить эту копию? Операций в ней: ": [
+    "Restore this backup? Operations in it: ",
+    "Аднавіць гэтую копію? Аперацый у ёй: ",
+  ],
+  "Не получилось отложить повреждённый файл.": [
+    "The damaged file could not be put aside.",
+    "Не атрымалася адкласці пашкоджаны файл.",
+  ],
+  "Не получилось прочитать повреждённый файл.": [
+    "The damaged file could not be read.",
+    "Не атрымалася прачытаць пашкоджаны файл.",
+  ],
 };

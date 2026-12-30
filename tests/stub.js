@@ -18,6 +18,8 @@ window.Store = (() => {
     },
     dbLoad() {
       if (shut()) return "ERROR";
+      /* "damaged": the file was put aside; "unreadable": it opens but cannot be read */
+      if (s.damaged) return s.damaged === "damaged" ? "DAMAGED" : "ERROR";
       const d = s.db;
       if (!d || !Object.keys(d.meta).length) return "";
       return JSON.stringify({
@@ -31,7 +33,7 @@ window.Store = (() => {
       });
     },
     dbWrite(text) {
-      if (window.__failWrite || shut()) return "";
+      if (window.__failWrite || shut() || s.damaged) return "";
       const c = JSON.parse(text);
       /* the same rule as FinanceDb.write: a change made on data that is not current is refused */
       if (s.db && Object.keys(s.db.meta).length && c.base !== (s.rev || 1))
@@ -48,6 +50,18 @@ window.Store = (() => {
       for (const k of c.delMeta) delete d.meta[k];
       put();
       return JSON.stringify({ ok: true, rev: s.rev });
+    },
+    dbSetAside() {
+      if (shut()) return false;
+      /* a reload of the page is the same process; a restart is tested with the real FinanceDb */
+      s.damaged = "";
+      s.db = null;
+      put();
+      return true;
+    },
+    saveDamaged() {
+      if (!shut()) (window.__files ??= []).push("talers-damaged.db");
+      return true;
     },
     dbRev() {
       return String(s.rev || 1);
@@ -136,7 +150,7 @@ window.Store = (() => {
       if (!shut()) (window.__files ??= []).push(name);
     },
     pending() {
-      return "";
+      return window.__pending || "";
     },
     setApiKey(k) {
       s.hint = k.slice(-4);
