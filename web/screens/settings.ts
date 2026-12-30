@@ -5,6 +5,7 @@ import { card, el } from "../ui/dom";
 import { moved, sortRows } from "../ui/sortable";
 import { designSettings } from "../ui/theme";
 import { currencySettings } from "../core/currency";
+import { oneToOneCard } from "./old-rates";
 import { save } from "../data/storage";
 import { rateSettings } from "../data/rates";
 import { driveSection } from "../data/cloud";
@@ -144,7 +145,11 @@ export function settings(v) {
   if (S.edited === "accs") return accountSettings(v);
   if (S.edited === "capital") return capitalSettings(v);
   if (S.edited === "rates") return rateSettings(v);
-  if (S.edited === "curs") return currencySettings(v);
+  if (S.edited === "curs") {
+    const old = oneToOneCard(true);
+    if (old) v.append(old);
+    return currencySettings(v);
+  }
   if (S.edited === "design") return designSettings(v);
   if (S.edited === "about") return late.aboutScreen(v);
   if (S.edited === "reset") return late.resetScreen(v);

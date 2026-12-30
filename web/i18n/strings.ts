@@ -171,10 +171,6 @@ export const DICT: Record<string, [string, string]> = {
     "Запоўніце значок, назву і курс",
   ],
   "Такой код уже есть": ["This code already exists", "Такі код ужо ёсць"],
-  "Валюта используется в счетах": [
-    "Accounts use this currency",
-    "Валюта выкарыстоўваецца ў рахунках",
-  ],
   "Удалить валюту?": ["Delete the currency?", "Выдаліць валюту?"],
   Новая: ["New", "Новая"],
   /* data/storage */
@@ -3339,4 +3335,34 @@ export const DICT: Record<string, [string, string]> = {
     "Not in the total, no rate: {list}",
     "Не ўваходзіць у вынік, без курсу: {list}",
   ],
+  /* records counted one to one */
+  "счёт «{name}»": ["account “{name}”", "рахунак «{name}»"],
+  "цель «{name}»": ["goal “{name}”", "мэта «{name}»"],
+  "долг «{name}»": ["debt “{name}”", "доўг «{name}»"],
+  "кредит «{name}»": ["loan “{name}”", "крэдыт «{name}»"],
+  "платёж «{name}»": ["payment “{name}”", "плацёж «{name}»"],
+  "Валюту нельзя удалить, она используется:": [
+    "The currency cannot be deleted, it is used by:",
+    "Валюту нельга выдаліць, яна выкарыстоўваецца:",
+  ],
+  "сейчас {sum}": ["now {sum}", "цяпер {sum}"],
+  "Записи, посчитанные 1 к 1": ["Records counted one to one", "Запісы, палічаныя 1 да 1"],
+  "Отметьте записи и проверьте курс.": [
+    "Tick the records and check the rate.",
+    "Адзначце запісы і праверце курс.",
+  ],
+  "Ничего не выбрано": ["Nothing is chosen", "Нічога не выбрана"],
+  "Пересчитать записи: {n}?": ["Recalculate records: {n}?", "Пералічыць запісы: {n}?"],
+  "Пересчитано: {n}": ["Recalculated: {n}", "Пералічана: {n}"],
+  Пересчитать: ["Recalculate", "Пералічыць"],
+  "Пока у валюты не было курса, эти суммы считались рублями.": [
+    "While the currency had no rate, these sums were counted as rubles.",
+    "Пакуль у валюты не было курсу, гэтыя сумы лічыліся рублямі.",
+  ],
+  "Посмотреть: {cur}, записей {n}": ["See: {cur}, records {n}", "Паглядзець: {cur}, запісаў {n}"],
+  "Вернуть прежние суммы в рублях?": [
+    "Put the earlier sums in rubles back?",
+    "Вярнуць ранейшыя сумы ў рублях?",
+  ],
+  "Отменить пересчёт": ["Undo the recalculation", "Адмяніць пералік"],
 };

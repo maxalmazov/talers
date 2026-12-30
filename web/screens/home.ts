@@ -26,6 +26,7 @@ import { noRateNote } from "../ui/rate-line";
 import { progress, creditBar } from "../ui/widgets";
 import { save } from "../data/storage";
 import { CURS, ratesBlock } from "../data/rates";
+import { oneToOneCard } from "./old-rates";
 
 provide({
   get wc() {
@@ -184,6 +185,11 @@ export function home(v) {
   const total = live.filter(late.counted).reduce((s, a) => s + toByn(worthOf(a, b[a.id]), a.id), 0);
   const un = unreadCard();
   if (un) v.append(un);
+  const old = oneToOneCard();
+  if (old) {
+    old.classList.add("one-to-one");
+    v.append(old);
+  }
   const render = {
     balance: () => balanceCard(total),
     rates: ratesBlock,
