@@ -143,6 +143,8 @@ export function occurrence(r: Rule, date: string, tx = txById()): Occurrence {
     },
     pay: Payment = dec.status ? { ...base, ...dec.expected } : { ...base, ...dec.change };
   delete (pay as { date?: string }).date;
+  /* in one currency a transfer receives what was sent, also when only the sum sent was changed */
+  if (r.type === TRF && pay.to && curOf(pay.acc) === curOf(pay.to)) pay.toAmount = pay.amount;
   const record = dec.tx ? tx.get(dec.tx) || null : null;
   let status: OccStatus;
   if (dec.status === "completed" && !record) status = "overdue";

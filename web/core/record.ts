@@ -55,7 +55,8 @@ export function makeRecord(f: RecordInput, id = uid(), t = Date.now()): Tx {
   if (f.pay && (f.type === TRF || f.type === EXP)) x.pay = f.pay;
   if (f.type === TRF) {
     x.to = f.to;
-    x.toAmt = f.toAmt ?? f.amt;
+    /* one currency: what arrives is what was sent */
+    x.toAmt = A[f.acc]?.cur === A[f.to!]?.cur ? f.amt : (f.toAmt ?? f.amt);
   } else if (f.type !== ADJ) x.cat = f.cat;
   return x;
 }
@@ -88,3 +89,16 @@ export function oneToOne(): Tx[] {
 /** The value such a record gets at a rate; an exchange into rubles takes what arrived. */
 export const recalculated = (x: Tx, rate: number): number =>
   x.type === TRF && A[x.to!]?.cur === "BYN" ? x.toAmt! : Math.round(x.amt * rate);
+
+/** Transfers within one currency whose two sums differ: a changed payment used to save them so. */
+export function oddTransfers(): Tx[] {
+  return db.tx.filter(
+    x =>
+      x.type === TRF &&
+      !!A[x.acc] &&
+      !!A[x.to!] &&
+      A[x.acc].cur === A[x.to!].cur &&
+      x.toAmt !== undefined &&
+      x.toAmt !== x.amt
+  );
+}
