@@ -6,6 +6,8 @@ import { card, confirmBox, el, switchRow } from "../ui/dom";
 import { emptyDb, save, setLegacyJson, setSaved, setStorageBroken } from "../data/storage";
 import { exportFile } from "../data/moneymanager";
 import { clearChat } from "../data/assistant";
+import { paidSums } from "../core/accountplans";
+import { rules } from "../core/recurring";
 
 provide({
   get resetScreen() {
@@ -53,8 +55,30 @@ export function resetSettings(charts) {
   save();
   restart();
 }
+/* What was paid stays paid when the records go: the marks stop pointing at records, and are not
+   taken for payments whose record was deleted by mistake. */
+export function keepPaidMarks() {
+  const byId = new Map(db.tx.map(x => [x.id, x]));
+  for (const r of rules())
+    for (const d of Object.values(r.occ))
+      if (d.status === "completed" && d.tx && byId.has(d.tx)) d.tx = "";
+  for (const a of db.accounts) {
+    for (const p of a.parts || []) {
+      const got = paidSums(p, byId);
+      for (const [k, mark] of Object.entries(p.paid || {}))
+        if (mark && got[k] !== undefined) {
+          p.paid![k] = "";
+          (p.sums ||= {})[k] = got[k];
+        }
+    }
+    const marks = a.deposit?.got || {};
+    for (const [day, mark] of Object.entries(marks)) if (byId.has(String(mark))) marks[day] = "";
+  }
+}
+
 /* every record goes, the rest stays; so do the copies the app kept of the old records */
 export function resetRecords(charts) {
+  keepPaidMarks();
   db.tx = [];
   db.fromMm = false;
   delete db.cdc;

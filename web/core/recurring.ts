@@ -45,7 +45,7 @@ export interface Payment {
 /** A decision about one date of a rule. */
 export interface Decision {
   status?: "completed" | "skipped" | "cancelled";
-  /** the record made when it was paid */
+  /** the record made when it was paid; "": paid, its record went with "delete all records" */
   tx?: string;
   /** when it was decided */
   at?: string;
@@ -94,6 +94,14 @@ export interface Occurrence {
   txMissing: boolean;
 }
 
+/** Ends an open pause yesterday; one that began today is dropped. */
+function closePause(r: Rule) {
+  const p = r.pauses[r.pauses.length - 1];
+  if (!p || p.to) return;
+  p.to = shiftDays(today, -1);
+  if (p.to < p.from) r.pauses.pop();
+}
+
 /** The rules, made usable whatever was stored; nothing is dropped. */
 export function rules(): Rule[] {
   if (!Array.isArray(db.recurring)) db.recurring = [];
@@ -104,6 +112,8 @@ export function rules(): Rule[] {
     if (!Array.isArray(r.remind)) r.remind = [];
     if (!["active", "paused", "archived"].includes(r.status)) r.status = "active";
     if (!r.repeat) r.repeat = { unit: "month", every: 1, start: r.created || today };
+    /* a rule taken out of the archive while paused used to keep the pause open for ever */
+    if (r.status === "active") closePause(r);
   }
   return db.recurring;
 }
@@ -154,9 +164,10 @@ export function occurrence(r: Rule, date: string, tx = txById()): Occurrence {
   delete (pay as { date?: string }).date;
   /* in one currency a transfer receives what was sent, also when only the sum sent was changed */
   if (r.type === TRF && pay.to && curOf(pay.acc) === curOf(pay.to)) pay.toAmount = pay.amount;
-  const record = dec.tx ? tx.get(dec.tx) || null : null;
+  const record = dec.tx ? tx.get(dec.tx) || null : null,
+    lost = dec.status === "completed" && !record && dec.tx !== "";
   let status: OccStatus;
-  if (dec.status === "completed" && !record) status = "overdue";
+  if (lost) status = "overdue";
   else if (dec.status) status = dec.status;
   else if (paused(r, when)) status = "paused";
   else status = when < today ? "overdue" : when === today ? "due" : "upcoming";
@@ -170,7 +181,7 @@ export function occurrence(r: Rule, date: string, tx = txById()): Occurrence {
     pay,
     cur: dec.expected?.cur || curOf(pay.acc),
     tx: record,
-    txMissing: dec.status === "completed" && !record,
+    txMissing: lost,
   };
 }
 
@@ -355,6 +366,10 @@ export function changeOne(r: Rule, date: string, change: Decision["change"]): st
 /** The rule's values with this date's own changes: what the confirm form starts from. */
 export const expected = (o: Occurrence): Payment & { date: string } => ({ ...o.pay, date: o.when });
 
+/** Paid, with the record still there or removed together with all the others. */
+const stillPaid = (d?: Decision) =>
+  d?.status === "completed" && (d.tx === "" || db.tx.some(x => x.id === d.tx));
+
 /**
  * Pays an occurrence: makes the record with the record form's code and marks the date paid. Both
  * are saved together by `persist`; if that fails, both are taken back. A date already paid with
@@ -367,8 +382,7 @@ export function confirm(
 ): { error: string; tx?: Tx } {
   const r = o.rule,
     before = r.occ[o.date];
-  if (before?.status === "completed" && before.tx && db.tx.some(x => x.id === before.tx))
-    return { error: N("Этот платёж уже оплачен") };
+  if (stillPaid(before)) return { error: N("Этот платёж уже оплачен") };
   if (before?.status === "skipped" || before?.status === "cancelled")
     return { error: N("Этот платёж уже обработан") };
   const rec: RecordInput = {
@@ -491,8 +505,7 @@ export function matchSuggestions(): { o: Occurrence; x: Tx }[] {
 /** Marks an expected payment paid by a record that already exists: nothing new is recorded. */
 export function link(o: Occurrence, x: Tx): string {
   const before = o.rule.occ[o.date];
-  if (before?.status === "completed" && before.tx && db.tx.some(t => t.id === before.tx))
-    return N("Этот платёж уже оплачен");
+  if (stillPaid(before)) return N("Этот платёж уже оплачен");
   if (linkedRecords().has(x.id)) return N("Эта запись уже отмечена как другой платёж");
   o.rule.occ[o.date] = {
     status: "completed",
@@ -513,7 +526,7 @@ export function notThis(o: Occurrence, x: Tx) {
 /** Skips or cancels a date: no record is made. */
 export function decide(o: Occurrence, status: "skipped" | "cancelled"): string {
   const dec = o.rule.occ[o.date] || {};
-  if (dec.status === "completed" && !o.txMissing) return N("Этот платёж уже оплачен");
+  if (dec.status === "completed" && o.tx) return N("Этот платёж уже оплачен");
   o.rule.occ[o.date] = {
     ...dec,
     status,
@@ -531,7 +544,7 @@ export function decide(o: Occurrence, status: "skipped" | "cancelled"): string {
 export function reopen(o: Occurrence): string {
   const dec = o.rule.occ[o.date];
   if (!dec?.status) return "";
-  if (dec.status === "completed" && !o.txMissing) return N("Сначала удалите запись этого платежа");
+  if (dec.status === "completed" && o.tx) return N("Сначала удалите запись этого платежа");
   const { change } = dec;
   if (change) o.rule.occ[o.date] = { change };
   else delete o.rule.occ[o.date];
@@ -547,9 +560,7 @@ export function pause(r: Rule) {
 export function resume(r: Rule) {
   if (r.status !== "paused") return;
   r.status = "active";
-  const p = r.pauses[r.pauses.length - 1];
-  if (p && !p.to) p.to = shiftDays(today, -1);
-  if (p && p.to < p.from) r.pauses.pop();
+  closePause(r);
   r.updated = today;
 }
 /** No payments after today. */
@@ -559,6 +570,7 @@ export function stop(r: Rule) {
 }
 export function archive(r: Rule, on: boolean) {
   r.status = on ? "archived" : "active";
+  if (!on) closePause(r);
   r.updated = today;
 }
 /** Deletes the rule only: records made from it stay. */

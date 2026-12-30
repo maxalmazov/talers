@@ -17,6 +17,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 11. An import is checked first (14, 63) | Merged, not released | #11 | 1.0.72 | Load a Money Manager file and a Talers copy: both load as before; then "Вернуть данные, какими они были до загрузки файла" in backup settings brings the earlier records back. Same from a connected computer |
 | 12. Instalment remainder follows the money paid (6) | Merged, not released | #12 | 1.0.72 | Open an instalment purchase with payments made, change the number of payments: "Осталось выплатить" stays equal to the debt on the account |
 | 13. Editing a rule keeps the schedule (7, 8) | Merged, not released | #13 | 1.0.72 | Change the day of a paid monthly payment with "Всё правило": nothing becomes overdue. Change the sum with "Со сегодняшнего дня": the day stays |
+| 14. Pause, archive and record reset (20, 56) | Merged, not released | #14 | 1.0.72 | Pause a rule, archive it, restore it: payments are expected again |
 
 ## Found on the way
 
@@ -25,6 +26,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 
 - `tests/pc_ui_test.py` failed once on CI (step 11: horizontal overflow of "accounts" at 80% zoom) and passed on a rerun and
   three times locally. A timing flake is likely; not changed.
+- "This and following" on a paused recurring rule starts the new rule as active. Seen while doing step 14; not changed.
 
 ## Decisions
 
