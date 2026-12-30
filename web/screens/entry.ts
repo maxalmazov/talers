@@ -498,7 +498,8 @@ export function addScreen(v) {
     const i = input(key, { ...props, readOnly: true, inputMode: "none" });
     i.dataset.sum = key;
     i.onclick = () =>
-      calcSheet(title + ", " + sym(cur), f[key], Math.min(2, digits(cur)), value => {
+      /* two digits whatever the currency shows: the sum is kept as it was typed */
+      calcSheet(title + ", " + sym(cur), f[key], 2, value => {
         f[key] = value;
         linkRate(f, key);
         late.draw();

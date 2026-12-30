@@ -50,7 +50,7 @@ with sync_playwright() as p:
     show("сколько можно потратить"); assert shown("part") == 500000 and g.evaluate(f"'limitShow' in {acc('part')}") is False
     assert g.evaluate("[...document.querySelectorAll('.credit .progress i')].map(i => i.style.width)") == ["50%"]
     # the other way of keeping it, in dollars
-    g.evaluate(f"accountSheet({acc('over')})"); g.fill("#sheet input[aria-label='Лимит']", "500"); assert "Погасить 200 $" in sheet() and "можно потратить 300 $" in sheet(), sheet(); g.click("#sheet button.main"); g.wait_for_timeout(100)
+    g.evaluate(f"accountSheet({acc('over')})"); g.fill("#sheet input[aria-label='Лимит']", "500"); assert "Погасить 200,00 $" in sheet() and "можно потратить 300,00 $" in sheet(), sheet(); g.click("#sheet button.main"); g.wait_for_timeout(100)
     assert c("over") == {"limit": 50000, "left": 30000, "debt": 20000} and worth() == 300000 - 500000 - 60000
 
     # what is counted is the user's choice

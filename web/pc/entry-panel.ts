@@ -46,7 +46,7 @@ const drafts = new Map<string, any>();
 let lastType = EXP;
 
 /** Text of an amount field to minor units: "1 250,5", "12.5*2+3"; null when it is no sum. */
-export function sumTyped(text: string, cur: string): { cents: number; worked: boolean } | null {
+export function sumTyped(text: string): { cents: number; worked: boolean } | null {
   const s = text
     .replace(/[\s ]/g, "")
     .replace(/,/g, ".")
@@ -55,11 +55,10 @@ export function sumTyped(text: string, cur: string): { cents: number; worked: bo
     .replace(/[-–—]/g, "−")
     .replace(/^=/, "");
   if (!/^\d*\.?\d+\.?([+−×÷]\d*\.?\d+\.?)*$/.test(s) || s.length > 80) return null;
-  const f = 10 ** Math.min(2, digits(cur)),
-    v = calcValue(s.replace(/(^|[+−×÷])\./g, "$10."));
+  const v = calcValue(s.replace(/(^|[+−×÷])\./g, "$10."));
   if (!isFinite(v)) return null;
   return {
-    cents: Math.round((Math.round((v + 1e-9) * f) / f) * 100),
+    cents: Math.round((v + 1e-9) * 100),
     worked: /[+−×÷]/.test(s),
   };
 }
@@ -113,7 +112,7 @@ function form(f, id: string | null, back = false, opened = false) {
     box.dataset.field = name;
     return box;
   };
-  const cents = (s: string, c: string) => sumTyped(s, c)?.cents || 0,
+  const cents = (s: string) => sumTyped(s)?.cents || 0,
     boxes: Partial<Record<"amt" | "toAmt", HTMLInputElement>> = {};
   /* the sums and the rate that were not typed follow the one that was */
   const follow = (name: "amt" | "toAmt" | "rate") => {
@@ -122,9 +121,9 @@ function form(f, id: string | null, back = false, opened = false) {
     if (name !== "rate") rates?.show(f.rate);
   };
   /* between currencies the pennies of a rate stay, whatever the currency shows */
-  const settled = (s: string, c: string) => {
+  const settled = (s: string) => {
     if (twoCurrencies(f) && typedAmount(s)) return asText(typedAmount(s));
-    const r = sumTyped(s, c);
+    const r = sumTyped(s);
     return r && r.cents ? asText(r.cents) : s;
   };
   linkRate(f, undefined, cents);
@@ -146,7 +145,7 @@ function form(f, id: string | null, back = false, opened = false) {
         title: T("Можно считать прямо здесь: 12,5*2+3"),
       });
     const hint = () => {
-      const s = sumTyped(input.value, cur);
+      const s = sumTyped(input.value);
       worked.textContent = s?.worked ? "= " + asText(s.cents) : "";
     };
     input.oninput = () => {
@@ -157,7 +156,7 @@ function form(f, id: string | null, back = false, opened = false) {
       paintInterest();
     };
     input.onblur = () => {
-      f[name] = input.value = settled(input.value, cur);
+      f[name] = input.value = settled(input.value);
       hint();
     };
     boxes[name] = input;
@@ -294,7 +293,7 @@ function form(f, id: string | null, back = false, opened = false) {
       ?.querySelector(".whose")
       .replaceChildren(
         ...[
-          interestPick(f, sumTyped(String(f.amt || ""), cur)?.cents || 0, "chip", paintInterest),
+          interestPick(f, sumTyped(String(f.amt || ""))?.cents || 0, "chip", paintInterest),
         ].filter(Boolean)
       );
   paintInterest();
@@ -327,7 +326,7 @@ function form(f, id: string | null, back = false, opened = false) {
                         loan: f.loan || undefined,
                         total: loans.some(l => l.cur !== cur)
                           ? 0
-                          : sumTyped(String(f.amt || ""), cur)?.cents || 0,
+                          : sumTyped(String(f.amt || ""))?.cents || 0,
                         date: f.date,
                         acc: f.acc,
                       }),
@@ -498,8 +497,7 @@ function form(f, id: string | null, back = false, opened = false) {
   );
   const submit = (more: boolean) => {
     for (const k of ["amt", "toAmt"] as const) {
-      const c = k === "amt" ? cur : A[f.to]?.cur || cur;
-      f[k] = settled(String(f[k] || ""), c);
+      f[k] = settled(String(f[k] || ""));
     }
     Object.values(errors).forEach(x => (x.hidden = true));
     const r = saveEntry({ ...f }, id);

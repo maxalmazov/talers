@@ -41,6 +41,8 @@ export const amountsHidden = () =>
 export const num = (k, d?) => {
   if (amountsHidden()) return "•••";
   if (typeof d !== "number") d = late.digits("BYN");
+  /* the number of digits is how round sums look: cents that are there are always shown */
+  if (d < 2 && Math.round(Math.abs(k)) % 10 ** (2 - d)) d = 2;
   const f = 10 ** d,
     v = Math.round((Math.abs(k) * f) / 100);
   return (
