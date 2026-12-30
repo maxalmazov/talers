@@ -13,6 +13,7 @@ import {
   num,
   root,
   toByn,
+  bynRate,
   today,
   shownBalance,
 } from "../core/model";
@@ -226,7 +227,10 @@ export function accountPanel(id: string) {
       facts([
         [T("Тип счёта"), typeName(a.group)],
         [T("Валюта"), cur],
-        [T("В рублях"), cur === "BYN" ? "" : "≈ " + money(toByn(shown, id))],
+        [
+          T("В рублях"),
+          cur === "BYN" ? "" : bynRate(cur) ? "≈ " + money(toByn(shown, id)) : T("без курса"),
+        ],
         [T("Пришло за месяц"), "+" + num(flow(1), digits(cur)) + " " + sym(cur)],
         [T("Ушло за месяц"), "−" + num(flow(-1), digits(cur)) + " " + sym(cur)],
         [T("Записей"), String(list.length)],

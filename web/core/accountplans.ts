@@ -1,7 +1,18 @@
 import { T } from "../i18n";
-import { A, canHaveLimit, credit, db, index, moves, today, typeOf, toByn } from "./model";
+import {
+  A,
+  canExchange,
+  canHaveLimit,
+  credit,
+  db,
+  index,
+  moves,
+  today,
+  typeOf,
+  toByn,
+} from "./model";
 import { exchange } from "./goals";
-import { checkRecord, makeRecord, type RecordInput } from "./record";
+import { NO_RATE, checkRecord, makeRecord, type RecordInput } from "./record";
 import {
   type Deposit,
   type Grace,
@@ -224,6 +235,7 @@ export function moveOwe(o: Owe, to: string): string {
   const ids = new Set([o.tx, o.closedTx, ...o.back.map(b => b.tx)].filter(Boolean)),
     list = db.tx.filter(x => ids.has(x.id));
   if (list.some(x => (x.acc === old ? x.to : x.acc) === to)) return T("Выберите два разных счёта");
+  if (A[old] && !canExchange(A[old].cur, A[to].cur)) return T(NO_RATE);
   const turn = (v: number) => (A[old] ? exchange(v, A[old].cur, A[to].cur) : v);
   for (const x of list)
     if (x.to === old) {
@@ -233,7 +245,8 @@ export function moveOwe(o: Owe, to: string): string {
       if (x.to) x.toAmt ??= x.amt;
       x.amt = turn(x.amt);
       x.acc = to;
-      x.byn = Math.round(toByn(x.amt, to));
+      /* in the same currency the value stays what it was */
+      if (A[old]?.cur !== A[to].cur) x.byn = Math.round(toByn(x.amt, to));
     }
   o.acc = to;
   /* an account made by the app itself goes away with its last record */

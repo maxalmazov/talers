@@ -1,5 +1,5 @@
 import { T } from "../i18n";
-import { db } from "../core/model";
+import { bynRate, canExchange, db, offeredRate } from "../core/model";
 import { sym } from "../core/currency";
 import { save } from "../data/storage";
 import { el, toast } from "./dom";
@@ -16,7 +16,8 @@ export interface Quote {
   /** the app's rate of one unit */
   per: number;
 }
-const worth = (c: string): number => db.rates[c] || 1;
+/* only for the direction of a quote: without a rate there is no number to show */
+const worth = (c: string): number => bynRate(c) || 1;
 export function quote(from: string, to: string): Quote {
   const foreign = from === "BYN" ? to : to === "BYN" ? from : "",
     unit = foreign || (worth(from) >= worth(to) ? from : to),
@@ -27,11 +28,12 @@ export function quote(from: string, to: string): Quote {
 const tidyRate = (v: number) => Number(v.toPrecision(6));
 export const appRate = (from: string, to: string): number => {
   const q = quote(from, to);
-  return tidyRate(q.per * q.nominal);
+  return canExchange(from, to) ? tidyRate(q.per * q.nominal) : 0;
 };
 /** A sum in the other currency by a typed rate, or by the app's exact one. */
 export function atRate(k: number, from: string, to: string, rate?: number): number {
   if (from === to) return k;
+  if (!rate && !canExchange(from, to)) return 0;
   const q = quote(from, to),
     per = rate ? rate / q.nominal : q.per;
   return Math.round(from === q.unit ? k * per : k / per);
@@ -54,7 +56,7 @@ export const sumText = (k: number) => (k ? asTyped(k / 100) : "");
 
 /** Remembers a rate for the whole app; `by` is a bank's name, "" for a rate typed by hand. */
 export function keepRate(cur: string, value: number, by = "") {
-  db.rates[cur] = Math.round(value * 1e8) / 1e8;
+  db.rates[cur] = Number(value.toPrecision(10));
   db.rateBy = { ...db.rateBy, [cur]: { by, at: Date.now() } };
   save();
 }
@@ -197,4 +199,48 @@ export function linkedSums(o: {
   });
   box.refresh();
   return box;
+}
+
+/**
+ * The rate a currency still lacks, asked for where an account in it is made; the National Bank's
+ * one is filled in. `keep` remembers it and says whether there is one now.
+ */
+export function rateNeed() {
+  const input = el("input", { inputMode: "decimal", autocomplete: "off" }),
+    label = el("small", {}),
+    box = el("label", { class: "rate-need", hidden: true }, label, input);
+  let cur = "BYN";
+  return {
+    box,
+    show(c: string) {
+      cur = c;
+      box.hidden = bynRate(c) > 0;
+      label.textContent = T("Сколько Br за 1 {cur}", { cur: c });
+      const v = offeredRate(c);
+      input.value = v ? String(Number(v.toPrecision(10))).replace(".", ",") : "";
+    },
+    keep(): boolean {
+      if (bynRate(cur)) return true;
+      const v = Number(input.value.replace(/\s/g, "").replace(",", "."));
+      if (!(v > 0 && v < 1e9)) {
+        toast(T("Введите курс валюты"));
+        input.focus();
+        return false;
+      }
+      keepRate(cur, v);
+      return true;
+    },
+  };
+}
+
+/** Says which currencies a total leaves out for want of a rate; nothing when it leaves out none. */
+export function noRateNote(curs: string[]) {
+  const list = [...new Set(curs.filter(c => !bynRate(c)))];
+  return list.length
+    ? el(
+        "small",
+        { class: "no-rate out" },
+        T("Не входит в итог, без курса: {list}", { list: list.join(", ") })
+      )
+    : null;
 }

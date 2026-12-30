@@ -246,6 +246,13 @@ files. Those files have none of these fields: on import, accounts that are still
 `"all"`. `yearBalance` gives what the account showed at the end of each of the last 365 days, in its own currency; days
 before its first record are empty, records dated ahead are left out; a swipe or the arrows go a year back or forward. The computer's account panel has the same line.
 
+## A currency without a rate (1.0.68)
+
+`bynRate` in `core/model.ts` answers 0 while a currency has no rate, and nothing treats that as 1: `toByn` and
+`exchange` give 0 (screens say "no rate" next to what a total leaves out), and no account or record in such a currency
+can be made until there is one. An exchange with a side in rubles takes its value from that side. A Money Manager file
+must give a number, so 1 for a foreign currency is read as "no rate".
+
 ## Rates typed by hand (1.0.64)
 
 `ui/rate-line.ts` has the rate of a transfer between currencies. It is said in rubles for the foreign currency (for 100 of

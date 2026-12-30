@@ -1,8 +1,20 @@
-import { linkedSums } from "../ui/rate-line";
+import { linkedSums, noRateNote } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { EXP, INC, MONTHS, TRF, WD, isLocked, ru } from "../core/util";
-import { A, C, S, aname, cname, db, money, today, worthOf, shownBalance } from "../core/model";
+import {
+  A,
+  C,
+  S,
+  aname,
+  bynRate,
+  cname,
+  db,
+  money,
+  today,
+  worthOf,
+  shownBalance,
+} from "../core/model";
 import { catsOf } from "../core/categories";
 import {
   type DayRule,
@@ -1044,7 +1056,7 @@ function summaryCard() {
         .map(([c, k]) => money(k, c))
         .join(" + ") || "—",
     toByn = (m: Record<string, number>) =>
-      Object.entries(m).reduce((s, [c, k]) => s + k * (db.rates[c] || 1), 0),
+      Object.entries(m).reduce((s, [c, k]) => s + k * bynRate(c), 0),
     net = toByn(t.income) - toByn(t.expense);
   const go = (status: string, range: number) => () => {
     S.payView = "agenda";
@@ -1089,6 +1101,7 @@ function summaryCard() {
         ] as [string, string][]
       ).map(([k, x]) => el("tr", {}, el("td", {}, k), el("td", {}, x)))
     ),
+    noRateNote(Object.keys({ ...t.income, ...t.expense })),
     el(
       "small",
       { class: "plan-note" },
@@ -1389,7 +1402,7 @@ function rulesView(v: HTMLElement) {
         sort === "name"
           ? a.name.localeCompare(b.name)
           : sort === "amount"
-            ? b.amount * (db.rates[A[b.acc]?.cur] || 1) - a.amount * (db.rates[A[a.acc]?.cur] || 1)
+            ? b.amount * bynRate(A[b.acc]?.cur) - a.amount * bynRate(A[a.acc]?.cur)
             : (na?.when || "9999").localeCompare(nb?.when || "9999")
       );
   v.append(
@@ -1486,7 +1499,7 @@ function forecastView(v: HTMLElement) {
     fc = forecast(to),
     accs = db.accounts.filter(a => !a.gone && !a.excluded),
     totalByn = fc.days.map((_, i) =>
-      accs.reduce((s, a) => s + worthOf(a, fc.balance[a.id]?.[i]) * (db.rates[a.cur] || 1), 0)
+      accs.reduce((s, a) => s + worthOf(a, fc.balance[a.id]?.[i]) * bynRate(a.cur), 0)
     );
   const custom = el("input", {
     type: "date",
@@ -1527,6 +1540,7 @@ function forecastView(v: HTMLElement) {
         )
       ),
       days === -1 ? custom : null,
+      noRateNote(accs.map(a => a.cur)),
       (() => {
         const c = el("canvas"),
           box = el("div", { class: "box", style: "height:220px" }, c);

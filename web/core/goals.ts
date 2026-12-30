@@ -1,6 +1,6 @@
 import { N } from "../i18n";
 import { uid } from "./util";
-import { A, balances, db, today, ownBalance } from "./model";
+import { A, balances, bynRate, canExchange, db, today, ownBalance } from "./model";
 import {
   type Goal,
   type GoalMove,
@@ -50,7 +50,11 @@ export const goalById = (id: string): Goal | undefined => goals().find(g => g.id
 
 /** An amount in one currency in another, through the rates to the ruble used everywhere else. */
 export const exchange = (amount: number, from: string, to: string): number =>
-  from === to ? amount : Math.round((amount * (db.rates[from] || 1)) / (db.rates[to] || 1));
+  from === to
+    ? amount
+    : canExchange(from, to)
+      ? Math.round((amount * bynRate(from)) / bynRate(to))
+      : 0;
 
 const live = (id: string) => !!A[id] && !A[id].gone;
 /** The accounts of a goal: the chosen ones and any other that still holds money for it. */

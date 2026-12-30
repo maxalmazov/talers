@@ -1,7 +1,7 @@
 import { late, provide } from "../late";
 import { LOCALE, N, T } from "../i18n";
 import { ru } from "../core/util";
-import { A, S, aname, balances, db, money, today } from "../core/model";
+import { A, S, aname, balances, bynRate, canExchange, db, money, today } from "../core/model";
 import {
   type Goal,
   type GoalMove,
@@ -27,6 +27,7 @@ import {
 } from "../core/goals";
 import { heldOn, movesTotal } from "../core/goalcalc";
 import { card, closeSheet, confirmBox, el, section, select, sheet, toast } from "../ui/dom";
+import { noRateNote } from "../ui/rate-line";
 import { accSelect } from "../ui/widgets";
 import { save } from "../data/storage";
 
@@ -224,7 +225,15 @@ function accountsCard(g: Goal, accs: string[], bal: Record<string, number>) {
             "b",
             {},
             money(mine, cur),
-            cur === g.cur ? null : el("small", {}, " ≈ " + money(exchange(mine, cur, g.cur), g.cur))
+            cur === g.cur
+              ? null
+              : el(
+                  "small",
+                  {},
+                  canExchange(cur, g.cur)
+                    ? " ≈ " + money(exchange(mine, cur, g.cur), g.cur)
+                    : " · " + T("без курса")
+                )
           )
         ),
         el(
@@ -258,15 +267,17 @@ function accountsCard(g: Goal, accs: string[], bal: Record<string, number>) {
             : T("Счёт этой цели удалён. Выберите другой счёт или отвяжите цель в настройках цели.")
         )
       : null,
-    other.length
+    noRateNote(other.length ? [g.cur, ...other] : []),
+    other.some(c => canExchange(c, g.cur))
       ? el(
           "small",
           { class: "plan-note" },
           T("Пересчитано по текущему курсу: {rates}. Когда курс меняется, меняется и сумма цели.", {
             rates: other
+              .filter(c => canExchange(c, g.cur))
               .map(c => {
                 /* the dearer currency first: "1 USD = 3", not "1 BYN = 0.33" */
-                const r = (db.rates[c] || 1) / (db.rates[g.cur] || 1),
+                const r = bynRate(c) / bynRate(g.cur),
                   [a, b] = r < 1 ? [g.cur, c] : [c, g.cur];
                 return (
                   "1 " +
@@ -557,7 +568,9 @@ function moveForm(g: Goal, sign: 1 | -1, old?: GoalMove) {
     whole.hidden = !(isFinite(max) && max > 0);
     same.textContent =
       cur !== g.cur && k > 0
-        ? "≈ " + money(exchange(k, cur, g.cur), g.cur) + " " + T("в цели")
+        ? canExchange(cur, g.cur)
+          ? "≈ " + money(exchange(k, cur, g.cur), g.cur) + " " + T("в цели")
+          : T("без курса — в цель не входит")
         : "";
   };
   amount.oninput = tell;

@@ -256,7 +256,7 @@ export function ratesCard() {
                           type: "button",
                           class: "rate-option",
                           onclick: () => {
-                            keepRate(c, Math.round(val * 1e6) / 1e6, n);
+                            keepRate(c, val, n);
                             closePop();
                             late.draw();
                           },

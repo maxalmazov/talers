@@ -1,10 +1,23 @@
 import { atRate, rateLine, rateOf, sumText } from "../ui/rate-line";
 import { alike, mergeRecord } from "../core/merge";
-import { makeRecord } from "../core/record";
+import { NO_RATE, bynOf, makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, structuredCopy, uid } from "../core/util";
-import { A, C, S, aname, db, hasKids, index, money, root, toByn, today } from "../core/model";
+import {
+  A,
+  C,
+  S,
+  aname,
+  db,
+  hasKids,
+  index,
+  money,
+  root,
+  toByn,
+  today,
+  bynRate,
+} from "../core/model";
 import { catName, emoji, ordered } from "../core/categories";
 import {
   during,
@@ -22,7 +35,7 @@ import { accSelect, askDelete } from "../ui/widgets";
 import { noteField } from "../ui/notes";
 import { calcSheet } from "../ui/calc";
 import { descField } from "../ui/details";
-import { digits, sym } from "../core/currency";
+import { currencySheet, digits, sym } from "../core/currency";
 import { save } from "../data/storage";
 import { keepRecord } from "../data/sync";
 
@@ -327,6 +340,8 @@ export interface EntryResult {
   /** what is wrong, translated, and the field it is about */
   error?: string;
   field?: "amt" | "toAmt" | "cat" | "to";
+  /** the currency whose rate is missing */
+  noRate?: string;
   record?: Tx;
   /** changed differently on another device: both versions are kept to choose from */
   clash?: boolean;
@@ -360,6 +375,19 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
       error: T("Досрочная часть должна быть больше нуля и не больше платежа"),
       field: "amt",
     };
+  /* the same sum in the same currency keeps the value it had on its day; a value that was taken
+     from the other side of an exchange follows that side */
+  const from = A[f.acc].cur,
+    keep =
+      !!was &&
+      Math.abs(was.amt) === amt &&
+      A[was.acc]?.cur === from &&
+      !(f.type === TRF && !bynRate(from) && bynRate(A[f.to].cur) && was.toAmt !== toAmt);
+  if (
+    !keep &&
+    bynOf({ type: f.type, date: f.date, acc: f.acc, amt, to: f.to, toAmt }) === undefined
+  )
+    return { error: T(NO_RATE), field: "amt", noRate: from };
   const x: any = makeRecord(
     {
       type: f.type,
@@ -378,8 +406,6 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
     was ? was.id : uid(),
     was ? was.t : Date.now()
   );
-  /* the same sum in the same currency keeps the value it had on its day */
-  if (was && was.amt === amt && A[was.acc]?.cur === A[f.acc].cur) x.byn = was.byn;
   if (was) {
     if (was.mark) x.mark = true;
     if (was.unread) x.unread = true;
@@ -388,6 +414,7 @@ export function saveEntry(f, id?: string | null, hold = false): EntryResult {
     x.amt = -amt;
     x.byn = -x.byn;
   }
+  if (keep) x.byn = was.byn;
   let put: Tx | undefined = x,
     clash = false;
   if (was && !alike(old, f.base ?? old)) {
@@ -550,6 +577,7 @@ export function addScreen(v) {
   const submit = again => {
     const editing = !!S.edit,
       r = saveEntry(f, S.edit);
+    if (r.noRate) currencySheet(r.noRate);
     if (r.error) return toast(r.error);
     const x = r.record;
     if (!r.clash && x)

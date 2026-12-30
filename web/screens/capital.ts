@@ -15,6 +15,7 @@ import {
 } from "../core/model";
 import { pbounds, pkey } from "../core/period";
 import { card, closeSheet, el, select, sheet, switchRow } from "../ui/dom";
+import { noRateNote } from "../ui/rate-line";
 import { save } from "../data/storage";
 
 provide({
@@ -74,6 +75,7 @@ export function capitalCard(live, b) {
       )
     ),
     el("div", { class: "big" }, money(total(() => true))),
+    noRateNote(list.filter(a => b[a.id]).map(a => a.cur)),
     el(
       "div",
       { class: "cols" },

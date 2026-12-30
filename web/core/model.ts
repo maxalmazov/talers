@@ -129,7 +129,17 @@ export function creditSide(a: Account, raw?: number): string {
   const limit = T("лимит {sum}", { sum: money(c.limit, a.cur) });
   return c.debt > 0 ? T("погасить {sum}", { sum: money(c.debt, a.cur) }) + " · " + limit : limit;
 }
-export const toByn = (v, a) => v * (db.rates[A[a].cur] || 1);
+/** Rubles for one unit of a currency; 0 while no rate is known: that is never taken for one. */
+export const bynRate = (cur: string): number =>
+  !cur || cur === "BYN" ? 1 : db.rates[cur] > 0 ? db.rates[cur] : 0;
+/** Whether a sum in one currency can be said in another. */
+export const canExchange = (from: string, to: string): boolean =>
+  from === to || (bynRate(from) > 0 && bynRate(to) > 0);
+/** The National Bank's rate as last loaded, for a currency that has one; else 0. */
+export const offeredRate = (cur: string): number =>
+  (db.rc?.nbrb?.[cur.toLowerCase()] || 0) / (cur === "RUB" ? 100 : 1);
+/** An account's sum in rubles; 0 without a rate, so that totals leave it out (and say so). */
+export const toByn = (v, a) => v * bynRate(A[a].cur);
 /* State */
 export const today = iso(new Date());
 export const S: AppState = {

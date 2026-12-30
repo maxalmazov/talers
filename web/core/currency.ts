@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T, allForms } from "../i18n";
-import { db } from "./model";
+import { db, offeredRate } from "./model";
 import { card, closeSheet, confirmBox, el, select, sheet, toast } from "../ui/dom";
 
 provide({
@@ -69,7 +69,7 @@ export function currencySheet(code, after?) {
         : el("input", {
             placeholder: T("Сколько Br за 1 единицу"),
             inputMode: "decimal",
-            value: code && db.rates[code] ? String(db.rates[code]) : "",
+            value: code ? String(db.rates[code] || offeredRate(code) || "") : "",
           });
   sheet(
     code ? curName(code) : T("Новая валюта"),
@@ -166,7 +166,10 @@ export function currencySelect(start = "BYN", on?: (c: string) => void) {
       val => {
         if (val === "+") {
           make(box.cur);
-          currencySheet(null, id => make(id));
+          currencySheet(null, id => {
+            make(id);
+            on?.(id);
+          });
         } else {
           box.cur = val;
           on?.(val);

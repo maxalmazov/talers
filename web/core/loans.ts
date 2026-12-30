@@ -1,6 +1,6 @@
 import { N } from "../i18n";
 import { TRF, EXP, uid } from "./util";
-import { A, balances, db, root, today, ownBalance } from "./model";
+import { A, balances, bynRate, db, root, today, ownBalance } from "./model";
 import {
   type Extra,
   type Installment,
@@ -243,7 +243,7 @@ function contractRows(l: Loan): Installment[] {
 /** A transfer in the loan's currency: what reached the account, or its value at today's rate. */
 export function paidIn(l: Loan, x: Tx): number {
   if (l.acc && A[l.acc] && A[l.acc].cur === l.cur) return x.toAmt ?? x.amt;
-  return Math.round(x.byn / ((db.rates[l.cur] || 1) as number));
+  return bynRate(l.cur) ? Math.round(x.byn / bynRate(l.cur)) : 0;
 }
 /** The loan's own period: from the start to a month and a half after its last payment. */
 export const during = (l: Loan, date: string) =>
@@ -421,7 +421,9 @@ export function interestLoans(cat: string | undefined, all: Loan[] = loans()): L
 export const interestIn = (l: Loan, x: Pick<Tx, "acc" | "amt" | "byn">): number =>
   A[x.acc] && A[x.acc].cur === l.cur
     ? x.amt
-    : Math.round(x.byn / ((db.rates[l.cur] || 1) as number));
+    : bynRate(l.cur)
+      ? Math.round(x.byn / bynRate(l.cur))
+      : 0;
 
 /** The schedule's row a date belongs to: the current plan's, before its start the contract's. */
 type Rows = Map<string, { dates: string[]; plan: Map<string, Installment>; base: Installment[] }>;
