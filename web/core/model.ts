@@ -143,7 +143,8 @@ export const offeredRate = (cur: string): number =>
 /** An account's sum in rubles; 0 without a rate, so that totals leave it out (and say so). */
 export const toByn = (v, a) => v * bynRate(A[a].cur);
 /* State */
-export const today = iso(new Date());
+/** The day it is now; refreshDay() moves it on while the app stays open. */
+export let today = iso(new Date());
 export const S: AppState = {
   tab: "home",
   open: "",
@@ -166,6 +167,26 @@ export const S: AppState = {
   form: { type: EXP },
   edit: null,
 };
+/**
+ * True when the day has changed. A period that ran to the old day follows it; one the person chose
+ * stays where it is.
+ */
+export function refreshDay(): boolean {
+  const was = today,
+    now = iso(new Date());
+  if (was === now) return false;
+  today = now;
+  if (S.anchor === was) S.anchor = now;
+  if (S.to === was) {
+    if (S.from === was.slice(0, 8) + "01") S.from = now.slice(0, 8) + "01";
+    S.to = now;
+  }
+  return true;
+}
+/** A form that got today's date by itself follows the day. */
+export function followDay(f: Record<string, any>) {
+  if (f.dateAuto) f.date = today;
+}
 export function group(list, key) {
   const m = new Map();
   for (const x of list) {

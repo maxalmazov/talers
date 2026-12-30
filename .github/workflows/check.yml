@@ -64,6 +64,8 @@ jobs:
         run: python3 tests/transfer_sum_test.py
       - name: "cents are kept"
         run: python3 tests/cents_test.py
+      - name: "the day changes while the app is open"
+        run: python3 tests/today_test.py
       - name: "savings goals and loans: calculations"
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"

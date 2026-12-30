@@ -1,7 +1,7 @@
 import { late, provide } from "./late";
 import { T } from "./i18n";
 import { $, EXP, MONTHS, isLocked, native, ru, whenUnlocked } from "./core/util";
-import { S, amountsHidden, db, index, setDb, splitParents } from "./core/model";
+import { S, amountsHidden, db, index, setDb, splitParents, refreshDay } from "./core/model";
 import { pkey, range, shiftAnchor, startDay } from "./core/period";
 import { closePop, closeSheet, icon, slideIn, toast } from "./ui/dom";
 import { applyTheme } from "./ui/theme";
@@ -363,9 +363,24 @@ function start() {
   late.syncReminders();
   if (window.PC) late.computerReminder();
 }
+/* midnight passed while the app was open, or before it was looked at again */
+function newDay() {
+  if (!db || isLocked() || !refreshDay()) return;
+  dispatchEvent(new Event("newday"));
+  /* what is being typed in the settings and the chat is not drawn over */
+  if (S.tab !== "settings" && S.tab !== "chat") draw();
+  late.syncReminders();
+  if (window.PC) late.computerReminder();
+}
+setInterval(newDay, 30_000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") newDay();
+});
+addEventListener("focus", newDay);
 /* what was put off while the app was locked */
 function catchUp() {
   if (!db) return;
+  newDay();
   syncNow();
   save();
   late.syncReminders();
