@@ -26,6 +26,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 20. First debt and first instalment (34, 35) | Merged, not released | #20 | 1.0.72 | With one account, add a debt: "Счёт долга" → "＋ Создать счёт", what was typed stays. "Счета": a card with a limit has "Рассрочки" |
 | 21. Deposit, purchase, empty account list (19, 21, 22) | Merged, not released | #21 | 1.0.72 | A deposit opened months ago offers interest for every month. After a clean install a planned purchase saves. Delete all accounts: "＋" says to add one first |
 | 22. Windows keep what was typed (24, 74) | Merged, not released | #22 | 1.0.72 | Fill a window or the record form and press Back, tap beside it, swipe it down: it asks. With a PIN, leave the app for more than a minute and return: after the PIN the window and its text are there |
+| 23. Android screen recreation (23, 25) | Merged, not released | #23 | 1.0.72 | Start a record, change the system font size or kill the app in recent apps, return: the form is there (after the PIN). Save a copy of the data, choose a folder: the file is not empty |
 
 ## Found on the way
 
@@ -49,3 +50,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   CHANGELOG.md stay in Russian.
 - Step 10: photos are not pruned while a file put aside exists, since it may name photos the restored records do not.
   A full or records reset removes those files and pruning resumes.
+- Step 23: `density` is not in `configChanges`: the android-23 jar the APK is built with has no such value (aapt
+  rejects the name and a number). A change of the display size still builds the screen anew; the record form comes
+  back from its draft, other open windows do not.

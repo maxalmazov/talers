@@ -46,7 +46,6 @@ public class MainActivity extends Activity {
     private static boolean open;
     String pending = "";
     byte[] imported;
-    private byte[] outgoing;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -358,7 +357,11 @@ public class MainActivity extends Activity {
 
     /** Asks where to put a file, then writes it. */
     void save(String name, byte[] bytes) {
-        outgoing = bytes;
+        try { Outgoing.keep(getCacheDir(), bytes); }
+        catch (java.io.IOException e) {
+            Toast.makeText(this, "⚠ " + Outgoing.failed(bridge.lang()), Toast.LENGTH_LONG).show();
+            return;
+        }
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("application/octet-stream");
@@ -369,7 +372,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         ownScreenUntil = 0;
-        if (result != RESULT_OK) return;
+        if (result != RESULT_OK) {
+            if (req == CREATE) Outgoing.drop(getCacheDir());
+            return;
+        }
         if (req == RECOVER) {
             unlocked();
             js("window.onRecover()");
@@ -389,22 +395,45 @@ public class MainActivity extends Activity {
             return;
         }
         Uri uri = data.getData();
+        if (req == CREATE) {
+            write(uri);
+            return;
+        }
         try {
-            if (req == CREATE) {
-                if (outgoing == null) return;
-                OutputStream o = getContentResolver().openOutputStream(uri, "wt");
-                o.write(outgoing);
-                o.close();
-                Toast.makeText(this, "✓", Toast.LENGTH_SHORT).show();
-                web.evaluateJavascript("window.onSaved && window.onSaved()", null);
-                return;
-            }
             load(Io.readAll(getContentResolver().openInputStream(uri), Io.IMPORT_MAX));
         } catch (Io.TooBig e) {
             js("window.onImportTooBig()");
         } catch (Exception e) {
             Toast.makeText(this, "⚠ " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /** Writes the kept file to the chosen place; an empty or half-written document is not left there. */
+    private void write(Uri uri) {
+        boolean opened = false;
+        try {
+            byte[] bytes = Outgoing.take(getCacheDir());
+            OutputStream o = getContentResolver().openOutputStream(uri, "wt");
+            opened = true;
+            try { o.write(bytes); }
+            finally { o.close(); }
+            Toast.makeText(this, "✓", Toast.LENGTH_SHORT).show();
+            web.evaluateJavascript("window.onSaved && window.onSaved()", null);
+        } catch (Exception e) {
+            try {
+                // a file chosen to be replaced and not touched yet stays
+                if (opened || empty(uri)) android.provider.DocumentsContract.deleteDocument(getContentResolver(), uri);
+            } catch (Exception ignored) { }
+            Toast.makeText(this, "⚠ " + Outgoing.failed(bridge.lang()), Toast.LENGTH_LONG).show();
+        } finally {
+            Outgoing.drop(getCacheDir());
+        }
+    }
+
+    private boolean empty(Uri uri) throws java.io.IOException {
+        java.io.InputStream in = getContentResolver().openInputStream(uri);
+        try { return in.read() < 0; }
+        finally { in.close(); }
     }
 
     @Override
