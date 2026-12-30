@@ -21,6 +21,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 15. One balance "now" (13) | Merged, not released | #15 | 1.0.72 | With a record dated later and an overdue payment, home, "Счета" and the forecast column "Сейчас" show the same sum; the two are told in a line below |
 | 16. A loan knows about the payment made (12, part) | Merged, not released | #16 | 1.0.72 | Record a loan payment a few days early or on the day: it leaves "По счетам, кредитам и долгам"; a missed month shows as overdue |
 | 17. Loans in the forecast, the total and the reminders (12) | Merged, not released | #17 | 1.0.72 | With an unpaid loan payment ahead: the forecast and "Итого по плану" go down by it, a reminder comes the day before |
+| 18. Deleting a category or an account (15, 54) | Merged, not released | #18 | 1.0.72 | Delete a category used by a loan or a recurring payment: the window lists it and the payment then writes into the new category |
 
 ## Found on the way
 

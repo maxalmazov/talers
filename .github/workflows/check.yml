@@ -84,6 +84,8 @@ jobs:
         run: python3 tests/loan_due_test.py
       - name: Loan payments in the forecast, the total and the reminders
         run: python3 tests/loan_forecast_test.py
+      - name: Deleting a category or an account
+        run: python3 tests/delete_refs_test.py
       - name: "savings goals and loans: calculations"
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"

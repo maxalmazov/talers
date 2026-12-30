@@ -82,6 +82,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
 - `tests/loan_due_test.py`: Payments shows which loan payments were made, made in part, or missed.
 - `tests/loan_forecast_test.py`: unpaid loan payments are in the forecast, the planned total and the reminders, once.
+- `tests/delete_refs_test.py`: deleting a category moves every link to it; deleting an account tells the net worth change.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.

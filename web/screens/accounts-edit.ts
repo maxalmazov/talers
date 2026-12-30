@@ -7,6 +7,7 @@ import {
   db,
   index,
   money,
+  toByn,
   shownBalance,
   worthOf,
   creditSide,
@@ -148,6 +149,11 @@ const allTypes = (): string[] => [
 export const typeHead = g =>
   el("div", { class: "type-head" }, el("b", {}, typeName(g)), el("small", {}, typeInfo(g)));
 export const counted = a => !a.gone && !a.excluded;
+/* deleting an account with money changes the net worth: by how much, said before */
+function worthChange(a: Account): string {
+  const by = a.excluded ? 0 : -Math.round(toByn(worthOf(a, balances()[a.id]), a.id));
+  return by ? "\n" + T("Капитал изменится на {sum}", { sum: (by > 0 ? "+" : "") + money(by) }) : "";
+}
 export function accountSheet(a) {
   let group = typeOf(a.group),
     hidden = !!a.hidden,
@@ -329,7 +335,7 @@ export function accountSheet(a) {
       {
         class: "sec out",
         onclick: () =>
-          confirmBox(T("Переместить в удалённые?") + "\n" + a.name, () => {
+          confirmBox(T("Переместить в удалённые?") + "\n" + a.name + worthChange(a), () => {
             a.gone = true;
             if (S.acc === a.id) S.acc = "";
             save();
