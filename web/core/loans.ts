@@ -84,6 +84,8 @@ export interface Loan {
   earlyStrategy?: Strategy;
   /** "by": the payment is due by the payment day, any day of the period counts; default "day": on that day */
   due?: "day" | "by";
+  /** days before a payment to remind of it; 1 when absent, -1: never */
+  remind?: number;
   /** repaid and put away: the last day of the loan and when it was closed */
   closed?: { date: string; at: string };
 }
@@ -367,8 +369,10 @@ export interface PaidInstallment {
 export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallment[] {
   const mine = book.by.get(l.id) || [];
   if (!mine.length) return [];
-  const ds = contractDates(l),
-    base = contractRows(l),
+  const ds = contractDates(l);
+  /* a loan whose terms give no schedule, as from a damaged copy */
+  if (!ds.length) return [];
+  const base = contractRows(l),
     plan = loanState(l, balances(), book).plan,
     planned = new Map((plan?.rows || []).map(r => [r.date, r.principal])),
     buckets = ds.map(() => [] as LoanPayment[]),
@@ -400,6 +404,50 @@ export function paidSchedule(l: Loan, book: LoanBook = loanBook()): PaidInstallm
     out.push({ n: k + 1, date: ds[k], planned: want, paid, early, payments: pays, status });
   }
   return out;
+}
+
+/** One payment of a loan in a period, with what the records say about it. */
+export interface LoanRow {
+  loan: Loan;
+  date: string;
+  /** what is still to pay (all of the payment when it is done, to show it), in the loan's currency */
+  sum: number;
+  /** the principal in `sum` */
+  principal: number;
+  state: "paid" | "short" | "missed" | "due";
+}
+/** The payments of the loans still being repaid that fall in [from, to], by date. */
+export function loanRows(from: string, to: string, book: LoanBook = loanBook()): LoanRow[] {
+  const out: LoanRow[] = [];
+  for (const loan of openLoans()) {
+    const plan = new Map(
+        (loanState(loan, balances(), book).plan?.rows || []).map(r => [r.date, r] as const)
+      ),
+      facts = new Map(paidSchedule(loan, book).map(r => [r.date, r] as const));
+    for (const date of new Set([...plan.keys(), ...facts.keys()])) {
+      if (date < from || date > to) continue;
+      const row = plan.get(date),
+        fact = facts.get(date),
+        state: LoanRow["state"] =
+          fact?.status === "ok" || fact?.status === "more"
+            ? "paid"
+            : fact?.status === "less"
+              ? "short"
+              : fact?.status === "missed"
+                ? "missed"
+                : "due",
+        short = state === "short" ? fact!.planned - fact!.paid : 0,
+        sum = short || (row?.total ?? fact!.planned);
+      out.push({
+        loan,
+        date,
+        sum,
+        principal: short || Math.min(sum, row?.principal ?? fact!.planned),
+        state,
+      });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** The last contract payment of a closed loan: the last one due by then or paid at all. */
@@ -923,6 +971,7 @@ export interface LoanInput {
   cat: string;
   earlyStrategy?: Strategy;
   due?: "day" | "by";
+  remind?: number;
 }
 
 /** What is wrong with a loan as typed, as texts to translate. */

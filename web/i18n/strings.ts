@@ -3254,10 +3254,10 @@ export const DICT: Record<string, [string, string]> = {
     "To pay on accounts, loans and debts",
     "Унесці па рахунках, крэдытах і даўгах",
   ],
-  "Рассрочки, льготный период и свои долги входят, если известно, с какого счёта вы платите; кредиты не входят.":
+  "Рассрочки, льготный период и свои долги входят, если известно, с какого счёта вы платите. Платежи по кредитам берутся со счёта прошлого платежа.":
     [
-      "Instalments, the grace period and your own debts are included when the account you pay from is known; loans are not.",
-      "Растэрміноўкі, ільготны перыяд і свае даўгі ўваходзяць, калі вядома, з якога рахунку вы плаціце; крэдыты не ўваходзяць.",
+      "Instalments, the grace period and your own debts are included when the account you pay from is known. Loan payments are taken from the account of the last payment.",
+      "Растэрміноўкі, ільготны перыяд і свае даўгі ўваходзяць, калі вядома, з якога рахунку вы плаціце. Плацяжы па крэдытах бяруцца з рахунку мінулага плацяжу.",
     ],
   /* accounts: what a limit shows */
   "лимит {sum}": ["limit {sum}", "ліміт {sum}"],

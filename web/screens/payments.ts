@@ -7,7 +7,6 @@ import {
   C,
   S,
   aname,
-  balances,
   bynRate,
   cname,
   db,
@@ -51,19 +50,14 @@ import {
   resume,
   rules,
   pendingNote,
+  type LoanDue,
+  loanDues,
+  settledByLoan,
   splitRule,
   stop,
   expectedTotals,
   updateRule,
 } from "../core/recurring";
-import {
-  type Loan,
-  type LoanBook,
-  loanBook,
-  loanState,
-  openLoans,
-  paidSchedule,
-} from "../core/loans";
 import { card, closeSheet, confirmBox, el, notify, section, select, sheet, toast } from "../ui/dom";
 import { accSelect, catSelect } from "../ui/widgets";
 import type { DueItem } from "./account-plans";
@@ -1050,12 +1044,14 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
 
 /* ---------- views ---------- */
 function summaryCard() {
-  const planned = expectedDays(shiftDays(today, 30)),
+  const loans = loanDues(today, shiftDays(today, 30)),
+    settled = settledByLoan(loans),
+    planned = expectedDays(shiftDays(today, 30)),
     upTo = (d: string) => planned.filter(x => !x.late && x.date <= d).length,
     late_ = planned.filter(x => x.late).length,
     od = overdue().filter(o => passes(o)),
     in30 = occurrences(today, shiftDays(today, 30)).filter(
-      o => passes(o) && ["due", "upcoming"].includes(o.status)
+      o => passes(o) && !settled.has(o.key) && ["due", "upcoming"].includes(o.status)
     ),
     in7 = in30.filter(o => o.when <= shiftDays(today, 7)),
     now = in30.filter(o => o.when === today),
@@ -1066,7 +1062,15 @@ function summaryCard() {
         .join(" + ") || "—",
     toByn = (m: Record<string, number>) =>
       Object.entries(m).reduce((s, [c, k]) => s + k * bynRate(c), 0),
-    net = toByn(t.income) - toByn(t.expense);
+    f = filter(),
+    /* loan payments not made yet, unless an expense in the totals is that same payment */
+    toLoans =
+      f.types.includes(EXP) && !f.acc && !f.cat && !f.rule
+        ? loans
+            .filter(d => d.state !== "paid" && d.by?.type !== EXP)
+            .reduce((s, d) => s + d.sum * bynRate(d.loan.cur), 0)
+        : 0,
+    net = toByn(t.income) - toByn(t.expense) - toLoans;
   const go = (status: string, range: number) => () => {
     S.payView = "agenda";
     S.payRange = range;
@@ -1121,55 +1125,45 @@ function summaryCard() {
   );
 }
 
-/** What is expected of one loan in a period. The records say which contract payments were made: a paid
- *  one is done, a short or missed one is overdue once its date has passed. */
-function loanDays(l: Loan, from: string, to: string, book: LoanBook): DueItem[] {
-  const plan = new Map(
-      (loanState(l, balances(), book).plan?.rows || []).map(r => [r.date, r] as const)
-    ),
-    facts = new Map(paidSchedule(l, book).map(r => [r.date, r] as const)),
-    out: DueItem[] = [];
-  for (const date of new Set([...plan.keys(), ...facts.keys()])) {
-    if (date < from || date > to) continue;
-    const row = plan.get(date),
-      fact = facts.get(date),
-      done = fact?.status === "ok" || fact?.status === "more",
-      short = fact?.status === "less",
-      missed = fact?.status === "missed";
-    if (!row && !fact) continue;
-    const sum = short ? fact.planned - fact.paid : (row?.total ?? fact!.planned);
-    out.push({
-      id: l.id,
-      date,
-      name: l.name,
-      text: "−" + money(sum, l.cur),
-      sum,
-      cur: l.cur,
-      income: false,
-      done,
-      late: missed || (short && date < today),
-      icon: done ? "✓" : "🏦",
-      hint: done
-        ? T("Внесён")
-        : short
-          ? T("Внесено частично, осталось")
-          : missed
-            ? T("Платежа нет в записях")
-            : T("По графику кредита"),
-      open: done
-        ? () => ((S.tab = "loans"), (S.loan = l.id), late.draw())
-        : () => payLoan({ id: l.id, date }),
-    });
-  }
-  return out;
+/** A loan payment as a row. The records say which contract payments were made: a paid one is done, a
+ *  short or missed one is overdue once its date has passed. */
+function loanItem(d: LoanDue): DueItem {
+  const l = d.loan,
+    done = d.state === "paid";
+  return {
+    id: l.id,
+    date: d.date,
+    name: l.name,
+    text: "−" + money(d.sum, l.cur),
+    sum: d.sum,
+    cur: l.cur,
+    income: false,
+    done,
+    late: d.state === "missed" || (d.state === "short" && d.date < today),
+    icon: done ? "✓" : "🏦",
+    hint: done
+      ? T("Внесён")
+      : d.state === "short"
+        ? T("Внесено частично, осталось")
+        : d.state === "missed"
+          ? T("Платежа нет в записях")
+          : T("По графику кредита"),
+    open: done
+      ? () => ((S.tab = "loans"), (S.loan = l.id), late.draw())
+      : () => payLoan({ id: l.id, date: d.date }),
+  };
 }
 
 /** Payments by the schedules of loans, instalments, grace periods, deposits and debts in a period:
- *  shown in the calendar, but paid as records. */
+ *  shown in the calendar, but paid as records. A loan payment that a recurring payment stands for
+ *  is shown as that one. */
 export function plannedDays(from: string, to: string) {
-  const out: DueItem[] = late.dueItems(from, to),
-    book = loanBook();
-  for (const l of openLoans()) out.push(...loanDays(l, from, to, book));
+  const out: DueItem[] = [
+    ...late.dueItems(from, to),
+    ...loanDues(from || "1900-01-01", to)
+      .filter(d => !d.by)
+      .map(loanItem),
+  ];
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -1660,7 +1654,7 @@ function forecastView(v: HTMLElement) {
         ) +
           " " +
           T(
-            "Рассрочки, льготный период и свои долги входят, если известно, с какого счёта вы платите; кредиты не входят."
+            "Рассрочки, льготный период и свои долги входят, если известно, с какого счёта вы платите. Платежи по кредитам берутся со счёта прошлого платежа."
           )
       )
     )
@@ -1794,7 +1788,10 @@ export function computerReminder() {
   const due = [...overdue(), ...occurrences(today, today).filter(o => o.status === "due")].filter(
     o => o.rule.remind.length
   );
-  const n = due.length + late.dueItems("", today).length;
+  const n =
+    due.length +
+    late.dueItems("", today).length +
+    loanDues(today, today).filter(d => !d.by && d.state !== "paid" && d.loan.remind !== -1).length;
   if (n) notify(T("Платежи на сегодня и просроченные: {n}. Откройте «Платежи».", { n }));
 }
 provide({

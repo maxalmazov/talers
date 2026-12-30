@@ -81,6 +81,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
 - `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
 - `tests/loan_due_test.py`: Payments shows which loan payments were made, made in part, or missed.
+- `tests/loan_forecast_test.py`: unpaid loan payments are in the forecast, the planned total and the reminders, once.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
@@ -457,6 +458,10 @@ paid shown or hidden), rules (sorting, active/paused/archived), forecast. Loan s
 **Balance now**: `balances()` in `core/model.ts` counts records up to today, and every screen, the computer and the
 assistant take "now" from it. Records dated later and overdue payments are told in a line under the balance
 (`pendingNote`).
+
+**Loans** (`loanDues` in `core/recurring.ts`): payments not made yet are in the forecast (taken from the account of the
+last payment), the planned total and the reminders (`remind` of the loan, a day before by default). A recurring payment
+linked to the loan, or a transfer to its account, stands for the loan payment within 15 days, so it counts once.
 
 **Forecast**: balances of records up to today, plus records dated later, plus expected payments (overdue ones counted
 today) per day to 7/30/90 days or a date; transfers move money between accounts and never change the total. Accounts
