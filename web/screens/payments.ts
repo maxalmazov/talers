@@ -7,6 +7,7 @@ import {
   C,
   S,
   aname,
+  balances,
   bynRate,
   cname,
   db,
@@ -55,7 +56,14 @@ import {
   expectedTotals,
   updateRule,
 } from "../core/recurring";
-import { loanState, openLoans } from "../core/loans";
+import {
+  type Loan,
+  type LoanBook,
+  loanBook,
+  loanState,
+  openLoans,
+  paidSchedule,
+} from "../core/loans";
 import { card, closeSheet, confirmBox, el, notify, section, select, sheet, toast } from "../ui/dom";
 import { accSelect, catSelect } from "../ui/widgets";
 import type { DueItem } from "./account-plans";
@@ -1042,7 +1050,7 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
 
 /* ---------- views ---------- */
 function summaryCard() {
-  const planned = plannedDays("", shiftDays(today, 30)).filter(x => x.late || x.date >= today),
+  const planned = expectedDays(shiftDays(today, 30)),
     upTo = (d: string) => planned.filter(x => !x.late && x.date <= d).length,
     late_ = planned.filter(x => x.late).length,
     od = overdue().filter(o => passes(o)),
@@ -1113,28 +1121,61 @@ function summaryCard() {
   );
 }
 
+/** What is expected of one loan in a period. The records say which contract payments were made: a paid
+ *  one is done, a short or missed one is overdue once its date has passed. */
+function loanDays(l: Loan, from: string, to: string, book: LoanBook): DueItem[] {
+  const plan = new Map(
+      (loanState(l, balances(), book).plan?.rows || []).map(r => [r.date, r] as const)
+    ),
+    facts = new Map(paidSchedule(l, book).map(r => [r.date, r] as const)),
+    out: DueItem[] = [];
+  for (const date of new Set([...plan.keys(), ...facts.keys()])) {
+    if (date < from || date > to) continue;
+    const row = plan.get(date),
+      fact = facts.get(date),
+      done = fact?.status === "ok" || fact?.status === "more",
+      short = fact?.status === "less",
+      missed = fact?.status === "missed";
+    if (!row && !fact) continue;
+    const sum = short ? fact.planned - fact.paid : (row?.total ?? fact!.planned);
+    out.push({
+      id: l.id,
+      date,
+      name: l.name,
+      text: "−" + money(sum, l.cur),
+      sum,
+      cur: l.cur,
+      income: false,
+      done,
+      late: missed || (short && date < today),
+      icon: done ? "✓" : "🏦",
+      hint: done
+        ? T("Внесён")
+        : short
+          ? T("Внесено частично, осталось")
+          : missed
+            ? T("Платежа нет в записях")
+            : T("По графику кредита"),
+      open: done
+        ? () => ((S.tab = "loans"), (S.loan = l.id), late.draw())
+        : () => payLoan({ id: l.id, date }),
+    });
+  }
+  return out;
+}
+
 /** Payments by the schedules of loans, instalments, grace periods, deposits and debts in a period:
  *  shown in the calendar, but paid as records. */
-function plannedDays(from: string, to: string) {
-  const out: DueItem[] = late.dueItems(from, to);
-  for (const l of openLoans())
-    for (const r of loanState(l).plan?.rows || [])
-      if (r.date >= from && r.date <= to)
-        out.push({
-          id: l.id,
-          date: r.date,
-          name: l.name,
-          text: "−" + money(r.total, l.cur),
-          sum: r.total,
-          cur: l.cur,
-          income: false,
-          late: false,
-          icon: "🏦",
-          hint: T("По графику кредита"),
-          open: () => payLoan({ id: l.id, date: r.date }),
-        });
+export function plannedDays(from: string, to: string) {
+  const out: DueItem[] = late.dueItems(from, to),
+    book = loanBook();
+  for (const l of openLoans()) out.push(...loanDays(l, from, to, book));
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/** Still to be paid: overdue, or from today on. */
+const expectedDays = (to: string) =>
+  plannedDays("", to).filter(x => !x.done && (x.late || x.date >= today));
 
 const plannedRow = (x: DueItem, when = false) =>
   el(
@@ -1156,7 +1197,7 @@ const plannedRow = (x: DueItem, when = false) =>
         (when ? ru(x.date) + " · " : "") +
           (x.late ? T("просрочен") + " · " : "") +
           x.hint +
-          (when ? "" : " · " + T("нажмите, чтобы внести"))
+          (when || x.done ? "" : " · " + T("нажмите, чтобы внести"))
       )
     )
   );
@@ -1351,7 +1392,7 @@ function agendaView(v: HTMLElement) {
       )
     )
   );
-  const planned = plannedDays("", shiftDays(today, range)).filter(x => x.late || x.date >= today);
+  const planned = expectedDays(shiftDays(today, range));
   if (planned.length)
     v.append(
       card(

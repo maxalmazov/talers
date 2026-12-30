@@ -19,14 +19,16 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 13. Editing a rule keeps the schedule (7, 8) | Merged, not released | #13 | 1.0.72 | Change the day of a paid monthly payment with "Всё правило": nothing becomes overdue. Change the sum with "Со сегодняшнего дня": the day stays |
 | 14. Pause, archive and record reset (20, 56) | Merged, not released | #14 | 1.0.72 | Pause a rule, archive it, restore it: payments are expected again |
 | 15. One balance "now" (13) | Merged, not released | #15 | 1.0.72 | With a record dated later and an overdue payment, home, "Счета" and the forecast column "Сейчас" show the same sum; the two are told in a line below |
+| 16. A loan knows about the payment made (12, part) | Merged, not released | #16 | 1.0.72 | Record a loan payment a few days early or on the day: it leaves "По счетам, кредитам и долгам"; a missed month shows as overdue |
 
 ## Found on the way
 
 - Branches cannot be deleted on GitHub from the environment the fixes are made in (403). Merged branches and the probe
   `probe/workflow-access` remain; the owner can delete them or enable "Automatically delete head branches".
 
-- `tests/pc_ui_test.py` failed once on CI (step 11: horizontal overflow of "accounts" at 80% zoom) and passed on a rerun and
-  three times locally. A timing flake is likely; not changed.
+- `tests/pc_ui_test.py` now and then finds a horizontal overflow of "accounts" (at 80 % and 125 % zoom, and under load at
+  1920 px), on CI and locally, from step 11 on; it passes on a rerun. It reads the layout 60 ms after opening the page, so
+  a timing flake is likely; not changed.
 - "This and following" on a paused recurring rule starts the new rule as active. Seen while doing step 14; not changed.
 
 ## Decisions
