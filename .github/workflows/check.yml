@@ -111,3 +111,4 @@ jobs:
       - run: KEYSTORE=ci.jks KEYSTORE_PASS=ci-only ./build.sh
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: out/*.apk }
+# access probe
