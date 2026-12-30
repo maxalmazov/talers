@@ -1121,6 +1121,8 @@ function payOwe(o: Owe, back: () => void) {
         tx = w.id;
       }
       o.back.push({ id: uid(), date: x.date, sum: x.sum, ...(tx ? { tx } : {}) });
+      /* notes what the record holds, for a later correction of it */
+      owes();
       return "";
     },
   });
@@ -1222,6 +1224,18 @@ export function oweSheet(o: Owe) {
             again();
           })
     ),
+    o.closed
+      ? button("sec", T("Отменить прощение"), () =>
+          confirmBox(T("Вернуть прощённый долг?"), () => {
+            db.tx = db.tx.filter(x => x.id !== o.closedTx);
+            delete o.closed;
+            delete o.closedTx;
+            delete o.archived;
+            stored();
+            again();
+          })
+        )
+      : null,
     button("sec out", T("Удалить"), () =>
       confirmBox(T("Удалить долг «{name}» из списка? Записи останутся.", { name: o.who }), () => {
         db.owes = owes().filter(x => x !== o);

@@ -1,5 +1,5 @@
 import { T } from "../i18n";
-import { INC, TRF } from "./util";
+import { ADJ, INC, TRF } from "./util";
 import {
   A,
   canExchange,
@@ -189,6 +189,16 @@ export function noteGain(a: Account) {
 
 /* ---------- debts between people ---------- */
 
+/** A part paid back: `sum` in the debt's currency. */
+export interface OweBack {
+  id: string;
+  date: string;
+  sum: number;
+  tx?: string;
+  /** what the record moved on the other side when `sum` was noted, and in which currency */
+  paid?: number;
+  paidCur?: string;
+}
 export interface Owe {
   id: string;
   who: string;
@@ -206,7 +216,7 @@ export interface Owe {
   /** the record it began with */
   tx?: string;
   /** what was paid back: by a record, or just noted */
-  back: { id: string; date: string; sum: number; tx?: string }[];
+  back: OweBack[];
   /** forgiven or settled some other way */
   closed?: string;
   /** when it was put into the archive, once nothing was left */
@@ -214,22 +224,44 @@ export interface Owe {
   /** the correction that took the rest off the account then */
   closedTx?: string;
 }
+/** The other side of a record of a debt than the debt account: its sum and account. */
+const otherSide = (x: Tx, acc?: string): [number, string] =>
+  !!acc && x.acc === acc && x.to ? [x.toAmt ?? x.amt, x.to] : [x.amt, x.acc];
+/* what the record holds now, to scale the noted sum by if it is corrected later */
+function notePaid(o: Owe, b: OweBack, x: Tx) {
+  const [paid, acc] = otherSide(x, o.acc);
+  b.paid = paid;
+  b.paidCur = A[acc]?.cur;
+}
 export function owes(): Owe[] {
   if (!Array.isArray(db.owes)) db.owes = [];
-  for (const o of db.owes) if (!Array.isArray(o.back)) o.back = [];
+  let byId: Map<string, Tx> | undefined;
+  for (const o of db.owes as Owe[]) {
+    if (!Array.isArray(o.back)) o.back = [];
+    for (const b of o.back) {
+      const x = b.tx && !b.paid ? (byId ||= recordsById()).get(b.tx) : undefined;
+      if (x) notePaid(o, b, x);
+    }
+  }
   return db.owes;
 }
-export function oweBack(o: Owe): { id: string; date: string; sum: number; tx?: string }[] {
-  const by = new Map(db.tx.map(x => [x.id, x]));
+/* a corrected record in another currency than the debt changes it at the rate of the repayment */
+function corrected(o: Owe, b: OweBack, x: Tx): number {
+  const [paid, acc] = otherSide(x, o.acc),
+    cur = A[acc]?.cur;
+  if (cur === o.cur) return paid;
+  return b.paid && cur === b.paidCur ? Math.round((b.sum * paid) / b.paid) : b.sum;
+}
+export function oweBack(o: Owe): OweBack[] {
+  const by = recordsById();
   return o.back.flatMap(b => {
     if (!b.tx) return [b];
     const x = by.get(b.tx);
     if (!x) return [];
-    /* the record may have been corrected; in another currency the sum noted then stays */
-    const same = !!o.acc && A[o.acc]?.cur === o.cur;
-    return [
-      { ...b, date: x.date, sum: !same ? b.sum : x.to === o.acc ? (x.toAmt ?? x.amt) : x.amt },
-    ];
+    /* the record may have been corrected: on an account in the debt's currency it says itself */
+    const same = !!o.acc && A[o.acc]?.cur === o.cur,
+      sum = !same ? corrected(o, b, x) : x.to === o.acc ? (x.toAmt ?? x.amt) : x.amt;
+    return [{ ...b, date: x.date, sum }];
   });
 }
 export const oweLeft = (o: Owe): number =>
@@ -252,6 +284,9 @@ export function moveOwe(o: Owe, to: string): string {
     list = db.tx.filter(x => ids.has(x.id));
   if (list.some(x => (x.acc === old ? x.to : x.acc) === to)) return T("Выберите два разных счёта");
   if (A[old] && !canExchange(A[old].cur, A[to].cur)) return T(NO_RATE);
+  /* what was paid back, and what is left, as the debt itself has it before anything is converted */
+  const sums = new Map(oweBack(o).map(b => [b.id, b.sum])),
+    rest = Math.max(0, o.sum - [...sums.values()].reduce((a, v) => a + v, 0));
   const turn = (v: number) => (A[old] ? exchange(v, A[old].cur, A[to].cur) : v);
   for (const x of list)
     if (x.to === old) {
@@ -265,6 +300,26 @@ export function moveOwe(o: Owe, to: string): string {
       if (A[old]?.cur !== A[to].cur) x.byn = Math.round(toByn(x.amt, to));
     }
   o.acc = to;
+  const byId = new Map(list.map(x => [x.id, x]));
+  /* on an account in the debt's currency the records say the debt: exactly, whatever the rate */
+  const exact = (id: string | undefined, sum: number) => {
+    const x = id ? byId.get(id) : undefined;
+    if (!x || A[to].cur !== o.cur) return;
+    if (x.to === to) x.toAmt = sum;
+    else {
+      x.amt = x.type === ADJ ? Math.sign(x.amt) * sum : sum;
+      if (A[old]?.cur !== A[to].cur) x.byn = Math.round(toByn(x.amt, to));
+    }
+  };
+  exact(o.tx, o.sum);
+  exact(o.closedTx, rest);
+  for (const b of o.back) {
+    const x = b.tx ? byId.get(b.tx) : undefined;
+    if (!x) continue;
+    b.sum = sums.get(b.id)!;
+    exact(b.tx, b.sum);
+    notePaid(o, b, x);
+  }
   /* an account made by the app itself goes away with its last record */
   const a = A[old];
   if (

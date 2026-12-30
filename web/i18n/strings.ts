@@ -2024,6 +2024,8 @@ export const DICT: Record<string, [string, string]> = {
     "Усё гэта пяройдзе ў выбраную катэгорыю, нічога не выдаляецца.",
   ],
   "Капитал изменится на {sum}": ["Net worth will change by {sum}", "Капітал зменіцца на {sum}"],
+  "Отменить прощение": ["Undo forgiving", "Скасаваць дараванне"],
+  "Вернуть прощённый долг?": ["Bring the forgiven debt back?", "Вярнуць дараваны доўг?"],
   "Записи на будущие даты: {sum}": ["Records dated later: {sum}", "Запісы на будучыя даты: {sum}"],
   "Просроченные платежи: {sum}": ["Overdue payments: {sum}", "Пратэрмінаваныя плацяжы: {sum}"],
   "Всё правило": ["The whole rule", "Усё правіла"],
