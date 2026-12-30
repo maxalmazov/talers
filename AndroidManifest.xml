@@ -9,7 +9,9 @@
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <application android:label="Talers" android:icon="@mipmap/icon" android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-    <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale|density|locale|layoutDirection|screenLayout|smallestScreenSize">
+    <!-- no "density": the build's android.jar (API 23) does not know it; the record form comes back
+         from its draft when a change of the display size builds the screen anew -->
+    <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|fontScale|locale|layoutDirection|screenLayout|smallestScreenSize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <provider android:name=".PhotoProvider" android:authorities="by.finance.app.photos" android:exported="false" android:grantUriPermissions="true"/>

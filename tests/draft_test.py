@@ -1,5 +1,6 @@
 """The record form outlives the page (Android may build the screen anew) and comes back only after the
 PIN; the file being saved is kept on disk. Run: python3 tests/draft_test.py"""
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -59,7 +60,8 @@ with tempfile.TemporaryDirectory() as tmp:
     sources = [str(ROOT / "src/by/finance/app" / n) for n in ("Outgoing.java", "Io.java")]
     subprocess.run(["javac", "-nowarn", "-encoding", "utf-8", "-d", tmp, *sources, str(ROOT / "tests/jvm/OutgoingTest.java")], check=True)
     subprocess.run(["java", "-Dfile.encoding=UTF-8", "-cp", tmp, "by.finance.app.OutgoingTest", tmp], check=True)
-assert 'android:configChanges="' in (ROOT / "AndroidManifest.xml").read_text()
-for change in "fontScale density locale layoutDirection screenLayout smallestScreenSize".split():
-    assert change in (ROOT / "AndroidManifest.xml").read_text(), change
+manifest = (ROOT / "AndroidManifest.xml").read_text()
+handled = re.search(r'android:configChanges="([^"]+)"', manifest).group(1).split("|")
+for name in "fontScale locale layoutDirection screenLayout smallestScreenSize".split():
+    assert name in handled, name
 print("the form and the file outlive the screen: ok")

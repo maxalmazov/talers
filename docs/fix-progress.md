@@ -50,3 +50,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   CHANGELOG.md stay in Russian.
 - Step 10: photos are not pruned while a file put aside exists, since it may name photos the restored records do not.
   A full or records reset removes those files and pruning resumes.
+- Step 23: `density` is not in `configChanges`: the android-23 jar the APK is built with has no such value (aapt
+  rejects the name and a number). A change of the display size still builds the screen anew; the record form comes
+  back from its draft, other open windows do not.
