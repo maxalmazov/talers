@@ -1,5 +1,5 @@
 import { late, provide } from "../late";
-import { $, iso, native, uid } from "../core/util";
+import { $, iso, native, uid, isLocked } from "../core/util";
 import { S, db, index } from "../core/model";
 import { type Clash, alike, canonical, graft, merge3, mergeRecord } from "../core/merge";
 import { ensureCurrencies } from "../core/currency";
@@ -231,7 +231,7 @@ export function takeChanges(now = false): boolean {
 }
 /** The Android shell calls this when the app is opened or left, a timer while a computer is on. */
 export function syncNow() {
-  if (!db) return;
+  if (!db || isLocked()) return;
   if (native?.dbSend) return void pull();
   if (!native?.dbSince || !revision) return;
   takeChanges();
@@ -412,6 +412,7 @@ let last = 0;
 export function startSync() {
   if (!native?.dbRev) return;
   const tick = () => {
+    if (!db || isLocked()) return;
     const now = Date.now(),
       hidden = document.visibilityState === "hidden";
     if (now - last < (hidden ? HIDDEN : EVERY) - 100) return;

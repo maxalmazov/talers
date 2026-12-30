@@ -9,8 +9,15 @@ window.Store = (() => {
   s ??= { db: null, old: window.__OLD || "", base: false, oldDone: false, sql: "" };
   const put = () => (window.name = JSON.stringify(s));
   const log = (window.__log = []);
+  /* as Bridge.java: nothing is read, changed or sent out while the PIN is awaited */
+  const shut = () => !!s.pin && !s.open;
   return {
+    look() {
+      const meta = s.db?.meta || {};
+      return JSON.stringify(Object.fromEntries(["dark", "black", "style", "styles", "ui"].filter(k => meta[k]).map(k => [k, meta[k]])));
+    },
     dbLoad() {
+      if (shut()) return "ERROR";
       const d = s.db;
       if (!d || !Object.keys(d.meta).length) return "";
       return JSON.stringify({
@@ -24,7 +31,7 @@ window.Store = (() => {
       });
     },
     dbWrite(text) {
-      if (window.__failWrite) return "";
+      if (window.__failWrite || shut()) return "";
       const c = JSON.parse(text);
       /* the same rule as FinanceDb.write: a change made on data that is not current is refused */
       if (s.db && Object.keys(s.db.meta).length && c.base !== (s.rev || 1))
@@ -47,6 +54,7 @@ window.Store = (() => {
     },
     /* always the whole database: the short answer is tested with the real one in sync_test.py */
     dbSince(rev) {
+      if (shut()) return "";
       if (rev === this.dbRev()) return JSON.stringify({ rev: s.rev || 1 });
       const all = this.dbLoad();
       return all ? JSON.stringify({ ...JSON.parse(all), full: true }) : '{"empty":true}';
@@ -59,7 +67,7 @@ window.Store = (() => {
       window.onPc(JSON.parse(this.pcStatus()).url, "123456");
     },
     pcStatus() {
-      if (!s.pc) return "";
+      if (!s.pc || shut()) return "";
       const plain = "http://192.168.0.5:8080";
       return JSON.stringify(
         s.pcSecure
@@ -124,7 +132,9 @@ window.Store = (() => {
     fetchRates() {},
     openUrl() {},
     pickFile() {},
-    exportFile() {},
+    exportFile(name) {
+      if (!shut()) (window.__files ??= []).push(name);
+    },
     pending() {
       return "";
     },
@@ -203,6 +213,7 @@ window.Store = (() => {
       put();
     },
     remindersSet(json) {
+      if (shut()) return "locked";
       window.__reminders = JSON.parse(json);
       return "";
     },
@@ -211,6 +222,7 @@ window.Store = (() => {
       return !!window.__notificationsOn;
     },
     driveStage(j, o, withMmbak) {
+      if (shut()) return "locked";
       if (window.__stageError) return window.__stageError;
       window.__staged = [JSON.parse(j).tx.length, withMmbak];
       return "";

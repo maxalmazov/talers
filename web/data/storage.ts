@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { EXP, INC, native, uid } from "../core/util";
+import { EXP, INC, isLocked, native, uid } from "../core/util";
 import { db, setDb } from "../core/model";
 import { canonical } from "../core/merge";
 import { confirmBox, notify } from "../ui/dom";
@@ -199,6 +199,8 @@ export function readStored() {
 export function persist(): boolean {
   if (storageBroken) return false;
   cloudDirty = true;
+  /* refused while locked; what differs from the database is written after the PIN */
+  if (isLocked()) return false;
   if (native?.dbSend) {
     late.sendChanges();
     return true;

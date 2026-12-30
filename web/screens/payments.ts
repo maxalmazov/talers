@@ -1,7 +1,7 @@
 import { linkedSums } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { EXP, INC, MONTHS, TRF, WD, ru } from "../core/util";
+import { EXP, INC, MONTHS, TRF, WD, isLocked, ru } from "../core/util";
 import { A, C, S, aname, cname, db, money, today, worthOf, shownBalance } from "../core/model";
 import { catsOf } from "../core/categories";
 import {
@@ -88,7 +88,7 @@ const signed = (o: Occurrence) =>
 /** Hands the reminders of the coming weeks to Android; the computer has none of its own. */
 export function syncReminders() {
   const n = window.Store;
-  if (!n?.remindersSet) return;
+  if (!n?.remindersSet || isLocked() || !db) return;
   const why = n.remindersSet(JSON.stringify(reminders()));
   if (why) console.warn("reminders", why);
 }

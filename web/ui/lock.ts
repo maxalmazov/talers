@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { $, native } from "../core/util";
+import { $, native, runWaiting } from "../core/util";
 import { card, closePop, closeSheet, el, section, switchRow, toast } from "./dom";
 
 provide({
@@ -39,9 +39,15 @@ export function closeLock() {
   $("lock").replaceChildren();
   $("lock").dataset.mode = "";
 }
+/* the PIN, a finger or the phone's own lock was right: what waited for it runs */
+function entered() {
+  closeLock();
+  runWaiting();
+  dispatchEvent(new Event("unlocked"));
+}
 /* after unlocking, a computer connection that is still on takes the screen again */
 export const unlocked = () => {
-  closeLock();
+  entered();
   window.pcResume?.();
 };
 /* full-screen keypad; done gets four digits and returns a message to stay, or nothing */
@@ -166,7 +172,7 @@ export function newPin(mode = "new") {
             return;
           }
           native.lockSet(second);
-          closeLock();
+          entered();
           late.draw();
           toast(T("Вход по PIN-коду включён"));
         },

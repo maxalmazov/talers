@@ -58,7 +58,8 @@ Keep the keystore: an update must be signed with the same key as the installed a
     npm test
 
 - `tests/release_test.mjs`: the signing key stays away from npm; actions are pinned.
-- `tests/lock_test.py`: nothing outside the lock can be reached or read, also when the data is damaged.
+- `tests/lock_test.py`: nothing outside the lock can be reached or read, also when the data is damaged, and
+  `Bridge.java` refuses the data while locked (on the JVM, `tests/jvm/bridge/`).
 - `tests/test_app.py`: the app in a browser with `tests/stub.js` for the Java bridge; `FinanceDb.java` also runs for
   real on the JVM (`tests/jvm/`). Includes the migration check, Drive staging failures and the window functions the
   Android shell calls.
@@ -109,6 +110,9 @@ package name `by.finance.app` and the SHA-1 of your signing key.
 `BiometricPrompt` (Android 9+; `stubs/` only lets the old android.jar compile it). A forgotten PIN is reset after confirming the phone's screen lock. The database itself is not encrypted.
 The lock screen is up before the records are read, and while it is up everything else on the page is `inert` and hidden:
 no focus, no touches, nothing for a screen reader.
+Java does not rely on that: until the PIN `Bridge.java` refuses every call of the phone's page that reads, changes or
+sends out data, and the page reads the records only after the PIN. A connected computer has a bridge instance of its
+own, so "Lock now" on the phone does not stop it.
 
 ## Working from a computer (v34, reworked in v56)
 

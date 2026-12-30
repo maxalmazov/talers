@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Bridge bridge;
     /** Waiting for the PIN. */
-    boolean locked;
+    volatile boolean locked;
     /** Until when a screen the app opened itself (camera, file dialog) does not lock it. */
     private long ownScreenUntil;
     private long leftAt;
@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
                         return;
                     }
                 }
-                server = new WebServer(new PcApi(this, bridge), address, 8080, 8443, tls);
+                server = new WebServer(new PcApi(this, new Bridge(this, true)), address, 8080, 8443, tls);
             }
         } catch (Exception ignored) { }
         if (server == null) {

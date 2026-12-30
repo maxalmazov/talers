@@ -1,7 +1,7 @@
 import { late, provide } from "./late";
 import { T } from "./i18n";
-import { $, EXP, MONTHS, native, ru } from "./core/util";
-import { S, amountsHidden, db, index, splitParents } from "./core/model";
+import { $, EXP, MONTHS, isLocked, native, ru, whenUnlocked } from "./core/util";
+import { S, amountsHidden, db, index, setDb, splitParents } from "./core/model";
 import { pkey, range, shiftAnchor, startDay } from "./core/period";
 import { closePop, closeSheet, icon, slideIn, toast } from "./ui/dom";
 import { applyTheme } from "./ui/theme";
@@ -18,7 +18,8 @@ import { chartName, toggleFav } from "./screens/stats-catalog";
 import { canPeriod, periodSheet, statsScreen } from "./screens/stats";
 import { LAYOUTS, settings } from "./screens/settings";
 import { chatScreen } from "./screens/chat";
-import { closeLock, lockState, showLock } from "./ui/lock";
+import { closeLock, showLock } from "./ui/lock";
+import { syncNow } from "./data/sync";
 import { navBar } from "./ui/nav";
 
 provide({
@@ -328,30 +329,55 @@ export function goBack() {
   return true;
 }
 window.goBack = goBack; // the Android shell calls this on the Back button
-/* the lock comes first: it must be up even when the records cannot be read or drawn */
-{
-  const s = lockState();
-  if (s && s.locked) showLock(true);
+/* The lock screen takes the colors of the records' settings before the records may be read. */
+function dressLock() {
+  try {
+    const look = JSON.parse(native.look?.() || "{}"),
+      d: any = {};
+    for (const k in look) d[k] = JSON.parse(look[k]);
+    setDb(d);
+    applyTheme();
+  } catch {
+    // the lock in the default colors
+  }
+  setDb(undefined);
 }
-load();
-db.budgets ??= {};
-db.favs ??= ["donut", "flow", "balance"];
-db.custom ??= [];
-index();
-if (splitParents()) save();
-index();
-ensureCurrencies();
-save();
-adoptDetails();
-/* photos no record refers to any more; never when the records could not be read */
-if (native && native.prunePhotos && !storageBroken && !legacyJson)
-  native.prunePhotos(JSON.stringify(db.tx.flatMap(x => x.photos || [])));
-applyTheme();
-draw();
-window.pcResume?.();
-/* reminders of recurring payments: notifications on the phone, a notice on the computer */
-late.syncReminders();
-if (window.PC) late.computerReminder();
+function start() {
+  load();
+  db.budgets ??= {};
+  db.favs ??= ["donut", "flow", "balance"];
+  db.custom ??= [];
+  index();
+  if (splitParents()) save();
+  index();
+  ensureCurrencies();
+  save();
+  adoptDetails();
+  /* photos no record refers to any more; never when the records could not be read */
+  if (native && native.prunePhotos && !storageBroken && !legacyJson)
+    native.prunePhotos(JSON.stringify(db.tx.flatMap(x => x.photos || [])));
+  applyTheme();
+  draw();
+  window.pcResume?.();
+  /* reminders of recurring payments: notifications on the phone, a notice on the computer */
+  late.syncReminders();
+  if (window.PC) late.computerReminder();
+}
+/* what was put off while the app was locked */
+function catchUp() {
+  if (!db) return;
+  syncNow();
+  save();
+  late.syncReminders();
+}
+/* the lock comes first: it must be up even when the records cannot be read or drawn */
+if (isLocked()) {
+  dressLock();
+  showLock(true);
+}
+addEventListener("unlocked", catchUp);
+/* the records are read after the PIN */
+whenUnlocked(start);
 /* a value axis would give the hidden amounts away */
 Chart.register({
   id: "hideAmounts",

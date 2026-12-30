@@ -10,6 +10,16 @@ export const INC = 0,
 export const $ = id => document.getElementById(id);
 /** The Java side (types/bridge.d.ts); undefined in a plain browser. */
 export const native: Store | undefined = window.Store;
+/** Waiting for the PIN: until then Java refuses to read, change or send out the data. */
+export const isLocked = (): boolean =>
+  !!native?.lockStatus && !!JSON.parse(native.lockStatus() || "{}").locked;
+const queue: (() => void)[] = [];
+/** Runs now, or after the PIN when the app is locked. */
+export function whenUnlocked(f: () => void) {
+  if (isLocked()) queue.push(f);
+  else f();
+}
+export const runWaiting = () => queue.splice(0).forEach(f => f());
 /** The message of anything thrown. */
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 export const cents = v => Math.round(parseFloat(v || 0) * 100);
