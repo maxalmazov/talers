@@ -40,19 +40,24 @@ Java reads it (`Claude.java`).
 
     KEYSTORE_PASS=... ./build.sh        # out/Talers_v1.0.57.apk
 
+`build.sh` keeps the key out of the environment of `npm ci` and of the bundler, then `sign.sh` signs.
+`build.sh unsigned` stops before signing and needs no key.
+
 **Releases** are made on GitHub (`.github/workflows/release.yml`): raise `version` in `package.json` (`npm version --no-git-tag-version 1.0.58`),
 add its section to `CHANGELOG.md`, push, then push the tag `v1.0.58` or press Run workflow on the "release" action. It runs
-every check, builds, signs with the key from the secrets `KEYSTORE_B64` and `KEYSTORE_PASS`, makes sure that it is the
-key of the earlier versions and publishes the APK with its SHA-256. 1.0.57 is version code 10057 for Android.
+every check, then three jobs: one builds the unsigned APK with npm and no secrets, one signs it with the key from the
+secrets `KEYSTORE_B64` and `KEYSTORE_PASS` without npm and makes sure that it is the key of the earlier versions, one
+publishes the APK with its SHA-256. Actions are pinned to commits. 1.0.57 is version code 10057 for Android.
 
 Keep the keystore: an update must be signed with the same key as the installed app.
 
 ## Test
 
-    pip install playwright && playwright install chromium
+    pip install playwright==1.63.0 && playwright install chromium
     apt-get install libandroid-json-java libxerial-sqlite-jdbc-java libslf4j-java
     npm test
 
+- `tests/release_test.mjs`: the signing key stays away from npm; actions are pinned.
 - `tests/test_app.py`: the app in a browser with `tests/stub.js` for the Java bridge; `FinanceDb.java` also runs for
   real on the JVM (`tests/jvm/`). Includes the migration check, Drive staging failures and the window functions the
   Android shell calls.
