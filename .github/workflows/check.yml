@@ -72,6 +72,8 @@ jobs:
         run: python3 tests/damaged_test.py
       - name: An import is checked first
         run: python3 tests/import_test.py
+      - name: What is left of an instalment purchase
+        run: python3 tests/instalment_test.py
       - name: "savings goals and loans: calculations"
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"

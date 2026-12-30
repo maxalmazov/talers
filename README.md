@@ -76,6 +76,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
+- `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
@@ -233,7 +234,8 @@ Dates and sums are pure functions in `core/accountcalc.ts`; `core/accountplans.t
 
 - **Instalments** (`parts`, accounts with a limit): a payment is the sum divided by the months, rounded down, the last one
   takes the rest; or the bank's own payment. `paid` maps a payment's number to the id of its record, or to `""` when it was
-  marked without one. Delete the record and the payment is due again.
+  marked without one. Delete the record and the payment is due again. What is left is the purchase less
+  the sums of those records (`sums` keeps the sum of a payment marked without one), shared by the payments not made yet.
 - **Grace period** (`grace`): the debt of each closed statement less what has come in since, due so many days later or by
   a day of a month. Instalment purchases are left out, they have dates of their own. A payment marked without a record
   counts as if the balance knew of it, so the sum can be too big, never too small for that reason.
