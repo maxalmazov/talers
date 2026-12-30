@@ -20,6 +20,9 @@ interface Store {
   oldData(): string;
   oldSave(s: string): boolean;
   oldDataDone(): void;
+  /** puts data that cannot be read aside; an empty database then takes writes */
+  dbSetAside(): boolean;
+  saveDamaged(): boolean;
   setSql(s: string): void;
   pending(): string;
   hasBase(): boolean;

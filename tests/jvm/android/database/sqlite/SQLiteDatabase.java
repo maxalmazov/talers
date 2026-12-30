@@ -32,6 +32,7 @@ public class SQLiteDatabase {
             };
         } catch (SQLException e) { throw new RuntimeException(e); }
     }
+    public boolean isOpen() { try { return !c.isClosed(); } catch (SQLException e) { throw new RuntimeException(e); } }
     public void close() { try { c.close(); } catch (SQLException e) { throw new RuntimeException(e); } }
     public void beginTransaction() { ok = false; try { c.setAutoCommit(false); } catch (SQLException e) { throw new RuntimeException(e); } }
     public void setTransactionSuccessful() { ok = true; }

@@ -62,7 +62,17 @@ public class BridgeTest {
         Fakes.reached.clear();
         ok(phone.dbLoad().contains("tx") && phone.dbWrite("{}").contains("ok"), "read and write after the PIN");
         phone.exportFile("a.json", "{}");
-        ok(Fakes.reached.equals(Arrays.asList("load", "write", "save")), "after the PIN: " + Fakes.reached);
+        ok(Fakes.reached.equals(Arrays.asList("broken", "load", "broken", "write", "written", "save")), "after the PIN: " + Fakes.reached);
+        // damaged data is neither read nor written, and a file put aside keeps every photo
+        FinanceDb.damaged = FinanceDb.aside = true;
+        Fakes.reached.clear();
+        ok(phone.dbLoad().equals("DAMAGED") && phone.dbWrite("{}").equals("") && phone.dbSince("1").equals(""), "damaged");
+        phone.prunePhotos("[]");
+        ok(Fakes.reached.equals(Arrays.asList("broken", "broken", "broken", "hasDamaged")), "while damaged: " + Fakes.reached);
+        FinanceDb.damaged = FinanceDb.aside = false;
+        Fakes.reached.clear();
+        phone.prunePhotos("[]");
+        ok(Fakes.reached.equals(Arrays.asList("hasDamaged", "keepOnly")), "pruning: " + Fakes.reached);
         System.out.println("bridge: " + refused + " methods refused while locked: ok");
     }
 }

@@ -69,15 +69,19 @@ final class Bridge {
 
     @JavascriptInterface public String dbLoad() {
         if (shut()) return "ERROR";
+        if (FinanceDb.broken(app)) return "DAMAGED";
         try { return db().load(); }
         catch (Exception e) { return "ERROR"; }
     }
 
     /** FinanceDb.write's answer, or "" when saving failed. */
     @JavascriptInterface public String dbWrite(String delta) {
-        if (shut()) return "";
-        try { return db().write(delta); }
-        catch (Exception e) { return ""; }
+        if (shut() || FinanceDb.broken(app)) return "";
+        try {
+            String answer = db().write(delta);
+            if (answer.contains("\"ok\":true")) FinanceDb.written(app);
+            return answer;
+        } catch (Exception e) { return ""; }
     }
 
     /** The database's current revision, as text: JavaScript gets no long from Java. */
@@ -87,9 +91,33 @@ final class Bridge {
 
     /** What changed after a revision; "" when it cannot be read. */
     @JavascriptInterface public String dbSince(String rev) {
-        if (shut()) return "";
+        if (shut() || FinanceDb.broken(app)) return "";
         try { return db().since(Long.parseLong(rev)); }
         catch (Exception e) { return ""; }
+    }
+
+    /**
+     * The user chose to go on without data that cannot be read: it is put aside, data.json of old
+     * versions too, and an empty database takes writes. False when that failed.
+     */
+    @JavascriptInterface public boolean dbSetAside() {
+        if (shut()) return false;
+        try {
+            if (oldFile().exists() && !oldFile().renameTo(oldDamaged())) return false;
+            FinanceDb.startAnew(app);
+            return true;
+        } catch (RuntimeException e) { return false; }
+    }
+
+    /** Offers to save the file put aside, so that it can be sent to be looked at. */
+    @JavascriptInterface public boolean saveDamaged() {
+        if (shut()) return false;
+        File f = FinanceDb.damagedFile(app);
+        if (f == null) f = oldDamaged().exists() ? oldDamaged() : oldFile();
+        try {
+            app.save("talers-damaged.db", Io.readAll(new FileInputStream(f)));
+            return true;
+        } catch (IOException e) { return false; }
     }
 
     @JavascriptInterface public void dbReset() {
@@ -113,6 +141,8 @@ final class Bridge {
         File dir = app.getFilesDir();
         for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "base.mmbak", "base.mmbak.tmp", "base.tmp"})
             new File(dir, n).delete();
+        oldDamaged().delete();
+        FinanceDb.forgetDamaged(app);
         for (String n : new String[]{"import.db", "export.db"}) new File(app.getCacheDir(), n).delete();
         Photos.keepOnly(app, new JSONArray());
         DriveSync.dropStaged(app);
@@ -137,6 +167,10 @@ final class Bridge {
 
     @JavascriptInterface public String oldData() {
         return shut() ? "ERROR" : readOld();
+    }
+
+    private File oldDamaged() {
+        return new File(app.getFilesDir(), "data.json.damaged");
     }
 
     private String readOld() {
@@ -336,7 +370,8 @@ final class Bridge {
 
     /** Not while a computer is connected: a form open there may hold a photo no record has yet. */
     @JavascriptInterface public void prunePhotos(String names) {
-        if (shut() || PcService.active()) return;
+        // a database put aside may name photos the current records do not
+        if (shut() || PcService.active() || FinanceDb.hasDamaged(app)) return;
         try { Photos.keepOnly(app, new JSONArray(names)); }
         catch (org.json.JSONException ignored) { }
     }

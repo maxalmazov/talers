@@ -8,7 +8,7 @@ APP = Path(__file__).resolve().parent.parent
 JVM = APP / "tests/jvm"
 CP = "/usr/share/java/com.android.json.jar:/usr/share/java/sqlite-jdbc.jar:/usr/share/java/slf4j-api.jar"
 OUT = Path(tempfile.mkdtemp())
-subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "android/content/Context.java", "android/database/Cursor.java",
+subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "android/content/Context.java", "android/database/Cursor.java", "android/database/DatabaseErrorHandler.java",
                 "android/database/sqlite/SQLiteDatabase.java", "by/finance/app/DbAccess.java", "by/finance/app/PcAccess.java",
                 "../../src/by/finance/app/FinanceDb.java", "../../src/by/finance/app/WebServer.java", "PcHarness.java"],
                cwd=JVM, check=True, capture_output=True)

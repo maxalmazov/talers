@@ -216,6 +216,8 @@ export function persist(): boolean {
     /* what the user just did is taken back, or trying again would add it twice; a change made
        without them stays and is written at the next chance */
     if (window.event) rollBack();
+    /* the phone has just found its database damaged: the next start asks what to do */
+    if (native?.dbLoad() === "DAMAGED") setTimeout(() => location.reload(), 50);
     notify(T("Не удалось сохранить данные"));
     refuse();
   }
@@ -287,7 +289,9 @@ export function load() {
     /* never write over data that could not be read */
     storageBroken = true;
     setDb(emptyDb());
-    setTimeout(() => notify(T("Данные не читаются. Ничего не изменено: напишите разработчику.")));
+    /* the phone asks what to do (screens/damaged.ts); in a plain browser there is no choice */
+    if (!native)
+      setTimeout(() => notify(T("Данные не читаются. Ничего не изменено: напишите разработчику.")));
     return;
   }
   if (!db) {

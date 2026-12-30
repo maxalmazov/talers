@@ -30,6 +30,10 @@ Modules import only from modules that start earlier, so start-up order is exactl
 are JSON rows, `meta` holds settings. `save()` sends only what changed, applied in one transaction.
 `data.json` of versions before 20 is moved on first start and kept as `data.before-sqlite.json`.
 
+A damaged database is never deleted: the app's own error handler renames it to `finance.db.damaged-N` and marks the
+fact. Until the user has chosen (restore a backup, save the damaged file, start over) nothing is written, on the phone or
+a connected computer, and while a file put aside exists no photo is pruned.
+
 ## Assistant
 
 `web/data/assistant.ts`: chat with the Claude Messages API with one read-only tool, `query_records`,
@@ -60,6 +64,8 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/release_test.mjs`: the signing key stays away from npm; actions are pinned.
 - `tests/lock_test.py`: nothing outside the lock can be reached or read, also when the data is damaged, and
   `Bridge.java` refuses the data while locked (on the JVM, `tests/jvm/bridge/`).
+- `tests/damaged_test.py`: a file that is not a database is put aside by the real `FinanceDb.java`, and the app takes
+  no input until the user chooses.
 - `tests/test_app.py`: the app in a browser with `tests/stub.js` for the Java bridge; `FinanceDb.java` also runs for
   real on the JVM (`tests/jvm/`). Includes the migration check, Drive staging failures and the window functions the
   Android shell calls.

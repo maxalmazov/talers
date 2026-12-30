@@ -4625,3 +4625,16 @@ div.field {
 .year-nav {
   margin: 4px 0 8px;
 }
+
+/* the records cannot be read: only the choice of what to do, with its windows */
+body.damaged > :not(#damaged, #pop, #toast, #lock) {
+  display: none !important;
+}
+#damaged {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 32px 16px;
+}

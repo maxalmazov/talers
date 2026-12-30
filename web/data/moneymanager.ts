@@ -19,7 +19,7 @@ import { closePop, confirmBox, dialog, el, notify, popup } from "../ui/dom";
 import { mergeTags } from "../ui/details";
 import { applyTheme } from "../ui/theme";
 import { ensureCurrencies } from "../core/currency";
-import { needsBase, save, useAsBase } from "./storage";
+import { needsBase, save, useAsBase, setStorageBroken, storageBroken } from "./storage";
 
 provide({
   get adoptDetails() {
@@ -310,6 +310,17 @@ export function checkData(d): string[] {
       out.push("record " + x.id + ": date or amount");
   return [...new Set(out)].slice(0, 6);
 }
+/* The records on the phone cannot be read: the copy takes their place, and the app starts anew. */
+function restoreDamaged(d, currencies, fromMm) {
+  if (!native.dbSetAside()) return notify(T("Не получилось отложить повреждённый файл."));
+  setStorageBroken(false);
+  if (fromMm) native.keepBase?.();
+  setDb(d);
+  ensureCurrencies(currencies);
+  index();
+  if (save()) setTimeout(() => location.reload(), 50);
+  else setStorageBroken(true);
+}
 window.onImport = function (sqlite) {
   /* a file picked before the app locked waits for the PIN */
   if (isLocked()) return whenUnlocked(() => window.onImport(sqlite));
@@ -322,6 +333,10 @@ window.onImport = function (sqlite) {
       problems = checkData(d);
     if (problems.length)
       throw new Error(T("это не резервная копия") + " (" + problems.join("; ") + ")");
+    if (storageBroken)
+      return confirmBox(T("Восстановить эту копию? Операций в ней: ") + d.tx.length, () =>
+        restoreDamaged(d, sqlite ? raw.cur : null, sqlite)
+      );
     const finish = () => {
       ensureCurrencies(sqlite ? raw.cur : null);
       index();

@@ -16,6 +16,7 @@ import {
   setCloudDirty,
   setRevision,
   setSaved,
+  storageBroken,
 } from "./storage";
 
 provide({
@@ -231,7 +232,7 @@ export function takeChanges(now = false): boolean {
 }
 /** The Android shell calls this when the app is opened or left, a timer while a computer is on. */
 export function syncNow() {
-  if (!db || isLocked()) return;
+  if (!db || isLocked() || storageBroken) return;
   if (native?.dbSend) return void pull();
   if (!native?.dbSince || !revision) return;
   takeChanges();
