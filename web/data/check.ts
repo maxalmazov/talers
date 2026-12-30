@@ -88,7 +88,7 @@ const NUMBERS = [
   "term",
 ];
 const STRINGS = ["id", "cur", "name", "note", "acc", "from", "to", "cat", "tx"];
-const DAYS = ["date", "start", "first", "end"];
+const DAYS = ["date", "start", "first", "end", "since"];
 const LISTS = ["moves", "recon", "scenarios", "rates", "regular", "once", "pauses", "back"];
 const OBJECTS = ["occ", "marks", "repeat", "paid", "got", "change", "expected"];
 /** The path to the first field of the wrong kind, "" when all are right. */

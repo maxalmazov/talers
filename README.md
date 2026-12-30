@@ -77,6 +77,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
   exports, the merge policy, the equality rules, checks on imported rows.
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
+- `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
@@ -436,10 +437,13 @@ none for daily). Each record is offered for one payment, the closest pairs first
 that record (nothing new is recorded); "Not this" stops offering it for that payment. Rules can be deleted from the
 rule list, the rule form, the payment window or the rule window; their records stay.
 
-**Changes**: "only this payment" stores a change for one date (amount, account, category, note, another date); "this
-and following" ends the rule the day before and starts a new one from that date (with the same counting, the rest of
-a payment limit and the later decisions); "the whole rule" changes it but never what paid dates show. Pause (a range
-of dates with no payments), resume, finish (end today), archive.
+**Changes**: "only this payment" stores a change for one date (amount, account, category, note, another date). "This
+and following" (from today: from the next date of the old schedule) ends the rule and starts a new one that keeps the
+start date, so the day of the month, the weeks of "every other week" and the count of a payment limit stay; later
+decisions move with it. "The whole rule" changes the rule itself but never what paid dates show: after another day is
+chosen, the new days begin after the period of the last decided date and dates left unpaid before it stay. Both mark
+where the new days begin in `repeat.since`. Pause (a range of dates with no payments), resume, finish (end today),
+archive.
 
 **Screen** "Payments": summary (overdue, today, 7 and 30 days, expected income/expense/transfers by currency, planned
 net in BYN, marked as planned), month, week, list (7/30/90 days, filters by type, account, category, rule, status,

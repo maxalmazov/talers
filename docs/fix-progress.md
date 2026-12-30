@@ -16,6 +16,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 10. A damaged database is not lost (9, 10) | Merged, not released | #10 | 1.0.72 | Install over 1.0.64: records and photos are there, no "data cannot be read" screen appears. The damaged screen cannot be forced without root |
 | 11. An import is checked first (14, 63) | Merged, not released | #11 | 1.0.72 | Load a Money Manager file and a Talers copy: both load as before; then "Вернуть данные, какими они были до загрузки файла" in backup settings brings the earlier records back. Same from a connected computer |
 | 12. Instalment remainder follows the money paid (6) | Merged, not released | #12 | 1.0.72 | Open an instalment purchase with payments made, change the number of payments: "Осталось выплатить" stays equal to the debt on the account |
+| 13. Editing a rule keeps the schedule (7, 8) | Merged, not released | #13 | 1.0.72 | Change the day of a paid monthly payment with "Всё правило": nothing becomes overdue. Change the sum with "Со сегодняшнего дня": the day stays |
 
 ## Found on the way
 
