@@ -78,6 +78,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
 - `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
+- `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
@@ -443,7 +444,8 @@ start date, so the day of the month, the weeks of "every other week" and the cou
 decisions move with it. "The whole rule" changes the rule itself but never what paid dates show: after another day is
 chosen, the new days begin after the period of the last decided date and dates left unpaid before it stay. Both mark
 where the new days begin in `repeat.since`. Pause (a range of dates with no payments), resume, finish (end today),
-archive.
+archive; taking a rule out of the archive ends an open pause. "Delete records only" leaves paid dates, instalment
+payments and received payouts paid: their marks become `""`, not a record's id.
 
 **Screen** "Payments": summary (overdue, today, 7 and 30 days, expected income/expense/transfers by currency, planned
 net in BYN, marked as planned), month, week, list (7/30/90 days, filters by type, account, category, rule, status,
