@@ -80,6 +80,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
 - `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
 - `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
+- `tests/loan_due_test.py`: Payments shows which loan payments were made, made in part, or missed.
 - `tests/account_test.mjs`: sums and dates of instalments, grace periods, deposits, investments.
 - `tests/rates_test.py`: rates typed by hand, partial repayments, the archive of debts.
 - `tests/accounts_test.py`: their windows, debts between people, the calendar, reminders, the forecast.
@@ -451,7 +452,7 @@ payments and received payouts paid: their marks become `""`, not a record's id.
 **Screen** "Payments": summary (overdue, today, 7 and 30 days, expected income/expense/transfers by currency, planned
 net in BYN, marked as planned), month, week, list (7/30/90 days, filters by type, account, category, rule, status,
 paid shown or hidden), rules (sorting, active/paused/archived), forecast. Loan schedules are shown on their dates
-(🏦). Status is shown by a sign as well as colour. The home screen block "Upcoming payments" can be turned off.
+(🏦), with the state the records give each payment: paid (✓, no longer expected), paid in part, missing, expected. Status is shown by a sign as well as colour. The home screen block "Upcoming payments" can be turned off.
 
 **Balance now**: `balances()` in `core/model.ts` counts records up to today, and every screen, the computer and the
 assistant take "now" from it. Records dated later and overdue payments are told in a line under the balance

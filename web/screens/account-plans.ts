@@ -1535,6 +1535,8 @@ export interface DueItem {
   cur: string;
   income: boolean;
   late: boolean;
+  /** already in the records: shown, but no longer expected */
+  done?: boolean;
   icon: string;
   hint: string;
   open: () => void;
