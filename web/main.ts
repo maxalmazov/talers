@@ -327,6 +327,12 @@ export function goBack() {
   window.scrollTo(0, y || 0);
   return true;
 }
+window.goBack = goBack; // the Android shell calls this on the Back button
+/* the lock comes first: it must be up even when the records cannot be read or drawn */
+{
+  const s = lockState();
+  if (s && s.locked) showLock(true);
+}
 load();
 db.budgets ??= {};
 db.favs ??= ["donut", "flow", "balance"];
@@ -342,10 +348,6 @@ if (native && native.prunePhotos && !storageBroken && !legacyJson)
   native.prunePhotos(JSON.stringify(db.tx.flatMap(x => x.photos || [])));
 applyTheme();
 draw();
-{
-  const s = lockState();
-  if (s && s.locked) showLock(true);
-}
 window.pcResume?.();
 /* reminders of recurring payments: notifications on the phone, a notice on the computer */
 late.syncReminders();
@@ -364,6 +366,3 @@ export function setDraw(value: typeof draw) {
   // @ts-expect-error -- the computer page replaces this function
   draw = value;
 }
-
-/* the Android shell calls this on the Back button */
-window.goBack = goBack;

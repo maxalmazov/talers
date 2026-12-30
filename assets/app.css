@@ -1649,6 +1649,10 @@ body[data-r="s"] .tot-row .bal-btn {
 #lock[hidden] {
   display: none;
 }
+body.locked > :not(#lock),
+body.locked > :not(#lock) * {
+  visibility: hidden !important;
+}
 #lock h2 {
   margin: 0;
   text-align: center;

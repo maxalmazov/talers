@@ -54,6 +54,8 @@ jobs:
         run: echo load | tests/jvm/run.sh /tmp/start.db
       - name: web app (browser, stub bridge, FinanceDb on the JVM)
         run: python3 tests/test_app.py
+      - name: "the lock covers the page"
+        run: python3 tests/lock_test.py
       - name: "savings goals and loans: calculations"
         run: node tests/plan_test.mjs
       - name: "savings goals and loans: screens, persistence, backups"

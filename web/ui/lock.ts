@@ -16,7 +16,25 @@ provide({
 export const lockState = () =>
   native && native.lockStatus ? JSON.parse(native.lockStatus()) : null;
 export let lockPromptDue = false;
+/* Everything but the lock is shut: no focus, no touches, nothing for a screen reader. The class
+   hides it as well, for a WebView too old to know "inert". */
+let watch: MutationObserver | null = null;
+function seal(on: boolean) {
+  const shut = () => {
+    for (const x of document.body.children as HTMLCollectionOf<HTMLElement>)
+      if (x.id !== "lock") x.inert = on;
+  };
+  watch?.disconnect();
+  watch = null;
+  document.body.classList.toggle("locked", on);
+  shut();
+  if (!on) return;
+  /* the side menu and its tab are added to the page later */
+  watch = new MutationObserver(shut);
+  watch.observe(document.body, { childList: true });
+}
 export function closeLock() {
+  seal(false);
   $("lock").hidden = true;
   $("lock").replaceChildren();
   $("lock").dataset.mode = "";
@@ -55,6 +73,9 @@ export function pinPad(
   };
   const key = k => el("button", { type: "button", onclick: () => press(k) }, k);
   if (document.activeElement) document.activeElement.blur();
+  late.closeDrawer();
+  $("toast").hidden = true;
+  seal(true);
   box.dataset.mode = mode;
   box.replaceChildren(
     head,
