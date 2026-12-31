@@ -310,6 +310,19 @@ try:
         same(phone, pc)
         assert len(database()["tx"]) == n + 1 and not database().get("conflicts"), database().get("conflicts")
 
+        # ---- the same, the code typed in the page itself: the open page knows what it had sent
+        java("lose"); n = len(database()["tx"])
+        pc.evaluate("saveEntry(entryDefaults({type:1,amt:'6',cat:'food',note:'no answer'}))")
+        until("written though unanswered too", lambda: any(x["note"] == "no answer" for x in database()["tx"].values()))
+        until("noticed again", lambda: pc.evaluate("saveState") in ("offline", "error"))
+        pc.evaluate("(() => { db.tx.find(x => x.note === 'no answer').note = 'no answer, then edited'; save() })()")
+        code = java("start " + port).split()[1]
+        until("asks in the page", lambda: pc.locator("#pc-link input").count() == 1, 25)
+        pc.fill("#pc-link input", code); pc.press("#pc-link input", "Enter")
+        until("the second edit arrives", lambda: any(x["note"] == "no answer, then edited" for x in database()["tx"].values()))
+        same(phone, pc)
+        assert len(database()["tx"]) == n + 1 and not database().get("conflicts"), database().get("conflicts")
+
         # ---- a failed save on the phone changes nothing in the database and is told
         phone.evaluate("window.__failWrite = true"); before = java("rev")
         put(phone, "a", note="not saved"); assert java("rev") == before and "Не удалось сохранить" in phone.inner_text("#pop")

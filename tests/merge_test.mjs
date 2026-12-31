@@ -124,4 +124,9 @@ m.putAt(root, ["limits", "2026-01", "food"], 5);
 eq(root, { accs: [{ id: "a", name: "y" }, { id: "b" }], limits: { "2026-01": { food: 5 } } });
 m.putAt(root, ["accs", "a"], undefined);
 eq(root.accs, [{ id: "b" }]);
+/* a transfer's sums mean something only together, also the sum received and the worth in BYN */
+const sent = { id: "t", date: "2026-12-01", t: 1, type: 2, acc: "a", to: "b", amt: 100, toAmt: 30, byn: 100 };
+eq(m.mergeRecord(sent, { ...sent, amt: 200, byn: 200 }, { ...sent, toAmt: 35 }).clash, true, "toAmt");
+eq(m.mergeRecord(sent, { ...sent, amt: 200, toAmt: 60 }, { ...sent, byn: 105 }).clash, true, "byn");
+
 console.log("merging: ok (" + n + " checks)");
