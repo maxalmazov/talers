@@ -123,4 +123,13 @@ with tempfile.TemporaryDirectory() as tmp:
     sources = [str(f) for f in jvm.rglob("*.java")] + [str(ROOT / "src/by/finance/app" / n) for n in ("Bridge.java", "Io.java")]
     subprocess.run(["javac", "-nowarn", "-encoding", "utf-8", "-cp", cp, "-d", tmp, *sources], check=True)
     subprocess.run(["java", "-cp", f"{tmp}:{cp}", "by.finance.app.BridgeTest", tmp], check=True)
+# the real Lock.java: the pause after wrong PINs
+with tempfile.TemporaryDirectory() as tmp:
+    jvm = ROOT / "tests/jvm/lock"
+    sources = [str(f) for f in jvm.rglob("*.java")] + [str(ROOT / "src/by/finance/app" / n) for n in ("Lock.java", "LockPolicy.java")]
+    subprocess.run(["javac", "-nowarn", "-encoding", "utf-8", "-d", tmp, *sources], check=True)
+    subprocess.run(["java", "-cp", tmp, "by.finance.app.PinTest"], check=True)
+# before Android 13 the window is marked secure, so that the list of recent apps shows nothing
+main = (ROOT / "src/by/finance/app/MainActivity.java").read_text()
+assert "SDK_INT < 33" in main and "addFlags(WindowManager.LayoutParams.FLAG_SECURE)" in main
 print("the lock covers the page: ok")

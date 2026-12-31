@@ -2,6 +2,14 @@ package by.finance.app;
 
 /** When coming back to the app asks for the PIN again. Plain Java, tested without a phone. */
 final class LockPolicy {
+    static final int FREE_TRIES = 5;
+    private static final long[] PAUSES = {30000, 60000, 5 * 60000, 15 * 60000, 3600000};
+
+    /** How long to wait after this many wrong PINs in a row: longer with every five of them. */
+    static long pause(int fails) {
+        return fails < FREE_TRIES ? 0 : PAUSES[Math.min(fails / FREE_TRIES, PAUSES.length) - 1];
+    }
+
     /** A quick switch to another app and back does not ask again. */
     static final long GRACE = 15000;
 

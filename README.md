@@ -126,6 +126,11 @@ package name `by.finance.app` and the SHA-1 of your signing key.
 
 `Lock.java` keeps a salted PBKDF2 hash of the PIN; `web/ui/lock.ts` draws the lock screen; biometrics use the system
 `BiometricPrompt` (Android 9+; `stubs/` only lets the old android.jar compile it). A forgotten PIN is reset after confirming the phone's screen lock. The database itself is not encrypted.
+
+From the fifth wrong PIN on every wrong one is followed by a pause, 30 seconds growing to an hour with every five
+(`LockPolicy.pause`). It runs by the time since the phone started, so setting the clock does not shorten it, and a restart
+of the phone begins it again. With the PIN on the list of recent apps shows nothing; before Android 13 this also forbids
+screenshots.
 The lock screen is up before the records are read, and while it is up everything else on the page is `inert` and hidden:
 no focus, no touches, nothing for a screen reader.
 Java does not rely on that: until the PIN `Bridge.java` refuses every call of the phone's page that reads, changes or

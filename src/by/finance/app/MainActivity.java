@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowManager;
 import java.util.Collections;
 import java.net.NetworkInterface;
 import java.net.InetAddress;
@@ -287,8 +288,16 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Keeps the records out of the list of recent apps (Android 13 and later). */
+    /**
+     * Keeps the records out of the list of recent apps. Before Android 13 the only way is to mark
+     * the window as secure, which also forbids screenshots while the PIN is on.
+     */
     void hideFromRecents(boolean hide) {
+        if (Build.VERSION.SDK_INT < 33) {
+            if (hide) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            return;
+        }
         try {
             Activity.class.getMethod("setRecentsScreenshotEnabled", boolean.class).invoke(this, !hide);
         } catch (Exception ignored) { }
