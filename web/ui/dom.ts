@@ -1,6 +1,6 @@
 import { late } from "../late";
 import { LANG, T } from "../i18n";
-import { $, MONTHS, pad, refused } from "../core/util";
+import { $, MONTHS, pad, refused, zoomed } from "../core/util";
 import { S, aname, db, full, today } from "../core/model";
 
 /* DOM helpers */
@@ -11,6 +11,25 @@ export function el(tag, props?, ...kids) {
     else e[k] = props[k];
   }
   e.append(...kids.filter(k => k != null && k !== false));
+  if (props?.onclick) tappable(e, props.tabIndex !== undefined);
+  return e;
+}
+/**
+ * What can be tapped can be reached from the keyboard and a screen reader too: it takes the focus,
+ * and Enter or Space press it. Buttons and fields do that by themselves; an element that handles
+ * its own focus is left alone.
+ */
+export function tappable(e: HTMLElement, own = false) {
+  if (own || /^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL)$/.test(e.tagName)) return e;
+  e.tabIndex = 0;
+  /* a row or a cell of a table keeps its meaning */
+  if (!/^(TR|TD|TH)$/.test(e.tagName)) e.setAttribute("role", "button");
+  e.addEventListener("keydown", (ev: KeyboardEvent) => {
+    if (ev.target !== e || ev.defaultPrevented || (ev.key !== "Enter" && ev.key !== " ")) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    e.click();
+  });
   return e;
 }
 export const opt = (v, t, sel) => el("option", { value: v, selected: v === sel }, t);
@@ -179,8 +198,9 @@ export let toastTimer;
 export function toast(s) {
   if (refused) return;
   const t = $("toast");
-  t.textContent = s;
+  /* shown first: a screen reader tells what changes in what it can see */
   t.hidden = false;
+  t.textContent = s;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), 1800);
 }
@@ -188,6 +208,7 @@ export function toast(s) {
 export function popup(...nodes) {
   if (refused) return;
   const box = $("popbox");
+  box.setAttribute("role", "dialog");
   box.replaceChildren(...nodes.filter(Boolean));
   $("pop").hidden = false;
   box.scrollTop = 0;
@@ -220,6 +241,9 @@ export function dialog(text, ok?, cancel?) {
       )
     )
   );
+  /* a message or a question: it is read out as it appears */
+  $("popbox").setAttribute("role", "alertdialog");
+  $("popbox").setAttribute("aria-label", text);
 }
 export const notify = text => dialog(text);
 export const confirmBox = (text, ok) => dialog(text, ok, true);
@@ -410,14 +434,14 @@ export function peek(host, o) {
       nb = null;
       dir = 0;
     };
-  host.style.touchAction = "pan-y";
+  host.style.touchAction = "pan-y pinch-zoom";
   host.addEventListener(
     "touchstart",
     e => {
       drop();
       lock = null;
       s =
-        (o.skip && o.skip(e)) || e.touches.length > 1
+        (o.skip && o.skip(e)) || e.touches.length > 1 || zoomed()
           ? null
           : [e.touches[0].clientX, e.touches[0].clientY];
     },
@@ -427,6 +451,12 @@ export function peek(host, o) {
     "touchmove",
     e => {
       if (!s) return;
+      /* a second finger: the page is being enlarged, not turned */
+      if (e.touches.length > 1) {
+        s = null;
+        host.style.transition = host.style.transform = "";
+        return void drop();
+      }
       const dx = e.touches[0].clientX - s[0],
         dy = e.touches[0].clientY - s[1];
       if (lock === null) {

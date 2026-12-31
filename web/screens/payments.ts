@@ -210,17 +210,21 @@ function occRow(o: Occurrence, pick?: Set<string>) {
       class: "item tap pay-row st-" + o.status,
       onclick: (e: Event) => {
         // returning false from an onclick property would cancel the checkbox click
-        if (!(e.target as HTMLElement).closest("input")) occSheet(o);
+        if (!(e.target as HTMLElement).closest("input, label")) occSheet(o);
       },
     },
     pick && ["upcoming", "due", "overdue"].includes(o.status)
-      ? el("input", {
-          type: "checkbox",
-          ariaLabel: T("Выбрать"),
-          checked: pick.has(o.key),
-          onchange: (e: Event) =>
-            (e.target as HTMLInputElement).checked ? pick.add(o.key) : pick.delete(o.key),
-        })
+      ? el(
+          "label",
+          { class: "pay-tick" },
+          el("input", {
+            type: "checkbox",
+            ariaLabel: T("Выбрать"),
+            checked: pick.has(o.key),
+            onchange: (e: Event) =>
+              (e.target as HTMLInputElement).checked ? pick.add(o.key) : pick.delete(o.key),
+          })
+        )
       : null,
     el("span", { class: "pay-sig", title: T(stName), ariaLabel: T(stName) }, sig),
     el(
@@ -1536,13 +1540,16 @@ function rulesView(v: HTMLElement) {
 let forecastChart: { destroy(): void } | null = null;
 /** A table wider than its card (long sums, a narrow phone) puts the values of a row under each other. */
 function fitTable(table: HTMLElement) {
-  setTimeout(() => {
+  const fit = () => {
     const box = table.parentElement;
     if (!box) return;
     const room =
       box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight || "0");
     if (table.getBoundingClientRect().right > room + 1) table.classList.add("stacked");
-  });
+  };
+  /* the size of the text may arrive after the first drawing */
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(table);
+  else setTimeout(fit);
   return table;
 }
 function forecastView(v: HTMLElement) {

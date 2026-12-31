@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="stylesheet" href="app.css" />
   </head>
   <body>
@@ -22,7 +22,7 @@
     <nav id="tabs"></nav>
     <div id="shade" hidden><div id="sheet"></div></div>
     <div id="pop" hidden><div id="popbox"></div></div>
-    <div id="toast" hidden></div>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
     <div id="lock" hidden></div>
     <script src="chart.js"></script>
     <script src="js/app.js"></script>

@@ -101,3 +101,6 @@ export function refuse() {
   /* until the code now running is done; a timer could be late for the next action */
   queueMicrotask(() => (refused = false));
 }
+
+/** The page is enlarged with the fingers: moving it around is not a swipe to another page. */
+export const zoomed = () => (window.visualViewport?.scale || 1) > 1.01;

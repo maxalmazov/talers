@@ -815,7 +815,7 @@ body.dark {
 .swipe {
   position: relative;
   overflow: hidden;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .swipe + .swipe,
 .item + .swipe,
@@ -1152,7 +1152,7 @@ input.hue::-webkit-slider-thumb {
   padding: 2px 0 2px 14px;
 }
 .hero {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 [data-widget] {
   -webkit-user-select: none;
@@ -3994,7 +3994,7 @@ label.check input {
 }
 .plan-links > button {
   flex: 1 1 0;
-  min-width: 0;
+  min-width: max-content;
   padding-left: 6px;
   padding-right: 6px;
   white-space: nowrap;
@@ -4668,7 +4668,7 @@ div.field {
   display: none;
 }
 .year-line {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .year-nav {
   margin: 4px 0 8px;
@@ -4705,4 +4705,86 @@ input.bad,
 }
 .form-two:has(.bad) {
   align-items: start;
+}
+
+/* Every control takes a finger: 44 px each way, also where it is drawn smaller. :where() weighs
+   nothing, so a control placed absolutely keeps its place. Only on the phone: a mouse needs no
+   wider target, and it would steal clicks from neighbours. */
+:where(body:not(.pc))
+  :where(
+    .icon,
+    .month-pick,
+    .move,
+    .seg button,
+    button.pill,
+    .link,
+    .gear,
+    .switch,
+    button.tool,
+    .days button,
+    .clear,
+    .line-x,
+    .chip,
+    .swatches button,
+    #period button
+  ) {
+  position: relative;
+}
+:where(body:not(.pc))
+  :where(
+    .icon,
+    .month-pick,
+    .move,
+    .seg button,
+    button.pill,
+    .link,
+    .gear,
+    .switch,
+    button.tool,
+    .days button,
+    .clear,
+    .line-x,
+    .chip,
+    .swatches button,
+    #period button
+  )::before {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 22px);
+}
+/* the edge tab stops at 24 px: at 44 it lay over the content beside it (a swipe opens the drawer too) */
+#drawer-tab::after {
+  content: "";
+  position: absolute;
+  inset: 0 -8px 0 0;
+}
+nav button,
+.row[role="button"],
+.row.tap,
+.row.check,
+.pay-tick {
+  min-height: 44px;
+}
+.pay-tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+}
+.cal.pay-cal {
+  gap: 1px;
+  margin-left: -14px;
+  margin-right: -14px;
+}
+/* a long title gives way to the buttons beside it, also with large text */
+.titlebar h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* where the keyboard is */
+[role="button"]:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }

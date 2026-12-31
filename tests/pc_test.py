@@ -32,6 +32,9 @@ def req(method, path, body=None, headers={}):
 try:
     status, page, headers = req("GET", "/")
     assert "Введите код" in page.decode() and "script-src 'self'" in headers["Content-Security-Policy"]
+    # the page of the code speaks the app's language
+    assert '<html lang="ru">' in page.decode() and java("lang be") == "ok"
+    assert '<html lang="be">' in req("GET", "/")[1].decode() and java("lang ru") == "ok"
     assert req("GET", "/pc/login.js")[0] == 200 and req("GET", "/pc/pc.css")[0] == 401
     assert req("GET", "/js/app.js")[0] == 401
     assert req("POST", "/api", '{"m":"dbLoad","a":[]}', {"X-Talers": "1"})[0] == 401
@@ -45,6 +48,8 @@ try:
         g.on("console", lambda m: "Content Security Policy" in m.text and errors.append(m.text))
         g.goto(f"http://{host}/wrong")
         g.goto(f"http://{host}/?wrong"); assert g.locator("#bad").is_visible(), "login page script blocked"
+        java("lang en"); g.goto(f"http://{host}/")
+        assert g.inner_text("button") == "Log in" and "code from the phone" in g.inner_text("p:not([id])"); java("lang ru")
         g.goto(f"http://{host}/")
         g.fill("input[name=code]", code); g.click("button"); g.wait_for_timeout(1500)
         assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 17], errors

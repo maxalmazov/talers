@@ -18,6 +18,11 @@ final class PcApi implements WebServer.Api {
         this.b = bridge;
     }
 
+    public String lang() {
+        String l = b.lang();
+        return l.equals("en") || l.equals("be") ? l : "ru";
+    }
+
     public byte[] asset(String path) {
         try { return Io.readAll(app.getAssets().open(path)); }
         catch (Exception e) { return null; }

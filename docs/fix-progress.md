@@ -35,6 +35,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 29. Lists and narrow screens (37, 38, 69, 75) | Merged, not released | #29 | 1.0.72 | With sums in billions look at the home card, the records calendar and months, the forecast. Open a record far down the list, save: the list stays. On the computer at 1280 px open a record: the sums stay visible |
 | 30. Reminders (39, 76) | Merged, not released | #30 | 1.0.72 | Set a payment for tomorrow with a reminder on the day, set the time a few minutes ahead, lock the phone: it arrives around that time without the sum on the lock screen. Refuse the notification permission: only then the app asks to allow it |
 | 31. Contrast (40) | Merged, not released | #31 | 1.0.72 | Look through the styles in Appearance, light and dark: captions, incomes and expenses read well |
+| 32. Buttons, focus, large text (41, 42, 43, 71) | Merged, not released | #32 | 1.0.72 | With TalkBack walk through a list, open a row, save. Set the phone's font size to the largest but one and look through the screens. Enlarge a page with two fingers: it must not turn to another month or section. Connect a computer with the app in English |
 
 ## Found on the way
 
@@ -73,3 +74,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 31: colours keep their hue and are darkened (lightened in dark themes) to 4.5:1 on the page, its gradient,
   cards, fields, the tint of every accent and the calendar's chips. The teal page of the Windows 95 style cannot carry
   dark text: no muted, income or expense text is put on it, which the test checks as drawn.
+- Step 32: the certificate page of an HTTPS connection (`pc/https.html`) is still in Russian only; the plan names
+  the login page.
+- Step 32: the drawer's edge tab is 24 px wide, not 44: at 44 it covered checkboxes and rows beside it. A swipe
+  from the edge opens the drawer as well. Widened hit areas exist on the phone only (not with a mouse).
