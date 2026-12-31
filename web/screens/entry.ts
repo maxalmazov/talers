@@ -3,7 +3,7 @@ import { alike, mergeRecord } from "../core/merge";
 import { NO_RATE, bynOf, makeRecord } from "../core/record";
 import { late } from "../late";
 import { T } from "../i18n";
-import { ADJ, EXP, INC, TRF, native, structuredCopy, uid } from "../core/util";
+import { ADJ, EXP, INC, TRF, native, structuredCopy, uid, readAmount } from "../core/util";
 import {
   A,
   C,
@@ -298,8 +298,8 @@ export function payNote(x: Tx | undefined, open: () => void) {
 }
 /** A typed amount in minor units, 0 when it is not one. */
 export const typedAmount = (s): number => {
-  s = String(s).replace(/\s/g, "").replace(",", ".");
-  return /^\d{1,10}(\.\d{1,2})?$/.test(s) && +s > 0 ? Math.round(+s * 100) : 0;
+  const k = readAmount(s);
+  return k > 0 ? k : 0;
 };
 /** Between accounts in different currencies the received amount is typed too. */
 export const twoCurrencies = f => f.type === TRF && A[f.to] && A[f.acc].cur !== A[f.to].cur;

@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { EXP, MONTHS, uid } from "../core/util";
+import { EXP, MONTHS, uid, readAmount } from "../core/util";
 import { C, S, cname, db, full, money, root, today } from "../core/model";
 import { pkey, sum } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
@@ -8,7 +8,6 @@ import { card, closeSheet, el, sheet, toast } from "../ui/dom";
 import { catSelect, progress } from "../ui/widgets";
 import { purName } from "../core/currency";
 import { save } from "../data/storage";
-import { dec } from "../data/rates";
 
 provide({
   get budgetBlock() {
@@ -128,13 +127,13 @@ export function purchaseSheet(month, p?) {
         class: "main",
         style: "margin-top:10px",
         onclick: () => {
-          const n = Number(amount.value.replace(/\s/g, "").replace(",", "."));
-          if (!name.value.trim() || !(n > 0 && n < 1e9) || !cat)
+          const n = readAmount(amount.value);
+          if (!name.value.trim() || !(n > 0) || !cat)
             return toast(T("Заполните название, сумму и категорию"));
           const item = {
               id: p ? p.id : uid(),
               cat,
-              sum: Math.round(n * 100),
+              sum: n,
               name: name.value.trim(),
             },
             l = ((db.buy ||= {})[month] ||= []);
@@ -235,9 +234,9 @@ export function askBudget(key, name) {
     value: cur ? String(cur / 100) : "",
   });
   const done = forward => {
-    const n = dec(i.value);
-    if (!(n >= 0 && n < 1e10)) return toast(T("Введите число"));
-    saveBudget(key, m, Math.round(n * 100), forward);
+    const n = i.value.trim() ? readAmount(i.value) : 0;
+    if (!(n >= 0)) return toast(T("Введите сумму, например 12,50"));
+    saveBudget(key, m, n, forward);
     closeSheet();
     late.draw();
   };

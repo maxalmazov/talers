@@ -22,6 +22,21 @@ export function whenUnlocked(f: () => void) {
 export const runWaiting = () => queue.splice(0).forEach(f => f());
 /** The message of anything thrown. */
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+/*
+ * The one reading of a typed number, for every field of the phone and the computer: digits, spaces
+ * between them, a comma or a dot. No sign and no exponent ("1e9"), and no digits past `places`:
+ * what is not a number is refused, never rounded or guessed. NaN when it is not one.
+ */
+export function readNumber(s: unknown, places = 10): number {
+  const v = String(s).replace(/\s/g, "").replace(",", "."),
+    form = places ? new RegExp("^\\d{1,12}(\\.\\d{1," + places + "})?$") : /^\d{1,12}$/;
+  return form.test(v) ? Number(v) : NaN;
+}
+/** A typed sum of money in minor units: two places at most. NaN when it is not one. */
+export function readAmount(s: unknown): number {
+  const v = readNumber(s, 2);
+  return v < 1e10 ? Math.round(v * 100) : NaN;
+}
 export const cents = v => Math.round(parseFloat(v || 0) * 100);
 export const uid = () => "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const pad = n => String(n).padStart(2, "0");

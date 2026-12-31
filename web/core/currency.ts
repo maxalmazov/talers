@@ -1,4 +1,5 @@
 import { late, provide } from "../late";
+import { readNumber } from "./util";
 import { N, T, allForms } from "../i18n";
 import { db, offeredRate } from "./model";
 import { card, closeSheet, confirmBox, el, notify, select, sheet, toast } from "../ui/dom";
@@ -103,8 +104,8 @@ export function currencySheet(code, after?) {
         class: "main",
         style: "margin-top:8px",
         onclick: () => {
-          const rate = r ? late.dec(r.value) : 1;
-          if (!s.value.trim() || !n.value.trim() || !(rate > 0))
+          const rate = r ? readNumber(r.value, 8) : 1;
+          if (!s.value.trim() || !n.value.trim() || !(rate > 0 && rate < 1e9))
             return toast(T("Заполните значок, название и курс"));
           let id = code;
           if (!id) {

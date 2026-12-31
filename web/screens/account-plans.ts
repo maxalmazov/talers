@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { ADJ, EXP, INC, TRF, ru, uid } from "../core/util";
+import { ADJ, EXP, INC, TRF, ru, uid, readNumber } from "../core/util";
 import {
   A,
   aname,
@@ -133,8 +133,8 @@ const bar = (part: number) => {
 };
 /** A number with any fraction: quantities, prices, rates. */
 export const typedNumber = (s: string): number => {
-  const v = String(s).replace(/\s/g, "").replace(",", ".");
-  return /^\d{1,12}(\.\d{1,10})?$/.test(v) && +v > 0 ? +v : NaN;
+  const v = readNumber(s);
+  return v > 0 ? v : NaN;
 };
 const plain = (v: number) => String(v).replace(".", ",");
 const signed = (k: number, cur: string) => (k > 0 ? "+" : "") + money(k, cur);
@@ -152,7 +152,7 @@ const remindSelect = (value: number | undefined) =>
     ["3", T("За 3 дня")],
     ["7", T("За неделю")],
   ]);
-const reminded = (s: { value: string }) => (s.value === "" ? undefined : +s.value);
+const reminded = (s: { value: string }) => (s.value === "" ? undefined : readNumber(s.value, 0));
 /** Everything that a change here can touch. */
 function stored(remind?: number) {
   index();
@@ -485,7 +485,7 @@ export function partForm(a: Account, p?: Instalment) {
     result,
     button("main", T("Сохранить"), () => {
       const x = read(),
-        done = before.value.trim() ? +before.value : 0;
+        done = before.value.trim() ? readNumber(before.value, 0) : 0;
       if (!name.value.trim()) return toast(T("Введите название"));
       if (!instalmentFits(x.sum, x.months, x.pay))
         return toast(
@@ -531,8 +531,8 @@ function graceForm(a: Account) {
     result = el("p", { class: "plan-note", role: "status" });
   let kind = g.due.kind;
   const read = (): Grace | null => {
-    const d = +day.value,
-      k = +n.value;
+    const d = readNumber(day.value, 0),
+      k = readNumber(n.value, 0);
     return Number.isInteger(d) &&
       d >= 1 &&
       d <= 31 &&

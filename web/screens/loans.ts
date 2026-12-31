@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { LOCALE, N, T } from "../i18n";
-import { EXP, ru } from "../core/util";
+import { EXP, ru, readNumber } from "../core/util";
 import { A, C, S, aname, balances, db, full, money, today } from "../core/model";
 import { catsOf } from "../core/categories";
 import { type Installment, type Schedule } from "../core/loancalc";
@@ -134,7 +134,7 @@ function rateLines(type: "date" | "month", list: { from: string; rateBp: number 
   const read = () =>
     [...box.querySelectorAll(".rate-line")].map(r => {
       const [d, p] = r.querySelectorAll("input"),
-        v = Number(p.value.replace(/\s/g, "").replace(",", "."));
+        v = readNumber(p.value, 2);
       return { from: d.value, rateBp: p.value.trim() && isFinite(v) ? Math.round(v * 100) : NaN };
     });
   return { box, add, read };
@@ -1931,7 +1931,7 @@ export function loanForm(l?: Loan) {
       {
         class: "main",
         onclick: () => {
-          const num = (s: string) => Number(s.replace(/\s/g, "").replace(",", "."));
+          const num = (s: string) => readNumber(s, 2);
           const input: LoanInput = {
               name: f.name.value,
               cur: acc && A[acc] ? A[acc].cur : cur,
