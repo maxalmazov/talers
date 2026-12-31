@@ -32,6 +32,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 26. The connection cannot be cut from outside (31, 64) | Merged, not released | #26 | 1.0.72 | Connect a computer and log in (over HTTP and over HTTPS). From another browser type five wrong codes: the first computer stays connected. Attach a large Money Manager file on the computer |
 | 27. Starting balance and first start (32, 33) | Merged, not released | #27 | 1.0.72 | On a fresh install the home screen offers three actions. Add an account with a balance, change the balance in its settings: capital changes, income and expenses do not |
 | 28. Errors of the loan forms (36, 49, 50, 51) | Merged, not released | #28 | 1.0.72 | Save an empty loan form: each field is marked and the first one is on the screen, also with the keyboard open. In the payment window type a penalty as text and save |
+| 29. Lists and narrow screens (37, 38, 69, 75) | Merged, not released | #29 | 1.0.72 | With sums in billions look at the home card, the records calendar and months, the forecast. Open a record far down the list, save: the list stays. On the computer at 1280 px open a record: the sums stay visible |
 
 ## Found on the way
 
@@ -61,3 +62,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 25: the idle time is fixed at 30 minutes. The computer's page says with each request how long ago its user
   touched it (`X-Idle`); requests that say nothing, the automatic polling included, do not prolong a session.
   "Log out" on the computer ends the whole connection, so that the PIN is asked on the phone again.
+- Step 29: a forecast table that does not fit puts the values of each account under each other (measured after
+  drawing, not by a fixed width). On the computer the column of sums grows to its longest one, and the page makes way for the panel from 1200 px; narrower windows
+  keep the overlay.

@@ -193,7 +193,7 @@ bundle, and `db.pc` keeps the computer's settings apart from the phone's.
 - Keys: N new record, Ctrl/Cmd+K search and commands, / search records, ? list of keys, Esc closes; in the form Enter
   saves, Shift+Enter saves and starts the next, Ctrl/Cmd+Enter saves from any field; in the table arrows, Shift+arrows,
   Space, Ctrl/Cmd+A, Enter, E, F2, Delete. Single keys do nothing while typing.
-- Widths: from 1440 px the panel stands beside the page, below it lies over it; below 1100 px the menu shows icons and
+- Widths: from 1200 px the panel stands beside the page, below it lies over it; below 1100 px the menu shows icons and
   columns go under each other; below 860 px the search is an icon and tables keep the most needed columns.
 
 Tests: `node tests/merge_test.mjs`, `python3 tests/sync_test.py` (two pages on the real server and database),

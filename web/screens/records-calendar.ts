@@ -32,7 +32,14 @@ export function calendar(v) {
   const short_ = k => {
     if (amountsHidden()) return "•";
     const n = Math.round(k / 100);
-    return n >= 100000 ? Math.round(n / 1000) + "k" : String(n);
+    /* a cell of the week grid holds six characters or so */
+    for (const [from, unit, letter] of [
+      [1e10, 1e9, "B"],
+      [1e7, 1e6, "M"],
+      [1e5, 1e3, "k"],
+    ] as const)
+      if (n >= from) return Math.round(n / unit) + letter;
+    return String(n);
   };
   const buildGrid = (bb, lst, live) => {
     const g = el("div", { class: "cal" }, ...WD.map(w => el("div", { class: "h" }, w)));

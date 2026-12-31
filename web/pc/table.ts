@@ -412,10 +412,21 @@ export function repaint() {
   document.querySelector(".bulk-place").replaceChildren(...(bar ? [bar] : []));
   if (focused) rowEl(row)?.focus({ preventScroll: true });
 }
+/* The column of the sums grows to its longest one, unless the user chose its width. */
+function fitSums() {
+  const table = document.querySelector(".records-table");
+  const col = table?.querySelector<HTMLElement>('col[data-col="sum"]');
+  if (!col || pcs().colW.sum) return;
+  let need = 0;
+  for (const td of table.querySelectorAll<HTMLElement>("tbody td.r"))
+    if (td.scrollWidth > td.clientWidth) need = Math.max(need, td.scrollWidth);
+  if (need) col.style.width = need + 2 + "px";
+}
 function more(n: number) {
   const body = document.querySelector(".pc-records tbody");
   body?.append(...list.slice(pcShown, n).map(rowOf));
   pcShown = Math.max(pcShown, n);
+  fitSums();
 }
 let watch: IntersectionObserver | null = null;
 function tableParts() {
@@ -475,6 +486,7 @@ function tableParts() {
     return c;
   };
   const end = el("div", { class: "table-end" });
+  setTimeout(fitSums);
   watch?.disconnect();
   if (list.length > pcShown) {
     watch = new IntersectionObserver(

@@ -169,14 +169,18 @@ main.enter {
   margin-top: 4px;
   overflow-wrap: anywhere;
 }
+/* sums too long for one line go under each other instead of over each other */
 .cols {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 14px;
 }
 .cols > div {
   flex: 1;
-  min-width: 0;
+}
+.totals-row {
+  flex-wrap: wrap;
 }
 .cols b {
   display: block;
@@ -3943,6 +3947,35 @@ label.check input {
 }
 .pay-fc td:first-child {
   white-space: normal;
+}
+.pay-fc.stacked,
+.pay-fc.stacked tbody,
+.pay-fc.stacked tr,
+.pay-fc.stacked td {
+  display: block;
+}
+.pay-fc.stacked tr:first-child {
+  display: none;
+}
+.pay-fc.stacked tr {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pay-fc.stacked td {
+  border: 0;
+  padding: 2px 4px;
+}
+.pay-fc.stacked td[data-head] {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pay-fc.stacked td[data-head]::before {
+  content: attr(data-head);
+  color: var(--mute);
+}
+.pay-fc.stacked td:first-child {
+  font-weight: 600;
 }
 .pay-fc small {
   color: var(--mute);
