@@ -118,6 +118,7 @@ interface Window {
   pcResume?: () => void;
   onPc?: (url: string, code: string) => void;
   onPcLogin?: () => void;
+  onRemindersAnswer?: (granted: boolean) => void;
   goBack?: () => void;
   [key: string]: any;
 }

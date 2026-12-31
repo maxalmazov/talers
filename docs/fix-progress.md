@@ -33,6 +33,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 27. Starting balance and first start (32, 33) | Merged, not released | #27 | 1.0.72 | On a fresh install the home screen offers three actions. Add an account with a balance, change the balance in its settings: capital changes, income and expenses do not |
 | 28. Errors of the loan forms (36, 49, 50, 51) | Merged, not released | #28 | 1.0.72 | Save an empty loan form: each field is marked and the first one is on the screen, also with the keyboard open. In the payment window type a penalty as text and save |
 | 29. Lists and narrow screens (37, 38, 69, 75) | Merged, not released | #29 | 1.0.72 | With sums in billions look at the home card, the records calendar and months, the forecast. Open a record far down the list, save: the list stays. On the computer at 1280 px open a record: the sums stay visible |
+| 30. Reminders (39, 76) | Merged, not released | #30 | 1.0.72 | Set a payment for tomorrow with a reminder on the day, set the time a few minutes ahead, lock the phone: it arrives around that time without the sum on the lock screen. Refuse the notification permission: only then the app asks to allow it |
 
 ## Found on the way
 
@@ -65,3 +66,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 29: a forecast table that does not fit puts the values of each account under each other (measured after
   drawing, not by a fixed width). On the computer the column of sums grows to its longest one, and the page makes way for the panel from 1200 px; narrower windows
   keep the overlay.
+- Step 30: the lock screen gets Android's public version of the notification, without the sum. A phone set to show
+  all notification content on the lock screen shows the full text: that is the user's own choice in Android. The
+  repeat the day after is for payments only, not for money expected to come in.

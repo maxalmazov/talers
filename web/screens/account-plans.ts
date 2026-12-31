@@ -157,12 +157,8 @@ const reminded = (s: { value: string }) => (s.value === "" ? undefined : +s.valu
 function stored(remind?: number) {
   index();
   save();
-  if (
-    remind !== undefined &&
-    window.Store?.remindersAllowed &&
-    !window.Store.remindersAllowed(true)
-  )
-    notify(T("Разрешите уведомления, чтобы получать напоминания о платежах."));
+  /* asks Android; the answer comes to onRemindersAnswer */
+  if (remind !== undefined) window.Store?.remindersAllowed?.(true);
   late.syncReminders();
   late.draw();
 }

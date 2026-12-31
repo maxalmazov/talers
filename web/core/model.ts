@@ -38,8 +38,9 @@ export const aname = id => {
 /* the eye: amounts are masked everywhere but where they are typed or set up */
 export const amountsHidden = () =>
   !!(db && db.hide) && !["add", "settings", "chat"].includes(S.tab);
-export const num = (k, d?) => {
-  if (amountsHidden()) return "•••";
+export const num = (k, d?) => (amountsHidden() ? "•••" : numText(k, d));
+/** The same however amounts are shown: for what leaves the screen. */
+export const numText = (k, d?) => {
   if (typeof d !== "number") d = late.digits("BYN");
   /* the number of digits is how round sums look: cents that are there are always shown */
   if (d < 2 && Math.round(Math.abs(k)) % 10 ** (2 - d)) d = 2;
@@ -52,6 +53,7 @@ export const num = (k, d?) => {
   );
 };
 export const money = (k, c = "BYN") => num(k, late.digits(c)) + " " + late.sym(c);
+export const moneyText = (k, c = "BYN") => numText(k, late.digits(c)) + " " + late.sym(c);
 /* Effect of a record on each account, in that account's currency */
 export function moves(x) {
   if (x.type === INC || x.type === ADJ) return [[x.acc, x.amt]];

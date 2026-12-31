@@ -162,7 +162,8 @@ with sync_playwright() as p:
     g.evaluate("S.tab='payments';S.payView='month';S.payDay='2027-01-22';draw()"); assert "Мама" in main() and "−50,00 Br" in main(); shot("calendar")
     g.evaluate("S.payView='agenda';draw()"); t = main(); assert "По счетам, кредитам и долгам" in t and "Холодильник" in t and "Вклад" in t; shot("agenda")
     g.locator("main .pay-row", has_text="Мама").first.click(); assert "Вернуть долг" in sheet(); g.evaluate("closeSheet()")
-    r = g.evaluate("reminders()"); assert {"at": "2027-01-21", "title": "Мама"}.items() <= [x for x in r if x["title"] == "Мама"][0].items() and [x["at"] for x in r if x["title"] == "Холодильник"] == ["2027-02-09", "2027-03-09"], r
+    r = g.evaluate("reminders()"); assert {"at": "2027-01-21", "title": "Мама"}.items() <= [x for x in r if x["title"] == "Мама"][0].items() and [x["at"] for x in r if x["title"] == "Холодильник" and not x["id"].endswith("|late")] == ["2027-02-09", "2027-03-09"], r
+    assert [x["at"] for x in r if x["title"] == "Холодильник" and x["id"].endswith("|late")] == ["2027-02-11", "2027-03-11"], r
     assert len({x["id"] for x in r}) == len(r)
     f = g.evaluate("(() => { const f = forecast('2027-02-10'), l = f.days.length - 1; return [f.balance.card[l], f.balance.part[l], f.balance.dep[l]] })()")
     assert f == [bal("card") - 10000, bal("part") + 10000, 1000000 + 10192], f
