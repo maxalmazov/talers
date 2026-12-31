@@ -17,6 +17,8 @@ import org.json.JSONObject;
  * Nothing but the login page is served before the code shown on the phone has been typed, and
  * one browser session at a time is let in. Several of its pages may write: FinanceDb refuses a
  * change made on data that is not current any more.
+ * A code lets in once: the phone shows a new one after every login. The connection ends by itself when
+ * nobody has done anything on the computer for half an hour, and when the computer logs out.
  *
  * With a certificate (Tls) the app is served over HTTPS only. The plain address then answers with one
  * page: where to go and the certificate to install; the code is never asked for there.
@@ -28,6 +30,10 @@ final class WebServer {
         String call(String method, JSONArray args) throws Exception;
         String upload(String kind, byte[] bytes) throws Exception;
         void tooManyTries();
+        /** A computer has just logged in; the code is another one now. */
+        void loggedIn();
+        /** The computer logged out, or nobody did anything there for too long. The server is stopped. */
+        void done();
     }
 
     /** The server's certificate, and the authority's one for the computer to trust. */
@@ -46,6 +52,8 @@ final class WebServer {
     private static final int MAX_BODY = 40 * 1024 * 1024, TRIES = 5;
     /** A login lasts 12 hours, then the code is asked again. */
     static final long TOKEN_LIFE = 12 * 3600 * 1000L;
+    /** So long without anything done on the computer ends the connection. */
+    static final long IDLE = 30 * 60 * 1000L;
     /* only the app's own files run; inline styles are used by the interface, inline scripts never */
     private static final String CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
@@ -57,9 +65,13 @@ final class WebServer {
     /** null without encryption */
     final Tls tls;
     /** Address and port of the app, and of the page about the certificate (the same without one). */
-    final String host, plainHost, code;
+    final String host, plainHost;
+    volatile String code;
+    volatile long idleLimit = IDLE;
     private volatile String token;
     private volatile long since;
+    /** When somebody last did something on the computer (or the connection was turned on). */
+    private volatile long seen = now();
     private int fails;
 
     WebServer(Api api, InetAddress address, int port) throws IOException {
@@ -80,8 +92,11 @@ final class WebServer {
             catch (IOException e) { open.close(); throw e; }
         }
         host = address.getHostAddress() + ":" + socket.getLocalPort();
-        code = String.format(java.util.Locale.ROOT, "%06d", random.nextInt(1000000));
+        code = newCode();
         new Thread() { public void run() { accept(socket); } }.start();
+        Thread watch = new Thread() { public void run() { watch(); } };
+        watch.setDaemon(true);
+        watch.start();
         if (plain != null) new Thread() { public void run() { accept(plain); } }.start();
     }
 
@@ -106,7 +121,31 @@ final class WebServer {
         }
     }
 
+    /** Not the wall clock: changing the date must not prolong or end a session. */
+    private static long now() {
+        return System.nanoTime() / 1000000;
+    }
+
+    private String newCode() {
+        String next;
+        do next = String.format(java.util.Locale.ROOT, "%06d", random.nextInt(1000000));
+        while (next.equals(code));
+        return next;
+    }
+
+    private void watch() {
+        while (!socket.isClosed()) {
+            try { Thread.sleep(500); }
+            catch (InterruptedException e) { return; }
+            if (!socket.isClosed() && now() - seen > idleLimit) {
+                stop();
+                api.done();
+            }
+        }
+    }
+
     void stop() {
+        token = null;
         try { socket.close(); } catch (IOException ignored) { }
         if (plain != null) try { plain.close(); } catch (IOException ignored) { }
         pool.shutdown();
@@ -163,7 +202,7 @@ final class WebServer {
             send(out, "403 Forbidden", "text/plain", new byte[0], "");
             return;
         }
-        boolean in_ = token != null && System.currentTimeMillis() - since < TOKEN_LIFE
+        boolean in_ = token != null && now() - since < TOKEN_LIFE
                 && same("talers=" + token, cookie(head.get("cookie")));
         int length = head.containsKey("content-length") ? Integer.parseInt(head.get("content-length")) : 0;
         if (length < 0 || length > (in_ ? MAX_BODY : 1000)) {
@@ -189,6 +228,13 @@ final class WebServer {
             if (name.matches("index\\.html|app\\.css|chart\\.js|(js|pc)(/[A-Za-z0-9_-]+)+\\.(js|css)")) file(out, name);
             else send(out, "404 Not Found", "text/plain", new byte[0], "");
         } else if (method.equals("POST") && "1".equals(head.get("x-talers"))) {
+            active(head.get("x-idle"));
+            if (path.equals("/logout")) {
+                stop();
+                send(out, "200 OK", "application/json", "{\"r\":true}".getBytes("UTF-8"), "");
+                api.done();
+                return;
+            }
             try {
                 String result;
                 if (path.equals("/api")) {
@@ -205,6 +251,15 @@ final class WebServer {
         } else {
             send(out, "403 Forbidden", "text/plain", new byte[0], "");
         }
+    }
+
+    /**
+     * The page asks for changes all the time, so a request alone proves nothing: it says how many
+     * milliseconds ago its user last did something.
+     */
+    private void active(String idle) {
+        if (idle == null || !idle.matches("\\d{1,12}")) return;
+        seen = Math.max(seen, now() - Long.parseLong(idle));
     }
 
     /** The plain address of an encrypted connection: how to trust the certificate, and the certificate. */
@@ -243,10 +298,12 @@ final class WebServer {
             StringBuilder t = new StringBuilder();
             for (byte x : b) t.append(String.format("%02x", x & 255));
             token = t.toString();
-            since = System.currentTimeMillis();
+            since = seen = now();
             fails = 0;
+            code = newCode();
             send(out, "303 See Other", "text/plain", new byte[0],
                     "Location: /\r\nSet-Cookie: talers=" + token + "; HttpOnly; SameSite=Strict; Path=/" + (tls != null ? "; Secure" : "") + "; Max-Age=" + TOKEN_LIFE / 1000 + "\r\n");
+            api.loggedIn();
         } else {
             fails++;
             send(out, "303 See Other", "text/plain", new byte[0], "Location: /?wrong\r\n");

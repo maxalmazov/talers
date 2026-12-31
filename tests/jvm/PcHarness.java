@@ -45,6 +45,8 @@ public class PcHarness {
             }
             public String upload(String kind, byte[] bytes) { return kind.equals("photo") ? "\"a.jpg\"" : "false"; }
             public void tooManyTries() { System.out.println("STOPPED"); }
+            public void loggedIn() { logins++; }
+            public void done() { done = true; }
         };
         final InetAddress here = InetAddress.getByName("127.0.0.1");
         // with "tls" (pc_https_test.py, which compiles TlsHarness too) over HTTPS
@@ -59,6 +61,9 @@ public class PcHarness {
                 else if (l.startsWith("since ")) out.println(db.since(Long.parseLong(l.substring(6))));
                 else if (l.startsWith("write ")) out.println(db.writeAs(l.substring(6)));
                 else if (l.equals("reset")) { db.reset(); out.println("ok"); }
+                else if (l.equals("code")) out.println(PcAccess.code());
+                else if (l.equals("events")) out.println(logins + " " + done);
+                else if (l.startsWith("idle ")) { PcAccess.idleLimit(Long.parseLong(l.substring(5))); out.println("ok"); }
                 else if (l.equals("lose")) { lose = true; out.println("ok"); }
                 else if (l.equals("stop")) { PcAccess.stop(); out.println("ok"); }
                 else if (l.startsWith("start ")) out.println(PcAccess.start(api, here, Integer.parseInt(l.substring(6))));
@@ -68,5 +73,6 @@ public class PcHarness {
         Thread.sleep(Long.MAX_VALUE);
     }
 
-    private static volatile boolean lose;
+    private static volatile boolean lose, done;
+    private static volatile int logins;
 }

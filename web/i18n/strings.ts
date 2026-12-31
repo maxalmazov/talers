@@ -1540,9 +1540,9 @@ export const DICT: Record<string, [string, string]> = {
   "Откройте на компьютере": ["Open on your computer", "Адкрыйце на камп'ютары"],
   "Код доступа": ["Access code", "Код доступу"],
   "Компьютер подключён": ["Computer connected", "Камп'ютар падключаны"],
-  "Связь работает, пока вы её не отключите": [
-    "The link works until you turn it off",
-    "Сувязь працуе, пакуль вы яе не адключыце",
+  "Отключится сама, если на компьютере полчаса ничего не делать": [
+    "Disconnects by itself after half an hour of nothing done on the computer",
+    "Адключыцца сама, калі на камп'ютары паўгадзіны нічога не рабіць",
   ],
   "Отключить компьютер": ["Disconnect the computer", "Адключыць камп'ютар"],
   "Все записи и графики в браузере компьютера, по Wi-Fi.": [
@@ -2486,10 +2486,10 @@ export const DICT: Record<string, [string, string]> = {
   "Оставить как в базе": ["Keep the saved one", "Пакінуць як у базе"],
   "Сохранить обе записи": ["Keep both records", "Захаваць абодва запісы"],
   "Заблокировать сейчас": ["Lock now", "Заблакіраваць зараз"],
-  "Телефоном можно пользоваться как обычно: записи появляются на обоих устройствах сами. Связь останется, пока вы не отключите её здесь или в уведомлении.":
+  "Телефоном можно пользоваться как обычно: записи появляются на обоих устройствах сами. Код действует один раз. Связь отключается здесь, в уведомлении, кнопкой «Выйти» на компьютере или сама, если на нём полчаса ничего не делать.":
     [
-      "Use the phone as usual: records appear on both devices by themselves. The connection stays until you end it here or in the notification.",
-      "Тэлефонам можна карыстацца як звычайна: запісы з’яўляюцца на абедзвюх прыладах самі. Сувязь застанецца, пакуль вы не адключыце яе тут або ў паведамленні.",
+      "Use the phone as usual: records appear on both devices by themselves. The code works once. The connection ends here, in the notification, with “Log out” on the computer, or by itself after half an hour of nothing done there.",
+      "Тэлефонам можна карыстацца як звычайна: запісы з’яўляюцца на абедзвюх прыладах самі. Код дзейнічае адзін раз. Сувязь адключаецца тут, у паведамленні, кнопкай «Выйсці» на камп’ютары або сама, калі на ім паўгадзіны нічога не рабіць.",
     ],
   "Продолжить здесь": ["Go on here", "Працягнуць тут"],
   "Компьютер отключён": ["The computer is disconnected", "Камп’ютар адключаны"],
@@ -3488,4 +3488,15 @@ export const DICT: Record<string, [string, string]> = {
     "The file is too big: at most 40 MB can be loaded.",
     "Файл занадта вялікі: можна загрузіць не больш за 40 МБ.",
   ],
+  "Вы вышли. Чтобы подключиться снова, включите связь с компьютером на телефоне.": [
+    "You have logged out. To connect again, turn the computer connection on on the phone.",
+    "Вы выйшлі. Каб падключыцца зноў, уключыце сувязь з камп’ютарам на тэлефоне.",
+  ],
+  "Не все изменения дошли до телефона и пропадут. Выйти?": [
+    "Not all changes have reached the phone, and they will be lost. Log out?",
+    "Не ўсе змены дайшлі да тэлефона і прападуць. Выйсці?",
+  ],
+  Выйти: ["Log out", "Выйсці"],
+  "Выполнен вход с компьютера": ["A computer has logged in", "Выкананы ўваход з камп’ютара"],
+  "Вход с компьютера в": ["Computer logged in at", "Уваход з камп’ютара ў"],
 };

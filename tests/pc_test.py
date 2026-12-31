@@ -13,8 +13,15 @@ subprocess.run(["javac", "-encoding", "utf-8", "-cp", CP, "-d", str(OUT), "andro
                 "../../src/by/finance/app/FinanceDb.java", "../../src/by/finance/app/WebServer.java", "PcHarness.java"],
                cwd=JVM, check=True, capture_output=True)
 server = subprocess.Popen(["java", "-Dfile.encoding=UTF-8", "-cp", f"{OUT}:{CP}", "PcHarness", str(OUT / "db"), str(APP / "assets")],
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 host, code = server.stdout.readline().split()
+
+def java(line):
+    server.stdin.write(line + "\n"); server.stdin.flush()
+    # "STOPPED" is said again for every wrong code after the fifth
+    while (r := server.stdout.readline().strip()) == "STOPPED":
+        pass
+    return r
 
 def req(method, path, body=None, headers={}):
     c = http.client.HTTPConnection(host, timeout=10)
@@ -40,7 +47,10 @@ try:
         g.goto(f"http://{host}/?wrong"); assert g.locator("#bad").is_visible(), "login page script blocked"
         g.goto(f"http://{host}/")
         g.fill("input[name=code]", code); g.click("button"); g.wait_for_timeout(1500)
-        assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 16], errors
+        assert g.evaluate("[window.PC,S.tab,$('tabs').querySelectorAll('button').length]") == [True, "board", 17], errors
+        # a code lets in once: the phone has another one now and was told about the login
+        assert java("code") != code and java("events") == "1 false"
+        assert req("POST", "/login", "code=" + code)[2]["Location"] == "/?wrong", "the same code let a second one in"
         jar = g.context.cookies()[0]
         cookie = "talers=" + jar["value"]
         assert jar["httpOnly"] and jar["sameSite"] == "Strict" and 0 < jar["expires"] - time.time() <= 12 * 3600 + 60
@@ -141,6 +151,46 @@ try:
         req("POST", "/login", "code=x")
     assert server.stdout.readline().strip() == "STOPPED"
     assert req("POST", "/login", "code=" + code)[2]["Location"] == "/?wrong"
+
+    # ---- a session ends: by logging out, and by itself when nothing is done on the computer
+    def connect(g):
+        host, code = java("start 0").split()
+        g.goto(f"http://{host}/"); g.fill("input[name=code]", code); g.click("button")
+        g.wait_for_timeout(1500)
+        return host, {"Cookie": "talers=" + g.context.cookies()[0]["value"], "X-Talers": "1"}
+
+    def closed(host):
+        try:
+            http.client.HTTPConnection(host, timeout=2).request("GET", "/")
+            return False
+        except OSError:
+            return True
+    ask = '{"m":"dbRev","a":[]}'
+    with sync_playwright() as p:
+        g = p.chromium.launch().new_page(viewport={"width": 1440, "height": 900})
+        errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
+        host, headers = connect(g)
+        assert req("POST", "/logout", "", {"Cookie": headers["Cookie"]})[0] == 403          # no X-Talers
+        assert req("POST", "/logout", "", {"X-Talers": "1"})[0] == 401                      # not logged in
+        g.click("#tabs .leave"); g.wait_for_selector("#pc-left")
+        assert g.evaluate("[!!window.S, document.querySelectorAll('#tabs').length]") == [False, 0] and not errors, errors
+        assert closed(host) and java("events").endswith("true")
+
+        # the open page asks for changes all the time: that alone must not keep the session
+        host, headers = connect(g)
+        java("idle 4000")      # the open page asks every two seconds
+        for _ in range(14):     # somebody is working: longer than the limit, and still connected
+            g.mouse.move(10 + _, 10); g.wait_for_timeout(500)
+        assert not closed(host)
+        g.wait_for_timeout(7000)
+        assert closed(host), "an untouched open page kept the session"
+        # a request that says nothing about its user does not prolong a session either
+        host, headers = connect(g); g.goto("about:blank"); java("idle 1500")
+        for _ in range(8):
+            try: req("POST", "/api", ask, headers)
+            except OSError: break
+            time.sleep(.4)
+        assert closed(host)
     print("computer connection: ok")
 finally:
     server.kill()

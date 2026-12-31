@@ -28,6 +28,7 @@ export const catOptions = type =>
     .sort((a, b) => a[1].localeCompare(b[1]));
 /* ===== Interface ===== */
 export const ICONS = {
+  exit: "M14 4H6v16h8M11 12h10M17 8l4 4-4 4",
   eye: "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
   eyeOff:
     "M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6zM4 3l16 18",

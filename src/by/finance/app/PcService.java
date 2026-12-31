@@ -14,26 +14,39 @@ import org.json.JSONObject;
 
 /**
  * Keeps the server for a computer alive with the screen off or the app left, until the user
- * turns it off. A foreground service with a notification, which is how Android allows that.
+ * turns it off, the computer logs out or nothing is done there for half an hour. A foreground service with a notification, which is how Android allows that.
  */
 public final class PcService extends Service {
     private static final String STOP = "by.finance.app.PC_STOP", CHANNEL = "pc";
     private static final int ID = 1;
     private static volatile WebServer server;
-    private static String title = "Talers", text = "", stopLabel = "Stop";
+    private static String title = "Talers", text = "", stopLabel = "Stop", entered = "";
+    /** When a computer last logged in, as the time of day; null before that. */
+    private static String loginTime;
+    private static PcService running;
     /** The screen to tell when the connection ends; null when there is none. */
     static MainActivity screen;
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
 
-    static void labels(String t, String x, String s) {
+    static void labels(String t, String x, String s, String e) {
         title = t;
         text = x;
         stopLabel = s;
+        entered = e;
+    }
+
+    /** Tells the phone's owner: in the notification and, when the app is open, on the screen. */
+    static void loggedIn() {
+        if (server == null) return;
+        loginTime = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(new java.util.Date());
+        if (running != null) running.startForeground(ID, running.notification());
+        if (screen != null) screen.pcLoggedIn();
     }
 
     static void start(Context c, WebServer s) {
         server = s;
+        loginTime = null;
         c.startService(new Intent(c, PcService.class));
     }
 
@@ -70,6 +83,7 @@ public final class PcService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
+        running = this;
         startForeground(ID, notification());
         if (awake == null) {
             awake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "talers:pc");
@@ -102,13 +116,14 @@ public final class PcService extends Service {
         PendingIntent off = PendingIntent.getService(this, 0, new Intent(this, PcService.class).setAction(STOP), fixed);
         PendingIntent open = PendingIntent.getActivity(this, 1,
                 getPackageManager().getLaunchIntentForPackage(getPackageName()), fixed);
-        return b.setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(title).setContentText(text)
+        return b.setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(title).setContentText(loginTime == null ? text : entered + " " + loginTime)
                 .setContentIntent(open).setOngoing(true)
                 .addAction(android.R.drawable.ic_menu_close_clear_cancel, stopLabel, off).build();
     }
 
     @Override
     public void onDestroy() {
+        running = null;
         if (awake != null) {
             awake.release();
             wifi.release();

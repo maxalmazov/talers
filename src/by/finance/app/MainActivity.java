@@ -134,6 +134,10 @@ public class MainActivity extends Activity {
         PcService.stop(this);
     }
 
+    void pcLoggedIn() {
+        js("window.onPcLogin && onPcLogin()");
+    }
+
     /** The page takes over what the computer changed last; it is never reloaded, a form may be open. */
     void pcStopped() {
         js("window.pcEnded && pcEnded()");

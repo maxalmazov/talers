@@ -19,7 +19,7 @@ private = lambda a: a.startswith(("10.", "192.168.")) or a.startswith("172.") an
 ip = next((a for a in ips if private(a)), None)
 assert ip, f"no private address among {ips}"
 server = subprocess.Popen(["java", "-Dfile.encoding=UTF-8", "-cp", f"{OUT}:{CP}", "PcHarness", str(OUT / "db"), str(APP / "assets"), f"{ip},{OUT}"],
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True)
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 host, code, plain, sha1, sha256 = server.stdout.readline().split()
 
 
@@ -84,7 +84,9 @@ try:
         b = p.chromium.launch(env=env, args=["--no-proxy-server"]); g = b.new_page(viewport={"width": 1280, "height": 800})
         errors = []; g.on("pageerror", lambda e: errors.append(str(e)))
         g.goto(f"http://{plain}/"); g.wait_for_url(f"https://{host}/", timeout=10000)
-        g.fill("input[name=code]", code); g.click("button"); g.wait_for_timeout(1500)
+        # the first login used the code up: the phone shows another one
+        server.stdin.write("code\n"); server.stdin.flush()
+        g.fill("input[name=code]", server.stdout.readline().strip()); g.click("button"); g.wait_for_timeout(1500)
         assert g.evaluate("[location.protocol, isSecureContext, window.PC, S.tab]") == ["https:", True, True, "board"], errors
         g.evaluate("db.accounts=[{id:'a',name:'A',group:'Cash',cur:'BYN'}];db.cats=[{id:'c',name:'c',type:1,parent:''}];db.tx=[{id:'t',date:today,t:1,type:1,acc:'a',cat:'c',amt:5,byn:5,note:'tls'}];index();save()"); g.wait_for_timeout(800)
         g.reload(); g.wait_for_timeout(1500); assert g.evaluate("db.tx.map(x=>x.note)") == ["tls"] and errors == [], errors

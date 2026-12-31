@@ -8,6 +8,8 @@ public class PcAccess {
         String call(String m, JSONArray a) throws Exception;
         String upload(String kind, byte[] bytes) throws Exception;
         void tooManyTries();
+        void loggedIn();
+        void done();
     }
     private static WebServer now;
     /** Starts the server (port 0: any free one); returns the address and the code. */
@@ -26,7 +28,12 @@ public class PcAccess {
             public String call(String m, JSONArray a) throws Exception { return api.call(m, a); }
             public String upload(String k, byte[] b) throws Exception { return api.upload(k, b); }
             public void tooManyTries() { api.tooManyTries(); }
+            public void loggedIn() { api.loggedIn(); }
+            public void done() { api.done(); }
         };
     }
     public static void stop() { now.stop(); }
+    /** The code the phone shows at the moment. */
+    public static String code() { return now.code; }
+    public static void idleLimit(long ms) { now.idleLimit = ms; }
 }

@@ -28,6 +28,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 22. Windows keep what was typed (24, 74) | Merged, not released | #22 | 1.0.72 | Fill a window or the record form and press Back, tap beside it, swipe it down: it asks. With a PIN, leave the app for more than a minute and return: after the PIN the window and its text are there |
 | 23. Android screen recreation (23, 25) | Merged, not released | #23 | 1.0.72 | Start a record, change the system font size or kill the app in recent apps, return: the form is there (after the PIN). Save a copy of the data, choose a folder: the file is not empty |
 | 24. Honest backups (26, 27, 55) | Merged, not released | #24 | 1.0.72 | Backup settings: save photos to a file, on another phone or after clearing load the records copy and then the photos. Load a Money Manager file with "Заменить всё": your rates and settings stay |
+| 25. Computer session expires (29, 30, 62) | Merged, not released | #25 | 1.0.72 | Connect a computer, log in: the phone says so and shows another code. Leave the computer alone for 30 minutes: the connection ends and the app asks for the PIN. "Выйти" on the computer disconnects. A full reset disconnects and the computer no longer trusts the new certificate without installing it |
 
 ## Found on the way
 
@@ -54,3 +55,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 23: `density` is not in `configChanges`: the android-23 jar the APK is built with has no such value (aapt
   rejects the name and a number). A change of the display size still builds the screen anew; the record form comes
   back from its draft, other open windows do not.
+- Step 25: the idle time is fixed at 30 minutes. The computer's page says with each request how long ago its user
+  touched it (`X-Idle`); requests that say nothing, the automatic polling included, do not prolong a session.
+  "Log out" on the computer ends the whole connection, so that the PIN is asked on the phone again.

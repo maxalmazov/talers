@@ -10,12 +10,18 @@ window.PC = true;
     if (status !== 200) throw trouble(status, text);
     return JSON.parse(text).r;
   };
+  /* The phone ends a session nobody works in. The page asks for changes all the time, so every request
+     says when its user last did something. */
+  let touched = Date.now();
+  for (const type of ["pointerdown", "pointermove", "keydown", "wheel"])
+    addEventListener(type, () => (touched = Date.now()), { capture: true, passive: true });
+  const headers = () => ({ "X-Talers": "1", "X-Idle": String(Math.max(0, Date.now() - touched)) });
   /* Answered while the page waits: reading at start-up, photos and Money Manager files. Saving and
      asking for changes never go this way, see dbSend below. */
   const call = (m, ...a) => {
     const x = new XMLHttpRequest();
     x.open("POST", "/api", false);
-    x.setRequestHeader("X-Talers", "1");
+    for (const [k, v] of Object.entries(headers())) x.setRequestHeader(k, v);
     try {
       x.send(JSON.stringify({ m, a }));
     } catch {
@@ -28,7 +34,7 @@ window.PC = true;
     try {
       r = await fetch(url, {
         method: "POST",
-        headers: { "X-Talers": "1" },
+        headers: headers(),
         body,
         signal: limit ? AbortSignal.timeout(limit) : undefined,
       });
@@ -70,6 +76,8 @@ window.PC = true;
       }
       return !r.url.endsWith("?wrong");
     },
+    /* ends the session and the connection */
+    logout: () => post("/logout", "", 6000),
     photoLater: name => later("photo", name),
     prunePhotos() {},
     oldData: () => "",

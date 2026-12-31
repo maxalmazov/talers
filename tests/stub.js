@@ -87,7 +87,7 @@ window.Store = (() => {
     },
     pcStart(...labels) {
       s.pc = true;
-      s.pcSecure = labels[3];
+      s.pcSecure = labels[4];
       window.__pcLabels = labels;
       put();
       window.onPc(JSON.parse(this.pcStatus()).url, "123456");
