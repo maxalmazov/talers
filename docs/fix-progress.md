@@ -38,6 +38,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 32. Buttons, focus, large text (41, 42, 43, 71) | Merged, not released | #32 | 1.0.72 | With TalkBack walk through a list, open a row, save. Set the phone's font size to the largest but one and look through the screens. Enlarge a page with two fingers: it must not turn to another month or section. Connect a computer with the app in English |
 | 33. Speed on a large base (44) | Merged, not released | #33 | 1.0.72 | Open "Payments" on your own base: it should come up at once |
 | 34. Tests catch deliberate mistakes (45) | Merged, not released | #34 | 1.0.72 | Nothing: tests only |
+| 35. Corrections and investments (46, 47) | Merged, not released | #35 | 1.0.72 | Sell a part of a holding with a fractional quantity: the account's total must not change |
 
 ## Found on the way
 
@@ -86,3 +87,5 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   differs from the payment in the same currency and would then move it to the debt, but no screen passes one.
 - Step 34: two planned mistakes change nothing by themselves (the differentiated loan's count of payments left
   after an early repayment; `alike(mine, theirs)` for edited records), so their neighbours were tried instead.
+- Step 35: problem 46 (a note changing the BYN sum of a negative correction) was already fixed in step 4; only a
+  test was added. Records of sales made before are left as they are: they can differ by a kopeck.

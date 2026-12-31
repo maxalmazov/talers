@@ -200,7 +200,9 @@ export interface Holding {
   /** when the price was set */
   date: string;
 }
-const cents = (qty: number, price: number) => Math.round(qty * price * 100);
+/* 0.5 × 2.01 × 100 is 100.49999999999999 to the machine: the excess digits go before rounding */
+const cents = (qty: number, price: number) =>
+  Math.round(Number((qty * price * 100).toPrecision(15)));
 export const investedIn = (h: Holding) => cents(h.qty, h.cost);
 export const valueOf = (h: Holding) => cents(h.qty, h.price);
 export const gainOf = (h: Holding) => valueOf(h) - investedIn(h);
@@ -211,9 +213,12 @@ export function buyMore(h: Holding, qty: number, price: number) {
   h.cost = tidy((h.qty * h.cost + qty * price) / all);
   h.qty = all;
 }
-/** Sells a part and returns the profit it brought (minus: the loss), minor units. */
+/**
+ * Sells a part and returns the profit it brought (minus: the loss), minor units: what the holding
+ * had gained at this price less what the rest of it has, so that not a kopeck appears or is lost.
+ */
 export function sellPart(h: Holding, qty: number, price: number): number {
-  const got = cents(qty, price) - cents(qty, h.cost);
+  const before = gainOf({ ...h, price });
   h.qty = Math.max(0, tidy(h.qty - qty));
-  return got;
+  return before - gainOf({ ...h, price });
 }
