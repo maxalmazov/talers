@@ -70,10 +70,17 @@ window.PC = true;
     login: async code => {
       let r;
       try {
-        r = await fetch("/login", { method: "POST", body: "code=" + code });
+        // the page's referrer policy would hide the origin the phone checks
+        r = await fetch("/login", {
+          method: "POST",
+          body: "code=" + code,
+          referrerPolicy: "same-origin",
+        });
       } catch {
         throw trouble(0);
       }
+      // too many wrong codes: none is looked at for a while
+      if (r.url.endsWith("?wait")) throw trouble(429);
       return !r.url.endsWith("?wrong");
     },
     /* ends the session and the connection */

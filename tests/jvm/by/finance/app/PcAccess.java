@@ -36,4 +36,5 @@ public class PcAccess {
     /** The code the phone shows at the moment. */
     public static String code() { return now.code; }
     public static void idleLimit(long ms) { now.idleLimit = ms; }
+    public static void slow(long ms) { now.slow = ms; }
 }

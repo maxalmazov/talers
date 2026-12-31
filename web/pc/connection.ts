@@ -47,8 +47,12 @@ export function showState() {
         try {
           if (await native.login(code.value.trim())) return void retry();
           toast(T("Неверный код"));
-        } catch {
-          toast(T("Нет связи с телефоном"));
+        } catch (e: any) {
+          toast(
+            e?.status === 429
+              ? T("Слишком много неверных кодов. Подождите и попробуйте ещё раз.")
+              : T("Нет связи с телефоном")
+          );
         }
         code.select();
       };
