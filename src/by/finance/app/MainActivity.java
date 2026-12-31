@@ -130,6 +130,14 @@ public class MainActivity extends Activity {
         js("window.onPc('" + server.url() + "','" + server.code + "')");
     }
 
+    /** The answer to the question about notifications asked for the reminders. */
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (code == 2 && results.length > 0)
+            js("window.onRemindersAnswer && window.onRemindersAnswer("
+                    + (results[0] == PackageManager.PERMISSION_GRANTED) + ")");
+    }
+
     void stopPc() {
         PcService.stop(this);
     }

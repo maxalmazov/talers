@@ -7,7 +7,7 @@ import android.app.job.JobService;
 public class ReminderJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
-        Reminders.check(getApplicationContext());
+        Reminders.check(getApplicationContext(), params.getJobId());
         return false;
     }
 

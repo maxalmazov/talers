@@ -3,6 +3,7 @@ import { LANG, LANG_NAMES, T } from "../i18n";
 import { native } from "../core/util";
 import { S, db, today } from "../core/model";
 import { startDay } from "../core/period";
+import { REMIND_AT } from "../core/recurring";
 import { card, el, notify, open_, row, section, select, switchRow, toast } from "../ui/dom";
 import { save } from "../data/storage";
 import { exportCopy, exportMm, restoreSafety } from "../data/moneymanager";
@@ -70,7 +71,19 @@ export function generalSettings(v) {
           late.draw();
         }
       ),
-      el("small", {}, T("Если в месяце меньше дней, он начнётся в последний день."))
+      el("small", {}, T("Если в месяце меньше дней, он начнётся в последний день.")),
+      el("small", {}, T("Время напоминаний о платежах")),
+      el("input", {
+        type: "time",
+        ariaLabel: T("Время напоминаний о платежах"),
+        value: db.remindAt || REMIND_AT,
+        onchange: e => {
+          db.remindAt = e.target.value || undefined;
+          save();
+          late.syncReminders();
+        },
+      }),
+      el("small", {}, T("Android может показать напоминание позже, чтобы беречь заряд."))
     )
   );
   v.append(late.ratesCard());

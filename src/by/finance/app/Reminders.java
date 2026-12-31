@@ -16,12 +16,15 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /**
- * Payment reminders: the list from the web part is kept here and a job looks at it a few times a
- * day, also while the app is closed. Without the notification permission nothing is shown, and
+ * Payment reminders: the list from the web part is kept here. A job set for the next hour that
+ * something is due looks at it, also while the app is closed; a periodic one stands behind it.
+ * Android may start either later than asked, to save the battery. Without the notification permission nothing is shown, and
  * the payment calendar in the app works as before.
  */
 final class Reminders {
     private static final int JOB = 7;
+    /** The one-off job of the next reminder, under one of two ids: the running one is not replaced. */
+    private static final int NEXT = 8, NEXT_AFTER = 9;
     private static final String CHANNEL = "payments";
 
     static SharedPreferences prefs(Context c) {
@@ -37,6 +40,8 @@ final class Reminders {
         JobScheduler jobs = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (all.length() == 0) {
             jobs.cancel(JOB);
+            jobs.cancel(NEXT);
+            jobs.cancel(NEXT_AFTER);
             return;
         }
         jobs.schedule(new JobInfo.Builder(JOB, new ComponentName(c, ReminderJob.class))
@@ -44,8 +49,12 @@ final class Reminders {
         check(c);
     }
 
-    /** Shows what is due and not shown yet. */
-    static synchronized void check(Context c) {
+    static void check(Context c) {
+        check(c, 0);
+    }
+
+    /** Shows what is due and not shown yet, and sets the job of the next one. */
+    static synchronized void check(Context c, int running) {
         try {
             if (Build.VERSION.SDK_INT >= 33 && c.checkPermission("android.permission.POST_NOTIFICATIONS",
                     android.os.Process.myPid(), android.os.Process.myUid()) != PackageManager.PERMISSION_GRANTED)
@@ -53,31 +62,55 @@ final class Reminders {
             SharedPreferences p = prefs(c);
             JSONArray all = new JSONArray(p.getString("list", "[]"));
             Set<String> shown = new HashSet<String>(p.getStringSet("shown", new HashSet<String>()));
-            String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-            for (JSONObject r : ReminderQueue.due(all, today, shown)) {
-                post(c, r.getString("id").hashCode(), r.getString("title"), r.optString("text"));
+            SimpleDateFormat minute = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
+            String[] now = minute.format(new Date()).split(" ");
+            for (JSONObject r : ReminderQueue.due(all, now[0], now[1], shown)) {
+                post(c, r);
                 shown.add(r.getString("id"));
             }
             p.edit().putStringSet("shown", shown).commit();
+            JobScheduler jobs = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            String next = ReminderQueue.next(all, now[0], now[1], shown);
+            int id = running == NEXT ? NEXT_AFTER : NEXT;
+            if (running != NEXT && running != NEXT_AFTER) jobs.cancel(NEXT_AFTER);
+            if (next == null) {
+                jobs.cancel(id);
+                return;
+            }
+            long wait = Math.max(0, minute.parse(next).getTime() - System.currentTimeMillis());
+            jobs.schedule(new JobInfo.Builder(id, new ComponentName(c, ReminderJob.class))
+                    .setMinimumLatency(wait).setOverrideDeadline(wait + 15 * 60 * 1000L).setPersisted(true).build());
         } catch (Exception ignored) {
             // a damaged list waits for the app to hand over a new one
         }
     }
 
+    /** The sum is in "text" only: a locked screen that hides private content shows "public". */
     @SuppressWarnings("deprecation")
-    private static void post(Context c, int id, String title, String text) throws Exception {
+    private static void post(Context c, JSONObject r) throws Exception {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        String title = r.getString("title"), text = r.optString("text");
+        Notification.Builder b = builder(c, nm, r), locked = builder(c, nm, r);
+        PendingIntent open = PendingIntent.getActivity(c, 2, c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        locked.setContentTitle(title).setContentText(r.optString("public"));
+        nm.notify(r.getString("id").hashCode(), b.setContentTitle(title).setContentText(text)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(locked.getNotification())
+                .setContentIntent(open).setAutoCancel(true).getNotification());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Notification.Builder builder(Context c, NotificationManager nm, JSONObject r) throws Exception {
         Notification.Builder b = new Notification.Builder(c);
         if (Build.VERSION.SDK_INT >= 26) {
-            // channels came with Android 8, which the old android.jar used for building does not know
+            // channels came with Android 8, which the old android.jar used for building does not know;
+            // creating one that exists renames it, so its name follows the language of the app
             Class<?> channel = Class.forName("android.app.NotificationChannel");
-            Object ch = channel.getConstructor(String.class, CharSequence.class, int.class).newInstance(CHANNEL, title, 3);
+            Object ch = channel.getConstructor(String.class, CharSequence.class, int.class)
+                    .newInstance(CHANNEL, r.optString("channel", "Talers"), 3);
             NotificationManager.class.getMethod("createNotificationChannel", channel).invoke(nm, ch);
             Notification.Builder.class.getMethod("setChannelId", String.class).invoke(b, CHANNEL);
         }
-        PendingIntent open = PendingIntent.getActivity(c, 2, c.getPackageManager().getLaunchIntentForPackage(c.getPackageName()),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        nm.notify(id, b.setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle(title).setContentText(text)
-                .setContentIntent(open).setAutoCancel(true).getNotification());
+        return b.setSmallIcon(android.R.drawable.ic_popup_reminder);
     }
 }

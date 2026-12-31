@@ -30,7 +30,9 @@ with sync_playwright() as p:
     cash, loan, rows = g.evaluate(FILL)
     one, two = rows[0][0], rows[1][0]
     left = lambda: g.evaluate(f"forecast('2027-02-28').balance['{cash}'].at(-1)")
-    reminded = lambda: g.evaluate("reminders().map(r => [r.title, r.at]).filter(r => r[1] < '2027-02-28')")
+    told = lambda late: g.evaluate(f"""reminders().filter(r => r.id.endsWith('|late') === {str(late).lower()})
+        .map(r => [r.title, r.at]).filter(r => r[1] < '2027-02-28')""")
+    reminded = lambda: told(False)
     money = lambda v: f"{v // 100:,}".replace(",", " ") + f",{v % 100:02}"
 
     def total():
@@ -42,6 +44,8 @@ with sync_playwright() as p:
     assert left() == 1000000 - one - two, left()
     assert total().startswith("−" + money(one)), total()
     assert reminded() == [["Car", "2027-01-04"], ["Car", "2027-02-04"]], reminded()
+    # each is told once more the day after it, should it stay unpaid
+    assert told(True) == [["Car", "2027-01-06"], ["Car", "2027-02-06"]], told(True)
 
     # a recurring payment for the same loan, linked by the account it pays into: counted once
     for link in ("to: 'debt'", "to: 'debt', loan: '%s'" % loan):
@@ -50,6 +54,7 @@ with sync_playwright() as p:
         assert left() == 1000000 - 2 * one, left()
         assert total().startswith("−" + money(one)), total()
         assert reminded() == [["Car loan", "2027-01-05"], ["Car loan", "2027-02-05"]], reminded()
+        assert told(True) == [["Car loan", "2027-01-06"], ["Car loan", "2027-02-06"]], told(True)
     g.evaluate("db.recurring = []; save(); 1")
 
     # the first payment made a few days early: no longer expected
@@ -58,6 +63,7 @@ with sync_playwright() as p:
     assert left() == 1000000 - rows[0][1] - two, left()
     assert total().startswith("+0") or total().startswith("−0") or total().startswith("+ 0"), total()
     assert reminded() == [["Car", "2027-02-04"]], reminded()
+    assert told(True) == [["Car", "2027-02-06"]], told(True)
 
     # a missed month is overdue: in the forecast from today and told under the balance
     g.clock.set_fixed_time("2027-03-10T12:00:00")

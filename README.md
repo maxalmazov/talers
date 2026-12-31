@@ -479,14 +479,17 @@ today) per day to 7/30/90 days or a date; transfers move money between accounts 
 going below zero are flagged. It is an estimate: rates are today's, unplanned spending is not included.
 
 **Reminders**: per rule on the day and/or 1, 3, 7 or any number of days before. The web part works out the reminders of
-the next 60 days (id `rule|date|days`) and hands them to Android (`Store.remindersSet`), which checks them every few
-hours with JobScheduler and on every list change, shows each once (missed ones up to 3 days late) and forgets those no
-longer in the list, so editing, pausing or deleting a rule updates them. Without the notification permission nothing
+the next 60 days (id `rule|date|days`, and `rule|date|late` for the day after a payment that was not made) and hands
+them to Android (`Store.remindersSet`). Each is shown at the chosen hour (9:00 unless changed in the general settings)
+by a JobScheduler job set for it, with a periodic one behind; Android may delay either to save the battery. Each is
+shown once (missed ones up to 3 days late) and those no longer in the list are forgotten, so editing, pausing or
+deleting a rule updates them. The sum is left out when amounts are hidden, and a locked screen that hides private
+content never shows it. Without the notification permission nothing
 is shown by the system, the app still shows overdue and due payments; on the computer a message is shown on opening.
 
 Tests: `node tests/recur_test.mjs` (date rules), `python3 tests/payments_ui_test.py` (form, paying, duplicates, failed
 save, bulk, edit scopes, deleted records, pause, forecast, reminders, persistence, backups), the reminder queue in
-`tests/drive_test.py`. Not done: reminders at a time of day, rules shared with Money Manager, exchange-rate forecasts.
+`tests/drive_test.py`. Not done: rules shared with Money Manager, exchange-rate forecasts.
 
 ## Windows
 

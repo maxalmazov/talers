@@ -44,6 +44,7 @@ const LOOKS: Record<string, (v) => boolean> = {
   capMonth: isStr,
   accTap: isStr,
   clock: isStr,
+  remindAt: v => isStr(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
   calDay: isStr,
   lang: isStr,
   lastAcc: isStr,

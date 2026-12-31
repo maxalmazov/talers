@@ -1,6 +1,6 @@
 import { N, T } from "../i18n";
 import { EXP, INC, TRF, uid } from "./util";
-import { A, C, db, index, money, moves, root, today, toByn, credit } from "./model";
+import { A, C, db, index, money, moves, root, today, toByn, credit, moneyText } from "./model";
 import { dues } from "./accountplans";
 import { exchange } from "./goals";
 import { type Loan, type LoanBook, type LoanRow, loanBook, loanRows, openLoans } from "./loans";
@@ -821,67 +821,72 @@ export function expectedTotals(list: Occurrence[]) {
 
 /* ---------- reminders ---------- */
 
+export interface Reminder {
+  id: string;
+  /** the day and hour to show it */
+  at: string;
+  time: string;
+  title: string;
+  /** with the sum, unless amounts are hidden */
+  text: string;
+  /** what a locked screen may show: never the sum */
+  public: string;
+  /** the name of Android's notification channel */
+  channel: string;
+}
+export const REMIND_AT = "09:00";
+
 /**
  * Reminders of the next 60 days for the Android shell: one per expected payment and number of
- * days before, with an id that never repeats for the same payment.
+ * days before, and one more the day after a payment that was not made, with an id that never
+ * repeats for the same payment.
  */
-export function reminders(): { id: string; at: string; title: string; text: string }[] {
-  const out: { id: string; at: string; title: string; text: string }[] = [];
-  const loans = loanDues(today, shiftDays(today, 60)),
+export function reminders(): Reminder[] {
+  const out: Reminder[] = [],
+    time = db.remindAt || REMIND_AT,
+    yesterday = shiftDays(today, -1);
+  const add = (id: string, at: string, title: string, when: string, sum: string) => {
+    if (at < today) return;
+    out.push({
+      id,
+      at,
+      time,
+      title,
+      text: db.hide ? when : when + " · " + sum,
+      public: when,
+      channel: T("Платежи"),
+    });
+  };
+  const before = (d: number) => (d === 0 ? T("Сегодня") : T("Через {n} дн.", { n: d })),
+    missed = (id: string, date: string, title: string, sum: string) =>
+      add(id + "|late", shiftDays(date, 1), title, T("Платёж просрочен"), sum);
+  const loans = loanDues(yesterday, shiftDays(today, 60)),
     settled = settledByLoan(loans);
-  for (const o of occurrences(today, shiftDays(today, 60)))
+  for (const o of occurrences(yesterday, shiftDays(today, 60)))
     if (
       o.rule.status === "active" &&
+      o.rule.remind.length &&
       !settled.has(o.key) &&
-      (o.status === "upcoming" || o.status === "due")
-    )
-      for (const d of o.rule.remind) {
-        const at = shiftDays(o.when, -d);
-        if (at < today) continue;
-        out.push({
-          id: o.key + "|" + d,
-          at,
-          title: o.rule.name,
-          text:
-            (d === 0 ? T("Сегодня") : T("Через {n} дн.", { n: d })) +
-            " · " +
-            (o.pay.amount / 100).toFixed(2) +
-            " " +
-            o.cur,
-        });
-      }
-  for (const d of unpaidLoans(loans)) {
-    const before = d.loan.remind ?? 1,
-      at = shiftDays(d.date, -before);
-    if (before < 0 || at < today) continue;
-    out.push({
-      id: "loan|" + d.loan.id + "|" + d.date + "|" + before,
-      at,
-      title: d.loan.name,
-      text:
-        (before === 0 ? T("Сегодня") : T("Через {n} дн.", { n: before })) +
-        " · " +
-        (d.sum / 100).toFixed(2) +
-        " " +
-        d.loan.cur,
-    });
+      ["upcoming", "due", "overdue"].includes(o.status)
+    ) {
+      const sum = moneyText(o.pay.amount, o.cur);
+      for (const d of o.rule.remind)
+        add(o.key + "|" + d, shiftDays(o.when, -d), o.rule.name, before(d), sum);
+      if (o.type !== INC) missed(o.key, o.when, o.rule.name, sum);
+    }
+  for (const d of loans) {
+    const days = d.loan.remind ?? 1;
+    if (d.by || d.state === "paid" || d.sum <= 0 || days < 0) continue;
+    const id = "loan|" + d.loan.id + "|" + d.date,
+      sum = moneyText(d.sum, d.loan.cur);
+    add(id + "|" + days, shiftDays(d.date, -days), d.loan.name, before(days), sum);
+    missed(id, d.date, d.loan.name, sum);
   }
   for (const x of dues(shiftDays(today, 60))) {
     if (x.remind === undefined) continue;
-    const at = shiftDays(x.date, -x.remind);
-    if (at < today) continue;
-    out.push({
-      id: x.id + "|" + x.remind,
-      at,
-      title: x.name,
-      text:
-        (x.remind === 0 ? T("Сегодня") : T("Через {n} дн.", { n: x.remind })) +
-        " · " +
-        (x.income ? "+" : "") +
-        (x.sum / 100).toFixed(2) +
-        " " +
-        x.cur,
-    });
+    const sum = (x.income ? "+" : "") + moneyText(x.sum, x.cur);
+    add(x.id + "|" + x.remind, shiftDays(x.date, -x.remind), x.name, before(x.remind), sum);
+    if (!x.income) missed(x.id, x.date, x.name, sum);
   }
   return out;
 }

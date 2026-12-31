@@ -107,6 +107,11 @@ export function syncReminders() {
   const why = n.remindersSet(JSON.stringify(reminders()));
   if (why) console.warn("reminders", why);
 }
+/* the user answered Android's question about notifications: only a refusal needs words */
+window.onRemindersAnswer = granted => {
+  if (!granted) notify(T("Разрешите уведомления, чтобы получать напоминания о платежах."));
+  else syncReminders();
+};
 
 /* ---------- filters ---------- */
 interface Filter {
@@ -1006,8 +1011,8 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
       });
       if (why) return toast(T(why));
     }
-    if (x.remind.length && window.Store?.remindersAllowed && !window.Store.remindersAllowed(true))
-      notify(T("Разрешите уведомления, чтобы получать напоминания о платежах."));
+    /* asks Android; the answer comes to onRemindersAnswer */
+    if (x.remind.length) window.Store?.remindersAllowed?.(true);
     save();
     syncReminders();
     closeSheet();

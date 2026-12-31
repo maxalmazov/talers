@@ -190,6 +190,8 @@ export function draw() {
   eye.onclick = () => {
     db.hide = !db.hide;
     save();
+    /* the reminders carry sums only while these are shown */
+    late.syncReminders();
     draw();
   };
   $("tabs").hidden = S.tab === "add";
