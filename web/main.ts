@@ -1,6 +1,6 @@
 import { late, provide } from "./late";
 import { T } from "./i18n";
-import { $, EXP, MONTHS, isLocked, native, ru, whenUnlocked } from "./core/util";
+import { $, EXP, MONTHS, isLocked, native, ru, whenUnlocked, zoomed } from "./core/util";
 import { S, amountsHidden, db, index, setDb, splitParents, refreshDay } from "./core/model";
 import { pkey, range, shiftAnchor, startDay } from "./core/period";
 import { closePop, dismissSheet, icon, slideIn, toast, unlessChanged } from "./ui/dom";
@@ -233,9 +233,12 @@ document.addEventListener(
   "touchstart",
   e => {
     const p = e.touches[0];
-    touch = e.target.closest(".heat,canvas,input,select,#shade,#pop,.swipe,nav,.cal")
-      ? null
-      : [p.clientX, p.clientY];
+    touch =
+      e.touches.length > 1 ||
+      zoomed() ||
+      e.target.closest(".heat,canvas,input,select,#shade,#pop,.swipe,nav,.cal")
+        ? null
+        : [p.clientX, p.clientY];
   },
   { passive: true }
 );

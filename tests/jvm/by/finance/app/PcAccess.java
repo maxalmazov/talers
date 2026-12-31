@@ -8,6 +8,7 @@ public class PcAccess {
         String call(String m, JSONArray a) throws Exception;
         String upload(String kind, byte[] bytes) throws Exception;
         void tooManyTries();
+        String lang();
         void loggedIn();
         void done();
     }
@@ -28,6 +29,7 @@ public class PcAccess {
             public String call(String m, JSONArray a) throws Exception { return api.call(m, a); }
             public String upload(String k, byte[] b) throws Exception { return api.upload(k, b); }
             public void tooManyTries() { api.tooManyTries(); }
+            public String lang() { return api.lang(); }
             public void loggedIn() { api.loggedIn(); }
             public void done() { api.done(); }
         };

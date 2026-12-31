@@ -38,6 +38,8 @@ final class WebServer {
         String call(String method, JSONArray args) throws Exception;
         String upload(String kind, byte[] bytes) throws Exception;
         void tooManyTries();
+        /** The language of the app: "ru", "en" or "be". */
+        String lang();
         /** A computer has just logged in; the code is another one now. */
         void loggedIn();
         /** The computer logged out, or nobody did anything there for too long. The server is stopped. */
@@ -394,6 +396,7 @@ final class WebServer {
             if (forms.size() > 32) forms.remove(forms.iterator().next());
         }
         String page = new String(api.asset("pc/login.html"), "UTF-8")
+                .replace("<html lang=\"ru\">", "<html lang=\"" + api.lang() + "\">")
                 .replace("<input name=\"code\"", "<input type=\"hidden\" name=\"once\" value=\"" + once + "\" /><input name=\"code\"");
         send(out, "200 OK", "text/html; charset=utf-8", page.getBytes("UTF-8"), "");
     }

@@ -28,7 +28,7 @@ import {
   touches,
   ybounds,
 } from "../core/period";
-import { el } from "../ui/dom";
+import { el, tappable } from "../ui/dom";
 import { applyScale, hasScale, scaleButton } from "../ui/scale";
 import { record } from "./records";
 import { extraChart } from "./stats-extra";
@@ -176,7 +176,7 @@ export function draw_chart(body) {
           ),
           el("div", { class: "sum" }, money(s))
         );
-        row.onclick = () => {
+        tappable(row).onclick = () => {
           if (!drill && db.cats.some(c => c.parent === id)) {
             setDrill(id);
             draw_chart(body);

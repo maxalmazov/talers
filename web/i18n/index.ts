@@ -20,6 +20,8 @@ export const LANG: Lang = (() => {
     return "ru";
   }
 })();
+/* screen readers pronounce the page by it */
+if (typeof document !== "undefined") document.documentElement.lang = LANG;
 
 /** Each language under its own name, for the language picker. */
 export const LANG_NAMES: Record<Lang, string> = { ru: "Русский", en: "English", be: "Беларуская" };

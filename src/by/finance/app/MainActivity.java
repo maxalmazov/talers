@@ -53,6 +53,10 @@ public class MainActivity extends Activity {
         PcService.screen = this;
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
+        // the page may be enlarged with the fingers, without the system's buttons over it
+        web.getSettings().setBuiltInZoomControls(true);
+        web.getSettings().setDisplayZoomControls(false);
+        zoom(100);
         web.setWebChromeClient(new WebChromeClient());
         bridge = new Bridge(this);
         web.addJavascriptInterface(bridge, "Store");
@@ -161,8 +165,10 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript(code, null); } });
     }
 
+    /** The app's own size of text on top of the one set for the whole phone. */
     void zoom(final int percent) {
-        runOnUiThread(new Runnable() { public void run() { web.getSettings().setTextZoom(percent); } });
+        final int text = Math.round(percent * getResources().getConfiguration().fontScale);
+        runOnUiThread(new Runnable() { public void run() { web.getSettings().setTextZoom(text); } });
     }
 
     void paintBars(final int color, final boolean dark) {
