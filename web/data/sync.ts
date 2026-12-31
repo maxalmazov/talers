@@ -345,6 +345,13 @@ export async function pull() {
 /* ---- what has not reached the phone survives a reload of the page in the same tab ---- */
 
 const UNSENT = "talers-unsent";
+export function forgetUnsent() {
+  try {
+    sessionStorage.removeItem(UNSENT);
+  } catch {
+    // nothing was kept then
+  }
+}
 /** base, this page's version, and what was sent of it without an answer */
 type Pair = [string | undefined, string | undefined, (string | undefined)[]?];
 interface Unsent {
@@ -409,11 +416,17 @@ export function restoreUnsent() {
 
 const EVERY = 2000,
   HIDDEN = 10000;
-let last = 0;
+let last = 0,
+  stopped = false;
+/** The computer logged out: nothing more is asked for or sent. */
+export function stopSync() {
+  stopped = true;
+  clearTimeout(again);
+}
 export function startSync() {
   if (!native?.dbRev) return;
   const tick = () => {
-    if (!db || isLocked()) return;
+    if (stopped || !db || isLocked()) return;
     const now = Date.now(),
       hidden = document.visibilityState === "hidden";
     if (now - last < (hidden ? HIDDEN : EVERY) - 100) return;

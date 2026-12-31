@@ -73,6 +73,14 @@ public class BridgeTest {
         Fakes.reached.clear();
         phone.prunePhotos("[]");
         ok(Fakes.reached.equals(Arrays.asList("hasDamaged", "keepOnly")), "pruning: " + Fakes.reached);
+        // a full reset ends the computer connection and destroys its certificate key, before the data
+        Fakes.reached.clear();
+        phone.forget(true);
+        ok(Fakes.reached.indexOf("pcStop") == 0 && Fakes.reached.indexOf("pcKeys") == 1
+                && Fakes.reached.contains("drop"), "a full reset: " + Fakes.reached);
+        Fakes.reached.clear();
+        phone.forget(false);
+        ok(!Fakes.reached.contains("pcStop") && !Fakes.reached.contains("pcKeys"), "records only: " + Fakes.reached);
         System.out.println("bridge: " + refused + " methods refused while locked: ok");
     }
 }

@@ -1,7 +1,7 @@
 import { T } from "../i18n";
 import { native } from "../core/util";
-import { changesWaiting, retry, saveState, setOnState } from "../data/sync";
-import { el, toast } from "../ui/dom";
+import { changesWaiting, forgetUnsent, retry, saveState, setOnState, stopSync } from "../data/sync";
+import { confirmBox, el, toast } from "../ui/dom";
 
 /*
  * What the user sees of the connection to the phone: a quiet word in the top bar while all is well, a
@@ -75,7 +75,32 @@ export function showState() {
 }
 setOnState(showState);
 showState();
+/* the page is left behind: the next person at this computer sees nothing */
+let left = false;
+async function leave() {
+  try {
+    await native.logout();
+  } catch {
+    // the session may still be open: say so rather than pretend
+    return toast(T("Нет связи с телефоном"));
+  }
+  left = true;
+  stopSync();
+  forgetUnsent();
+  /* a new document: the records leave the page's memory too */
+  const bye = el(
+    "p",
+    { id: "pc-left", style: "margin:20vh auto;max-width:30em;padding:0 20px;text-align:center" },
+    T("Вы вышли. Чтобы подключиться снова, включите связь с компьютером на телефоне.")
+  ).outerHTML;
+  const page = `<!doctype html><meta charset="utf-8"><title>Talers</title>${bye}`;
+  location.replace(URL.createObjectURL(new Blob([page], { type: "text/html" })));
+}
+export function logout() {
+  if (!changesWaiting()) return void leave();
+  confirmBox(T("Не все изменения дошли до телефона и пропадут. Выйти?"), leave);
+}
 /* leaving with something that has not reached the phone */
 window.addEventListener("beforeunload", e => {
-  if (changesWaiting()) e.preventDefault();
+  if (!left && changesWaiting()) e.preventDefault();
 });

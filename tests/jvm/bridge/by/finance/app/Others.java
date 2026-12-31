@@ -50,7 +50,12 @@ final class Reminders {
 final class PcService {
     static boolean active() { return false; }
     static String status() { return "{\"code\":\"123456\"}"; }
-    static void labels(String a, String b, String c) { }
+    static void labels(String a, String b, String c, String d) { }
+    static void stop(android.content.Context c) { Fakes.note("pcStop"); }
+}
+
+final class PcKeys {
+    static void forget(android.content.Context c) { Fakes.note("pcKeys"); }
 }
 
 final class Rates {

@@ -80,7 +80,7 @@ body.pc nav button {
   padding: 0 10px;
   border-radius: 8px;
 }
-body.pc[data-style="classic"] nav button:not(.sel, .plus, .fold) {
+body.pc[data-style="classic"] nav button:not(.sel, .plus, .fold, .leave) {
   color: var(--ink);
 }
 body.pc nav svg {
@@ -152,9 +152,12 @@ body.pc .nav-group {
   font-weight: 600;
   color: var(--mute);
 }
-body.pc nav .fold {
+body.pc nav :is(.leave, .fold) {
   margin-top: auto;
   color: var(--mute);
+}
+body.pc nav .leave + .fold {
+  margin-top: 0;
 }
 body.pc[data-side="icons"] nav {
   padding: 14px 8px;
@@ -1839,7 +1842,7 @@ body.pc[data-style]:not([data-style="classic"], [data-style="win95"])
 }
 body.pc:is([data-style="bs3"], [data-style="pirate"], [data-style="szlachta"])
   nav
-  :is(.nav-group, .fold) {
+  :is(.nav-group, .fold, .leave) {
   color: #b9b2a4;
 }
 body.pc[data-style="win95"] header :is(#pc-saved, .icon) {

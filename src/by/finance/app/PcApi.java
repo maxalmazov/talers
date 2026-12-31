@@ -68,6 +68,14 @@ final class PcApi implements WebServer.Api {
     }
 
     public void tooManyTries() {
+        done();
+    }
+
+    public void loggedIn() {
+        app.runOnUiThread(new Runnable() { public void run() { PcService.loggedIn(); } });
+    }
+
+    public void done() {
         app.runOnUiThread(new Runnable() { public void run() { app.stopPc(); } });
     }
 }

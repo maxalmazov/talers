@@ -15,7 +15,7 @@ import { pcField, pcSet, pcs, setPcOpen } from "./filters";
 import { pcOpenDrop, pcSel, setPcOpenDrop } from "./drop";
 import { pcDestroy, pcEditor } from "./board";
 import { setPcPeriod, tableKey } from "./table";
-import { saveMark } from "./connection";
+import { logout, saveMark } from "./connection";
 import { closePanel, panelKey, redrawPanel } from "./panel";
 import { entryPanel } from "./entry-panel";
 import { shownRecord } from "./details-panel";
@@ -72,6 +72,12 @@ setNavBar(function () {
       title ? el("small", { class: "nav-group" }, T(title)) : null,
       ...l.map(item),
     ]).filter(Boolean),
+    el(
+      "button",
+      { class: "leave", title: T("Выйти"), onclick: logout },
+      icon("exit"),
+      el("span", {}, T("Выйти"))
+    ),
     ...(narrow()
       ? []
       : [

@@ -25,6 +25,18 @@ final class PcKeys {
 
     private PcKeys() { }
 
+    /** A full reset: the computer's trust in the old certificate is worth nothing afterwards. */
+    static void forget(Context c) {
+        new File(c.getNoBackupFilesDir(), "pc-authority.crt").delete();
+        try {
+            KeyStore keys = KeyStore.getInstance(STORE);
+            keys.load(null);
+            keys.deleteEntry(ALIAS);
+        } catch (Exception ignored) {
+            // no keystore or no key: there is nothing to destroy
+        }
+    }
+
     static WebServer.Tls make(Context c, InetAddress address) throws Exception {
         KeyStore keys = KeyStore.getInstance(STORE);
         keys.load(null);

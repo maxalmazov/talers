@@ -134,10 +134,16 @@ final class Bridge {
     /**
      * Part of a reset: removes the copies of the user's records the app keeps besides the
      * database (the last Money Manager file, data.json of old versions, temporary files).
-     * With everything = true the database and the settings of version 1 go too.
+     * With everything = true the database and the settings of version 1 go too, a computer is
+     * disconnected and the key of the certificate it was told to trust is destroyed.
      */
     @JavascriptInterface public synchronized void forget(boolean everything) {
         if (shut()) return;
+        if (everything) {
+            // first: a computer must not read or write while the data is going
+            PcService.stop(app);
+            PcKeys.forget(app);
+        }
         File dir = app.getFilesDir();
         for (String n : new String[]{"data.json", "data.json.tmp", "data.tmp", "data.before-sqlite.json", "before-import.json", "before-import.json.tmp", "base.mmbak", "base.mmbak.tmp", "base.tmp", "draft.json"})
             new File(dir, n).delete();
@@ -287,10 +293,11 @@ final class Bridge {
 
     /* computer */
 
-    @JavascriptInterface public void pcStart(final String title, final String text, final String stop, final boolean secure) {
+    @JavascriptInterface public void pcStart(final String title, final String text, final String stop,
+            final String entered, final boolean secure) {
         if (shut()) return;
         app.runOnUiThread(new Runnable() { public void run() {
-            PcService.labels(title, text, stop);
+            PcService.labels(title, text, stop, entered);
             app.startPc(secure);
         } });
     }

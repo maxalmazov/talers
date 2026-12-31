@@ -33,7 +33,7 @@ interface Store {
   hasSafety(): boolean;
   readSafety(): string;
   exportBackup(name: string, ops: string): void;
-  pcStart(title: string, text: string, stop: string, secure: boolean): void;
+  pcStart(title: string, text: string, stop: string, entered: string, secure: boolean): void;
   pcStatus(): string;
   pcStop(): void;
   pickFile(): void;
@@ -67,6 +67,7 @@ interface Store {
   dbSinceLater?(rev: string): Promise<string>;
   photoLater?(name: string): Promise<string>;
   login?(code: string): Promise<boolean>;
+  logout?(): Promise<void>;
   lockNow?(): void;
   lockStatus(): string;
   lockSet(pin: string): void;

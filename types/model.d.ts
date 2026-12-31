@@ -117,6 +117,7 @@ interface Window {
   PC?: any;
   pcResume?: () => void;
   onPc?: (url: string, code: string) => void;
+  onPcLogin?: () => void;
   goBack?: () => void;
   [key: string]: any;
 }

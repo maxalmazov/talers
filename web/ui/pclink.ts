@@ -62,7 +62,7 @@ function addressSheet({ url, code, first, sha1, sha256 }: Link) {
       "p",
       { class: "plan-note" },
       T(
-        "Телефоном можно пользоваться как обычно: записи появляются на обоих устройствах сами. Связь останется, пока вы не отключите её здесь или в уведомлении."
+        "Телефоном можно пользоваться как обычно: записи появляются на обоих устройствах сами. Код действует один раз. Связь отключается здесь, в уведомлении, кнопкой «Выйти» на компьютере или сама, если на нём полчаса ничего не делать."
       )
     ),
     el(
@@ -107,7 +107,13 @@ window.pcResume = (show = false) => {
   const p = status();
   if (p && show) addressSheet(p);
 };
-/* the connection was ended here, from the notification or after five wrong codes */
+/* a computer has just come in: the code shown is used up */
+window.onPcLogin = () => {
+  toast(T("Выполнен вход с компьютера"));
+  const p = status();
+  if (p && !$("sheet").hidden && $("sheet").querySelector(".pc-code")) addressSheet(p);
+};
+/* the connection ended: here, from the notification, by the computer, after five wrong codes or idle */
 window.pcEnded = () => {
   syncNow();
   syncShown();
@@ -142,7 +148,7 @@ export function syncShown() {
             {
               class: "icon pc-mark",
               ariaLabel: T("Компьютер подключён"),
-              onclick: () => addressSheet(p),
+              onclick: () => addressSheet(status() || p),
             },
             "💻"
           )
@@ -153,8 +159,9 @@ export function syncShown() {
 export const pcStart = () =>
   native.pcStart(
     T("Компьютер подключён"),
-    T("Связь работает, пока вы её не отключите"),
+    T("Отключится сама, если на компьютере полчаса ничего не делать"),
     T("Отключить"),
+    T("Вход с компьютера в"),
     !db.pcPlain
   );
 export function pcSection(v) {
@@ -169,7 +176,11 @@ export function pcSection(v) {
         T("Все записи и графики в браузере компьютера, по Wi-Fi.")
       ),
       p
-        ? el("button", { class: "main", onclick: () => addressSheet(p) }, "💻 " + T("Адрес и код"))
+        ? el(
+            "button",
+            { class: "main", onclick: () => addressSheet(status() || p) },
+            "💻 " + T("Адрес и код")
+          )
         : el("button", { class: "main", onclick: pcStart }, "💻 " + T("Подключить компьютер")),
       p
         ? el(
