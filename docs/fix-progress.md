@@ -63,5 +63,5 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   touched it (`X-Idle`); requests that say nothing, the automatic polling included, do not prolong a session.
   "Log out" on the computer ends the whole connection, so that the PIN is asked on the phone again.
 - Step 29: a forecast table that does not fit puts the values of each account under each other (measured after
-  drawing, not by a fixed width). On the computer the page makes way for the panel from 1200 px; narrower windows
+  drawing, not by a fixed width). On the computer the column of sums grows to its longest one, and the page makes way for the panel from 1200 px; narrower windows
   keep the overlay.

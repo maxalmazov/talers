@@ -68,7 +68,7 @@ export const PC_COLS: [string, string, (x: Tx) => any][] = [
   ["sum", N("Сумма"), x => x.byn * (x.type === EXP ? -1 : 1)],
 ];
 /* share of the width each column asks for; the user's own widths in pixels come first */
-const WIDTHS = { date: 104, note: 0, cat: 0, acc: 150, type: 104, tags: 130, sum: 176 };
+const WIDTHS = { date: 104, note: 0, cat: 0, acc: 150, type: 104, tags: 130, sum: 140 };
 const offCols = (): string[] => pcs().colsOff;
 const shownCols = () => PC_COLS.filter(c => !offCols().includes(c[0]));
 
@@ -412,10 +412,21 @@ export function repaint() {
   document.querySelector(".bulk-place").replaceChildren(...(bar ? [bar] : []));
   if (focused) rowEl(row)?.focus({ preventScroll: true });
 }
+/* The column of the sums grows to its longest one, unless the user chose its width. */
+function fitSums() {
+  const table = document.querySelector(".records-table");
+  const col = table?.querySelector<HTMLElement>('col[data-col="sum"]');
+  if (!col || pcs().colW.sum) return;
+  let need = 0;
+  for (const td of table.querySelectorAll<HTMLElement>("tbody td.r"))
+    if (td.scrollWidth > td.clientWidth) need = Math.max(need, td.scrollWidth);
+  if (need) col.style.width = need + 2 + "px";
+}
 function more(n: number) {
   const body = document.querySelector(".pc-records tbody");
   body?.append(...list.slice(pcShown, n).map(rowOf));
   pcShown = Math.max(pcShown, n);
+  fitSums();
 }
 let watch: IntersectionObserver | null = null;
 function tableParts() {
@@ -475,6 +486,7 @@ function tableParts() {
     return c;
   };
   const end = el("div", { class: "table-end" });
+  setTimeout(fitSums);
   watch?.disconnect();
   if (list.length > pcShown) {
     watch = new IntersectionObserver(
