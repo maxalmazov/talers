@@ -22,12 +22,6 @@ body.pc {
   font-variant-numeric: tabular-nums;
 }
 /* quiet text of the usual look with enough contrast */
-body.pc[data-style="classic"] {
-  --mute: #666b80;
-}
-body.pc.dark[data-style="classic"] {
-  --mute: #a0a4b8;
-}
 body.pc.dark {
   --lift: 0 12px 40px rgba(0, 0, 0, 0.55);
 }
@@ -1037,7 +1031,29 @@ body.pc[data-style="win95"] nav button.sel {
   color: #fff;
   text-decoration: none;
 }
-
+/* styles whose side menu or header is dark in both themes keep their own light text there */
+body.pc[data-style="pirate"] nav :is(.nav-group, .leave, .fold) {
+  color: #c9a77a;
+}
+body.pc[data-style="pirate"] header :is(.icon, #pc-saved) {
+  color: #e9c46a;
+}
+body.pc[data-style="vexel"] nav :is(.brand, .nav-group, .leave, .fold) {
+  color: #c8d6b8;
+}
+body.pc[data-style="london"] nav :is(.brand, .nav-group, .leave, .fold) {
+  color: #aab6e6;
+}
+body.pc[data-style="newyork"] nav :is(.brand, .nav-group, .leave, .fold) {
+  color: #bdbdb5;
+}
+body.pc[data-style="win95"] #pc-saved {
+  color: #fff;
+}
+body.pc[data-style="win95"] #pc-search kbd {
+  background: none;
+  color: #000;
+}
 /* a row of controls above a page */
 .pc-views {
   display: flex;

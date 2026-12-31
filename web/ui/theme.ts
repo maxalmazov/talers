@@ -34,7 +34,7 @@ export function applyTheme() {
   tip.usePointStyle = true;
   tip.boxWidth = tip.boxHeight = 9;
   tip.callbacks.labelPointStyle = () => ({ pointStyle: "circle", rotation: 0 });
-  Chart.defaults.color = db.dark ? "#9296ab" : "#8b8fa3";
+  Chart.defaults.color = getComputedStyle(document.body).getPropertyValue("--mute").trim();
   Chart.defaults.borderColor = db.dark ? "#272a36" : "#eef0f6";
   Chart.defaults.elements.bar.borderRadius = 6;
   Chart.defaults.elements.arc.borderWidth = 3;
