@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { $, COLORS, colorAt, EXP, INC, MONTHS, WD, iso, parseD, ru } from "../core/util";
+import { $, COLORS, colorAt, EXP, INC, MONTHS, WD, iso, native, parseD, ru } from "../core/util";
 import {
   C,
   S,
@@ -21,7 +21,17 @@ import {
 } from "../core/model";
 import { keyShift, pbounds, pkey, sum } from "../core/period";
 import { catsOf, emoji } from "../core/categories";
-import { card, closePop, closeSheet, el, popup, sheet, slideIn, switchRow } from "../ui/dom";
+import {
+  card,
+  closePop,
+  closeSheet,
+  el,
+  notify,
+  popup,
+  sheet,
+  slideIn,
+  switchRow,
+} from "../ui/dom";
 import { noRateNote } from "../ui/rate-line";
 import { progress, creditBar } from "../ui/widgets";
 import { save } from "../data/storage";
@@ -178,6 +188,24 @@ export function balanceCard(total) {
   }
   return box;
 }
+/** Where to begin, while there is not a single record. */
+function startCard() {
+  const button = (cls: string, name: string, onclick: () => void) =>
+    el("button", { type: "button", class: cls, onclick }, name);
+  const c = card(
+    el("h2", {}, T("С чего начать")),
+    button("main", T("Восстановить копию"), () =>
+      native ? native.pickFile() : notify(T("Только на телефоне"))
+    ),
+    button("sec", T("Добавить счёт с остатком"), () =>
+      sheet(T("Счета"), late.newAccountCard(closeSheet))
+    ),
+    button("sec", T("Записать расход"), () => late.openEntry(null, { type: EXP }))
+  );
+  c.classList.add("start-card");
+  return c;
+}
+
 export function home(v) {
   const b = balances(),
     live = db.accounts.filter(a => !a.gone),
@@ -185,6 +213,7 @@ export function home(v) {
     m = db.tx.filter(x => pkey(x.date) === month),
     spent = x => x.type === EXP;
   const total = live.filter(late.counted).reduce((s, a) => s + toByn(worthOf(a, b[a.id]), a.id), 0);
+  if (!db.tx.length) v.append(startCard());
   const un = unreadCard();
   if (un) v.append(un);
   for (const [mark, notice] of [

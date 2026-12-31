@@ -24,6 +24,7 @@ export interface Late {
   tapAccount: typeof import("./screens/account-view").tapAccount;
   ratesCard: typeof import("./data/rates").ratesCard;
   accountPlan: typeof import("./screens/account-plans").accountPlan;
+  newAccountCard: typeof import("./screens/accounts-edit").newAccountCard;
   hasPlan: typeof import("./screens/account-plans").hasPlan;
   accountNotes: typeof import("./screens/account-plans").accountNotes;
   dueItems: typeof import("./screens/account-plans").dueItems;

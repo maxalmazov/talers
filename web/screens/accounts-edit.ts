@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { uid } from "../core/util";
+import { ADJ, uid } from "../core/util";
 import {
   S,
   balances,
@@ -14,6 +14,9 @@ import {
   credit,
   canHaveLimit,
   typeOf,
+  gainThen,
+  today,
+  bynRate,
 } from "../core/model";
 import {
   card,
@@ -30,8 +33,49 @@ import { currencySelect } from "../core/currency";
 import { rateNeed } from "../ui/rate-line";
 import { save } from "../data/storage";
 import { typedAmount } from "./entry";
+import { NO_RATE, makeRecord } from "../core/record";
+
+/* ---- what is on an account now ---- */
+
+/** A balance as typed: below zero and zero are balances too. Undefined for anything else. */
+function typedBalance(s: string): number | undefined {
+  const t = s.replace(/\s/g, "").replace(",", ".").replace("−", "-");
+  return /^-?\d{1,10}(\.\d{1,2})?$/.test(t) ? Math.round(+t * 100) || 0 : undefined;
+}
+/** Makes the account show this much: the difference is a correction, neither income nor expense. */
+function setBalance(a: Account, wanted: number) {
+  const raw = balances()[a.id];
+  let target = wanted - gainThen(a);
+  /* with a limit the account shows what can still be used, or the debt with a minus */
+  if (credit(a)) {
+    const left = a.limitShow === "debt" ? a.limit! + wanted : wanted;
+    target = a.limitAs === "left" ? left : left - a.limit!;
+  }
+  const amt = target - (raw || 0);
+  /* a limit without records counts as unused, so the first record matters even at zero */
+  if (amt || (raw === undefined && credit(a)))
+    db.tx.push(makeRecord({ type: ADJ, date: today, acc: a.id, amt }));
+}
+const balanceInput = (value = "") =>
+  el("input", {
+    inputMode: "text",
+    maxLength: 16,
+    value,
+    placeholder: T("Например 1250,50"),
+    ariaLabel: T("Остаток сейчас"),
+  });
+const balanceNote = () =>
+  el(
+    "small",
+    { style: "display:block;margin:0 4px 10px" },
+    T("Разница записывается корректировкой: доходы и расходы не меняются.")
+  );
+const BAD_BALANCE = N("Введите остаток, например 1250,50 или -20");
 
 provide({
+  get newAccountCard() {
+    return newAccountCard;
+  },
   get counted() {
     return counted;
   },
@@ -255,6 +299,13 @@ export function accountSheet(a) {
   );
   limit.oninput = tell;
   tell();
+  /* what the account shows now; nothing is recorded unless it is changed */
+  const now = shownBalance(a, raw),
+    shown =
+      raw === undefined && !credit(a)
+        ? ""
+        : (now / 100).toFixed(now % 100 ? 2 : 0).replace(".", ","),
+    balance = balanceInput(shown);
   const planName = () => late.hasPlan({ ...a, group }),
     /* what is typed here is saved first: the window of the plan needs the limit */
     plan = el(
@@ -267,6 +318,10 @@ export function accountSheet(a) {
     const n = name.value.trim();
     if (!n) return toast(T("Введите название"));
     if (canHaveLimit({ ...a, group }) && bad()) return toast(T("Введите сумму, например 12,50"));
+    const typedNow = balance.value.trim(),
+      wanted = typedNow && typedNow !== shown ? typedBalance(typedNow) : null;
+    if (wanted === undefined) return toast(T(BAD_BALANCE));
+    if (wanted !== null && !bynRate(a.cur)) return toast(T(NO_RATE));
     /* cards of the old types keep the name of theirs for Money Manager files */
     Object.assign(a, {
       name: n,
@@ -278,6 +333,7 @@ export function accountSheet(a) {
     if (canHaveLimit(a))
       for (const [k, v] of Object.entries(chosen())) v === undefined ? delete a[k] : (a[k] = v);
     index();
+    if (wanted !== null) setBalance(a, wanted);
     save();
     late.draw();
     after();
@@ -301,6 +357,9 @@ export function accountSheet(a) {
     ),
     about,
     limitBox,
+    el("small", {}, T("Остаток сейчас") + ", " + a.cur),
+    balance,
+    balanceNote(),
     plan,
     switchRow(
       T("Скрыть из списков"),
@@ -393,8 +452,9 @@ export function accountSettings(v) {
   deletedAccounts(v);
   v.append(newAccountCard());
 }
-export function newAccountCard() {
+export function newAccountCard(done?: () => void) {
   const name = el("input", { placeholder: T("Название счёта") }),
+    balance = balanceInput(),
     need = rateNeed(),
     cur = currencySelect("BYN", need.show),
     first = typeOf(db.accounts[0]?.group || "Accounts"),
@@ -411,6 +471,9 @@ export function newAccountCard() {
     about,
     cur,
     need.box,
+    el("small", {}, T("Остаток сейчас")),
+    balance,
+    balanceNote(),
     el(
       "button",
       {
@@ -418,11 +481,16 @@ export function newAccountCard() {
         onclick: () => {
           const n = name.value.trim();
           if (!n) return notify(T("Введите название"));
+          const typedNow = balance.value.trim(),
+            wanted = typedNow ? typedBalance(typedNow) : null;
+          if (wanted === undefined) return notify(T(BAD_BALANCE));
           if (!need.keep()) return;
           const made: Account = { id: uid(), name: n, group: grp.value, cur: cur.cur };
           db.accounts.push(made);
           index();
+          if (wanted !== null) setBalance(made, wanted);
           if (!save()) return;
+          done?.();
           late.draw();
           /* its limit or terms are asked for at once */
           late.hasPlan(made) ? accountSheet(made) : notify(T("Счёт добавлен"));
