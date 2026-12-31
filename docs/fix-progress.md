@@ -40,6 +40,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 34. Tests catch deliberate mistakes (45) | Merged, not released | #34 | 1.0.72 | Nothing: tests only |
 | 35. Corrections and investments (46, 47) | Merged, not released | #35 | 1.0.72 | Sell a part of a holding with a fractional quantity: the account's total must not change |
 | 36. One reading of numbers (52, 53, 57) | Merged, not released | #36 | 1.0.72 | Type "1,234" and "1e9" into an amount: an error. Refresh the rates |
+| 37. PIN guessing and recent apps (58, 59) | Merged, not released | #37 | 1.0.72 | Five wrong PINs, set the clock forward, restart the phone: the pause stays. Open recent apps with the PIN on |
 
 ## Found on the way
 
@@ -92,3 +93,5 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   test was added. Records of sales made before are left as they are: they can differ by a kopeck.
 - Step 36: the National Bank's rate is now taken only within the same bounds as the banks' rates (1 to 10 BYN per
   USD, EUR or 100 RUB); outside them the answer is refused with a message and the old rate stays.
+- Step 37: before Android 13 the window is marked secure while the PIN is on, so screenshots are not possible
+  there; Android offers no other sure way to keep the records out of the recent apps.
