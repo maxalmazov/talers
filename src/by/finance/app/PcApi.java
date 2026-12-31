@@ -7,7 +7,8 @@ import java.io.File;
 
 /**
  * What the computer may ask the phone for. Deliberately without resets, the PIN, Google Drive
- * and changing the Claude key.
+ * changing the Claude key and any
+ * SQL of its own (MmSql).
  */
 final class PcApi implements WebServer.Api {
     private final MainActivity app;
@@ -35,7 +36,10 @@ final class PcApi implements WebServer.Api {
     public String call(String m, JSONArray a) throws Exception {
         // network requests are slow and must not hold up the data
         if (m.equals("fetchRates")) return new JSONArray(b.rates(a.getString(0))).toString();
-        if (m.equals("askClaude")) return new JSONArray(b.claude(a.getString(0))).toString();
+        if (m.equals("askClaude")) {
+            int no = ClaudeLimit.refusal(a.getString(0));
+            return new JSONArray(no == 0 ? b.claude(a.getString(0)) : new String[]{String.valueOf(no), ""}).toString();
+        }
         // asked all the time: must not wait for a file being built
         if (m.equals("dbRev")) return q(b.dbRev());
         synchronized (this) {
@@ -45,7 +49,6 @@ final class PcApi implements WebServer.Api {
                 case "dbWrite": return q(b.dbWrite(a.getString(0)));
                 case "dbSince": return q(b.dbSince(a.getString(0)));
                 case "compact": b.compact(); return "true";
-                case "setSql": b.setSql(a.getString(0)); return "true";
                 case "pending": return q(app.pending);
                 case "hasBase": return String.valueOf(b.hasBase());
                 case "baseRows": return q(b.baseRows());

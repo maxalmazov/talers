@@ -41,6 +41,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 35. Corrections and investments (46, 47) | Merged, not released | #35 | 1.0.72 | Sell a part of a holding with a fractional quantity: the account's total must not change |
 | 36. One reading of numbers (52, 53, 57) | Merged, not released | #36 | 1.0.72 | Type "1,234" and "1e9" into an amount: an error. Refresh the rates |
 | 37. PIN guessing and recent apps (58, 59) | Merged, not released | #37 | 1.0.72 | Five wrong PINs, set the clock forward, restart the phone: the pause stays. Open recent apps with the PIN on |
+| 38. Fewer rights for the page and the computer (60, 61) | Merged, not released | #38 | 1.0.72 | Import a Money Manager file and export one; ask the assistant on the phone and from the computer |
 
 ## Found on the way
 
@@ -95,3 +96,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   USD, EUR or 100 RUB); outside them the answer is refused with a message and the old rate stays.
 - Step 37: before Android 13 the window is marked secure while the PIN is on, so screenshots are not possible
   there; Android offers no other sure way to keep the records out of the recent apps.
+- Step 38: the limits on requests to Claude apply to the computer only (the plan names it): three models, 8000
+  tokens of answer, no service tools, a million characters. The phone's page has `connect-src` closed by the default;
+  the computer gets the server's own policy instead.

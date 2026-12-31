@@ -146,7 +146,8 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         errors = []
-        phone = b.new_page(viewport={"width": 390, "height": 850})
+        # the stand-in for window.Store asks the JVM over HTTP, which the page's own policy forbids
+        phone = b.new_page(viewport={"width": 390, "height": 850}, bypass_csp=True)
         phone.on("pageerror", lambda e: errors.append("phone: " + str(e)))
         phone.add_init_script(f"window.__OLD={json.dumps(json.dumps(DATA))};\n" + PHONE)
         phone.goto((APP / "assets/index.html").as_uri()); phone.wait_for_timeout(500)

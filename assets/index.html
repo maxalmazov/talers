@@ -2,6 +2,12 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
+    <!-- the phone's page comes from a file: only the app's own files, no network. WebServer removes this
+         for the computer and sends its own policy. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src file: data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="stylesheet" href="app.css" />
   </head>

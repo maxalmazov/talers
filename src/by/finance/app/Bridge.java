@@ -19,7 +19,6 @@ final class Bridge {
     private final Secret secret;
     private final boolean computer;
     // one for both instances: a computer page left open does not send it again after a reconnection
-    private static volatile String sqlJson = "";
 
     Bridge(MainActivity app) {
         this(app, false);
@@ -223,12 +222,8 @@ final class Bridge {
 
     /* Money Manager */
 
-    @JavascriptInterface public void setSql(String s) {
-        sqlJson = s;
-    }
-
     String readImport(byte[] bytes) throws Exception {
-        return backup.read(bytes, new JSONObject(sqlJson));
+        return backup.read(bytes);
     }
 
     @JavascriptInterface public String pending() {
@@ -242,7 +237,7 @@ final class Bridge {
     /** Rows of the last Money Manager file: what a new backup is built on. */
     @JavascriptInterface public String baseRows() {
         if (shut()) return "";
-        try { return backup.read(backup.base(), new JSONObject(sqlJson)); }
+        try { return backup.read(backup.base()); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
 

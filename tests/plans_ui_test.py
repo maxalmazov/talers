@@ -7,6 +7,7 @@ never changes because of goals or loans.
 import json, sqlite3, sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+import mm_sql
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -283,7 +284,7 @@ def loans_ui(b):
     g.evaluate("db.loans=[];save()")
     g.evaluate("t => { Store.pending = () => t; onImport(false) }", backup); g.click("#pop .main"); g.wait_for_timeout(200)
     assert g.evaluate("JSON.stringify(db.loans)") == kept, "loans come back from a JSON backup"
-    sql = g.evaluate("SQL")
+    sql = mm_sql.queries()
     c = sqlite3.connect(ROOT / "assets/template.mmbak")
     raw = {}
     for name, q in sql.items():

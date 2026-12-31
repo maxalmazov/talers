@@ -29,20 +29,6 @@ provide({
   },
 });
 
-export const SQL = {
-  tx: "select uid,DO_TYPE,WDATE,ZDATE,ZMONEY,AMOUNT_ACCOUNT,assetUid,toAssetUid,ctgUid,ZCONTENT,ZDATA,txUidTrans from INOUTCOME where ifnull(IS_DEL,0)=0",
-  accounts: "select uid,NIC_NAME,groupUid,ZDATA,currencyUid,ORDERSEQ from ASSETS",
-  groups: "select uid,ACC_GROUP_NAME from ASSETGROUP",
-  cats: "select uid,NAME,TYPE,pUid,STATUS,C_IS_DEL from ZCATEGORY",
-  cur: "select uid,ISO,RATE,SYMBOL,NAME,DECIMAL_POINT from CURRENCY",
-  tags: "select uid,name,isDel from TAG",
-  txtags: "select txUid,tagUid from TX_TAG where ifnull(isDel,0)=0 order by tagUid",
-  budgetRows: "select uid,targetUid,IS_TOTAL,IS_DEL from BUDGET where DO_TYPE=1",
-  deleted: "select uid from INOUTCOME where IS_DEL=1",
-  budgets:
-    "select b.targetUid,b.IS_TOTAL,a.BUDGET_PERIOD,a.AMOUNT from BUDGET b join BUDGET_AMOUNT a on a.budgetUid=b.uid where ifnull(b.IS_DEL,0)=0 and ifnull(a.IS_DEL,0)=0 and b.DO_TYPE=1",
-};
-if (native && native.setSql) native.setSql(JSON.stringify(SQL));
 /** What the app knows of an account and Money Manager files do not. */
 const ACC_OWN = [
   "limit",
@@ -564,31 +550,20 @@ export function adoptDetails() {
   db.mmDetails = true;
   save();
 }
-/* SQL statements that turn the last Money Manager file into the current data */
+/* what has to change in the last Money Manager file to hold the current data (MmSql.java) */
 export function backupOps() {
   const { raw, data } = readBase(),
     ops = [],
     now = Date.now(),
-    op = (sql, ...a) => ops.push([sql, a]);
+    op = (...a) => ops.push(a);
   const str = v => {
     const s = String(Math.round(v) / 100);
     return s.includes(".") ? s : s + ".0";
   };
-  const insert = (table, o) =>
-    op(
-      `insert into ${table} (${Object.keys(o).join(",")}) values (${Object.keys(o)
-        .map(() => "?")
-        .join(",")})`,
-      ...Object.values(o)
-    );
-  const update = (table, o, id) =>
-    op(
-      `update ${table} set ${Object.keys(o)
-        .map(k => k + "=?")
-        .join(",")} where uid=?`,
-      ...Object.values(o),
-      id
-    );
+  // a value that is not there is written as empty: JSON would drop its column altogether
+  const full = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? null]));
+  const insert = (table, o) => op("add", table, full(o));
+  const update = (table, o, id) => op("set", table, full(o), id);
   /* currencies */
   const curUid = Object.fromEntries(raw.cur.map(r => [r[1], r[0]]));
   for (const [c, x] of Object.entries(db.cur)) {
@@ -729,12 +704,7 @@ export function backupOps() {
       update("TAG", { name: t.name, isDel: t.gone ? 1 : 0, utime: now }, t.id);
   }
   const retag = (txId, tags, had) => {
-    if (had)
-      op(
-        "update TX_TAG set isDel=1,utime=? where txUid=? and tagUid not like 'system!_%' escape '!'",
-        now,
-        txId
-      );
+    if (had) op("untag", now, txId);
     (tags || []).forEach((g, i) =>
       insert("TX_TAG", {
         uid: uid() + i,
@@ -860,27 +830,11 @@ export function budgetOps(raw, data, op, insert, now) {
         targetUid: total ? "" : k,
         isSynced: 0,
       });
-    else if (row[3] === "1") op("update BUDGET set IS_DEL=0,MODIFY_DATE=? where uid=?", now, id);
+    else if (row[3] === "1") op("budgetBack", now, id);
     months.forEach((m, i) => {
       const period = +m.replace("-", ""),
         amount = (limits[i][k] || 0) / 100;
-      op(
-        "update BUDGET_AMOUNT set AMOUNT=?,IS_DEL=0,MODIFY_DATE=? where budgetUid=? and BUDGET_PERIOD=?",
-        amount,
-        now,
-        id,
-        period
-      );
-      op(
-        "insert into BUDGET_AMOUNT (UID,IS_DEL,AMOUNT,BUDGET_PERIOD,MODIFY_DATE,budgetUid,isSynced) select ?,0,?,?,?,?,0 where not exists(select 1 from BUDGET_AMOUNT where budgetUid=? and BUDGET_PERIOD=?)",
-        id + "_" + period,
-        amount,
-        period,
-        now,
-        id,
-        id,
-        period
-      );
+      op("amount", id, period, amount, now);
     });
   }
 }

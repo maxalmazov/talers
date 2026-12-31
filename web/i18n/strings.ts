@@ -272,6 +272,10 @@ export const DICT: Record<string, [string, string]> = {
     "Too many requests, wait a little.",
     "Занадта шмат запытаў, пачакайце крыху.",
   ],
+  "Разговор стал слишком длинным. Начните новый.": [
+    "The conversation has grown too long. Start a new one.",
+    "Размова стала занадта доўгай. Пачніце новую.",
+  ],
   "Сервис перегружен, попробуйте позже.": [
     "The service is overloaded, try later.",
     "Сэрвіс перагружаны, паспрабуйце пазней.",
