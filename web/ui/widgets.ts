@@ -2,6 +2,7 @@ import { late } from "../late";
 import { T } from "../i18n";
 import { EXP, INC } from "../core/util";
 import {
+  type Credit,
   shownBalance,
   typeOf,
   A,
@@ -323,16 +324,26 @@ export function swipeName(a, x?) {
           : T("Не прочитано")
         : T("Нет действия");
 }
-/** Under an account with a limit: what is used of it as a bar, what can still be used in words. */
+/** The bar of a limit. In debt it shows what is used. With the whole limit there, it is full in the
+ *  colour of the sum; with more than that, the limit's part in that colour and the rest in green. */
+function creditSegments(c: Credit): HTMLElement[] {
+  const part = (cls: string, share: number) => {
+    const i = el("i", { class: cls });
+    i.style.width = Math.max(0, Math.min(100, share * 100)) + "%";
+    return i;
+  };
+  if (c.left < c.limit) return [part(c.left < 0 ? "over" : "", c.debt / c.limit)];
+  const own = c.limit / c.left;
+  return c.left > c.limit ? [part("full", own), part("more", 1 - own)] : [part("full", 1)];
+}
+/** Under an account with a limit: the bar, and what can still be used in words. */
 export function creditBar(a: Account, raw?: number) {
   const c = credit(a, raw);
   if (!c) return null;
-  const bar = el("i", { class: c.left < 0 ? "over" : "" });
-  bar.style.width = Math.max(0, Math.min(100, (c.debt / c.limit) * 100)) + "%";
   return el(
     "div",
     { class: "credit" },
-    el("div", { class: "progress" }, bar),
+    el("div", { class: "progress" }, ...creditSegments(c)),
     el(
       "small",
       { class: c.left < 0 ? "out" : "" },
