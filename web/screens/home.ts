@@ -2,6 +2,7 @@ import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { $, COLORS, colorAt, EXP, INC, MONTHS, WD, iso, native, parseD, ru } from "../core/util";
 import {
+  limitTone,
   C,
   S,
   aname,
@@ -390,7 +391,11 @@ export function home(v) {
               "div",
               { class: "row item" },
               el("div", { class: "grow" }, a.name, creditBar(a, b[a.id]), note(a)),
-              el("div", { class: "sum" }, money(shownBalance(a, b[a.id]), a.cur))
+              el(
+                "div",
+                { class: "sum " + limitTone(a, b[a.id]) },
+                money(shownBalance(a, b[a.id]), a.cur)
+              )
             )
           )
       );

@@ -2,6 +2,7 @@ import { late, provide } from "../late";
 import { N, T } from "../i18n";
 import { ADJ, uid } from "../core/util";
 import {
+  ALL_TIME,
   S,
   balances,
   db,
@@ -44,7 +45,7 @@ function typedBalance(s: string): number | undefined {
 }
 /** Makes the account show this much: the difference is a correction, neither income nor expense. */
 function setBalance(a: Account, wanted: number) {
-  const raw = balances()[a.id];
+  const raw = balances(ALL_TIME)[a.id];
   let target = wanted - gainThen(a);
   /* with a limit the account shows what can still be used, or the debt with a minus */
   if (credit(a)) {
@@ -195,7 +196,7 @@ export const typeHead = g =>
 export const counted = a => !a.gone && !a.excluded;
 /* deleting an account with money changes the net worth: by how much, said before */
 function worthChange(a: Account): string {
-  const by = a.excluded ? 0 : -Math.round(toByn(worthOf(a, balances()[a.id]), a.id));
+  const by = a.excluded ? 0 : -Math.round(toByn(worthOf(a, balances(ALL_TIME)[a.id]), a.id));
   return by ? "\n" + T("Капитал изменится на {sum}", { sum: (by > 0 ? "+" : "") + money(by) }) : "";
 }
 export function accountSheet(a) {
@@ -205,7 +206,7 @@ export function accountSheet(a) {
   const name = el("input", { value: a.name, maxLength: 40, placeholder: T("Название счёта") }),
     about = el("small", { style: "display:block;margin:0 4px 6px" }, typeInfo(group));
   /* overdrafts and instalments: how much can be used, what the records' balance means, what is counted */
-  const raw = balances()[a.id],
+  const raw = balances(ALL_TIME)[a.id],
     limit = el("input", {
       inputMode: "decimal",
       placeholder: T("Например 10000"),
@@ -405,7 +406,7 @@ export function accountSheet(a) {
   );
 }
 export function accountSettings(v) {
-  const b = balances(),
+  const b = balances(ALL_TIME),
     live = db.accounts.filter(a => !a.gone);
   v.append(
     el(

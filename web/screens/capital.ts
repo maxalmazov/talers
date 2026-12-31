@@ -2,6 +2,7 @@ import { late, provide } from "../late";
 import { T } from "../i18n";
 import { MONTHS, iso, parseD } from "../core/util";
 import {
+  ALL_TIME,
   balances,
   db,
   money,
@@ -56,7 +57,7 @@ export function capitalCard(live, b) {
     label += " · " + capMonthName(k);
   }
   /* a month gone by has nothing still to come */
-  const note = view === "months" ? "" : pendingNote(list);
+  const note = view === "months" ? "" : pendingNote(list, true);
   const values = list.map(balance),
     total = f => values.filter(f).reduce((s, v) => s + v, 0);
   return el(
@@ -137,7 +138,7 @@ export function capitalSettings(v, changed = late.draw) {
     const picked = new Set(
         all.filter(a => !db.capAccs || db.capAccs.includes(a.id)).map(a => a.id)
       ),
-      bal = balances();
+      bal = balances(ALL_TIME);
     v.append(
       card(
         ...all.map(a =>

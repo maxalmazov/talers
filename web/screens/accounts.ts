@@ -1,12 +1,23 @@
 import { late } from "../late";
 import { T } from "../i18n";
-import { S, balances, db, money, toByn, worthOf, shownBalance, typeOf } from "../core/model";
+import {
+  ALL_TIME,
+  S,
+  balances,
+  db,
+  limitTone,
+  money,
+  toByn,
+  worthOf,
+  shownBalance,
+  typeOf,
+} from "../core/model";
 import { card, el } from "../ui/dom";
 import { creditBar } from "../ui/widgets";
 
 /* Accounts */
 export function accountsScreen(v) {
-  const b = balances(),
+  const b = balances(ALL_TIME),
     note = late.accountNotes(),
     live = db.accounts.filter(a => !a.gone),
     line = a =>
@@ -19,7 +30,9 @@ export function accountsScreen(v) {
         el("div", { class: "grow" }, a.name, creditBar(a, b[a.id]), note(a)),
         el(
           "div",
-          { class: "sum " + (shownBalance(a, b[a.id]) < 0 ? "out" : "") },
+          {
+            class: "sum " + (limitTone(a, b[a.id]) || (shownBalance(a, b[a.id]) < 0 ? "out" : "")),
+          },
           money(shownBalance(a, b[a.id]), a.cur)
         )
       );

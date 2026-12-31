@@ -2073,6 +2073,10 @@ export const DICT: Record<string, [string, string]> = {
   "＋ Создать счёт": ["＋ Create an account", "＋ Стварыць рахунак"],
   "Отменить прощение": ["Undo forgiving", "Скасаваць дараванне"],
   "Вернуть прощённый долг?": ["Bring the forgiven debt back?", "Вярнуць дараваны доўг?"],
+  "С учётом записей на будущие даты: {sum}": [
+    "Including records dated ahead: {sum}",
+    "З улікам запісаў на будучыя даты: {sum}",
+  ],
   "Записи на будущие даты: {sum}": ["Records dated later: {sum}", "Запісы на будучыя даты: {sum}"],
   "Просроченные платежи: {sum}": ["Overdue payments: {sum}", "Пратэрмінаваныя плацяжы: {sum}"],
   "Всё правило": ["The whole rule", "Усё правіла"],

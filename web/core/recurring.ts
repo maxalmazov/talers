@@ -806,11 +806,15 @@ export function pending(accounts: Account[]): { later: number; overdue: number }
   };
 }
 /** The same as a line to show under a balance; "" when there is nothing to tell. */
-export function pendingNote(accounts: Account[]): string {
+export function pendingNote(accounts: Account[], laterCounted = false): string {
   const p = pending(accounts),
     signed = (v: number) => (v > 0 ? "+" : "") + money(Math.round(v));
   return [
-    Math.round(p.later) ? T("Записи на будущие даты: {sum}", { sum: signed(p.later) }) : "",
+    !Math.round(p.later)
+      ? ""
+      : laterCounted
+        ? T("С учётом записей на будущие даты: {sum}", { sum: signed(p.later) })
+        : T("Записи на будущие даты: {sum}", { sum: signed(p.later) }),
     Math.round(p.overdue) ? T("Просроченные платежи: {sum}", { sum: signed(p.overdue) }) : "",
   ]
     .filter(Boolean)
