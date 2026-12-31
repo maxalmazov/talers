@@ -37,6 +37,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 31. Contrast (40) | Merged, not released | #31 | 1.0.72 | Look through the styles in Appearance, light and dark: captions, incomes and expenses read well |
 | 32. Buttons, focus, large text (41, 42, 43, 71) | Merged, not released | #32 | 1.0.72 | With TalkBack walk through a list, open a row, save. Set the phone's font size to the largest but one and look through the screens. Enlarge a page with two fingers: it must not turn to another month or section. Connect a computer with the app in English |
 | 33. Speed on a large base (44) | Merged, not released | #33 | 1.0.72 | Open "Payments" on your own base: it should come up at once |
+| 34. Tests catch deliberate mistakes (45) | Merged, not released | #34 | 1.0.72 | Nothing: tests only |
 
 ## Found on the way
 
@@ -81,3 +82,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   from the edge opens the drawer as well. Widened hit areas exist on the phone only (not with a mouse).
 - Step 33: with 50 000 records "Payments" still takes about 0.4 s and the home screen 0.65 s at a 4× slower CPU
   (the maps of record ids are rebuilt on every call). The plan's bound is for 10 000 records; left as it is.
+- Step 34: the hand calculations agreed with the app; nothing to fix. `saveLoanPay` accepts a "charged" sum that
+  differs from the payment in the same currency and would then move it to the debt, but no screen passes one.
+- Step 34: two planned mistakes change nothing by themselves (the differentiated loan's count of payments left
+  after an early repayment; `alike(mine, theirs)` for edited records), so their neighbours were tried instead.

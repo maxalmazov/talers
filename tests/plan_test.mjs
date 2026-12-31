@@ -471,4 +471,19 @@ eq(
   }
 }
 console.log(checks + " checks");
+/* by hand: a month from the end of February returns to the 31st */
+assert.equal(L.paymentDate("2027-02-28", 1, 31), "2027-03-31");
+/* by hand: 12 parts of 1000.00, 2500.00 early with the second: the part stays, the term is 10 */
+s = L.schedule(terms({ principal: 1200000, rateBp: 0, payments: 12, kind: "diff" }), {
+  strategy: "term",
+  once: [{ n: 2, amount: 250000 }],
+});
+assert.deepEqual(
+  s.rows.map(r => r.principal),
+  [...Array(9).fill(100000), 50000]
+);
+/* by hand: what is put aside each month is rounded up, so that the goal is reached */
+const aim = { target: 100000, status: "active", date: "2027-03-10", moves: [] };
+assert.equal(G.measure(aim, 0, "2026-12-10").perMonth, 33334);
+
 console.log("plan: ok");

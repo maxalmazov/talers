@@ -138,4 +138,11 @@ eq(h.qty, 0, "sold out");
 const coin = { ...h, qty: 0.1, cost: 3, price: 3 };
 C.buyMore(coin, 0.2, 3);
 eq([coin.qty, coin.cost], [0.3, 3], "no floating point dust");
+/* by hand: the payment is rounded down, the last one takes the rest */
+eq(
+  C.instalmentRows(part({ sum: 20000 })).map(r => r.sum),
+  [6666, 6666, 6668],
+  "rounding"
+);
+
 console.log("accounts ok, " + checks + " checks");
