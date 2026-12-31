@@ -14,11 +14,7 @@ window.Store = (() => {
   return {
     look() {
       const meta = s.db?.meta || {};
-      return JSON.stringify(
-        Object.fromEntries(
-          ["dark", "black", "style", "styles", "ui"].filter(k => meta[k]).map(k => [k, meta[k]])
-        )
-      );
+      return JSON.stringify(Object.fromEntries(["dark", "black", "style", "styles", "ui"].filter(k => meta[k]).map(k => [k, meta[k]])));
     },
     dbLoad() {
       if (shut()) return "ERROR";
@@ -44,7 +40,8 @@ window.Store = (() => {
         return JSON.stringify({ ok: false, rev: s.rev || 1 });
       log.push(text);
       s.rev = (s.rev || 1) + 1;
-      const d = (s.db ??= { meta: {}, accounts: [], cats: [], tx: {} });
+      const
+        d = (s.db ??= { meta: {}, accounts: [], cats: [], tx: {} });
       if (c.accounts) d.accounts = c.accounts;
       if (c.cats) d.cats = c.cats;
       for (const x of c.tx) d.tx[x.id] = x;
@@ -100,13 +97,7 @@ window.Store = (() => {
       const plain = "http://192.168.0.5:8080";
       return JSON.stringify(
         s.pcSecure
-          ? {
-              url: "https://192.168.0.5:8443",
-              code: "123456",
-              first: plain,
-              sha1: "AB:CD",
-              sha256: "EF:01",
-            }
+          ? { url: "https://192.168.0.5:8443", code: "123456", first: plain, sha1: "AB:CD", sha256: "EF:01" }
           : { url: plain, code: "123456" }
       );
     },
@@ -168,9 +159,7 @@ window.Store = (() => {
       return shut() ? "" : String((window.__photos || []).length);
     },
     missingPhotos(names) {
-      return shut()
-        ? ""
-        : String(JSON.parse(names).filter(n => !(window.__photos || []).includes(n)).length);
+      return shut() ? "" : String(JSON.parse(names).filter(n => !(window.__photos || []).includes(n)).length);
     },
     exportPhotos(name) {
       if (!shut()) (window.__files ??= []).push(name);
