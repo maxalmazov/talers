@@ -30,6 +30,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 24. Honest backups (26, 27, 55) | Merged, not released | #24 | 1.0.72 | Backup settings: save photos to a file, on another phone or after clearing load the records copy and then the photos. Load a Money Manager file with "Заменить всё": your rates and settings stay |
 | 25. Computer session expires (29, 30, 62) | Merged, not released | #25 | 1.0.72 | Connect a computer, log in: the phone says so and shows another code. Leave the computer alone for 30 minutes: the connection ends and the app asks for the PIN. "Выйти" on the computer disconnects. A full reset disconnects and the computer no longer trusts the new certificate without installing it |
 | 26. The connection cannot be cut from outside (31, 64) | Merged, not released | #26 | 1.0.72 | Connect a computer and log in (over HTTP and over HTTPS). From another browser type five wrong codes: the first computer stays connected. Attach a large Money Manager file on the computer |
+| 27. Starting balance and first start (32, 33) | Merged, not released | #27 | 1.0.72 | On a fresh install the home screen offers three actions. Add an account with a balance, change the balance in its settings: capital changes, income and expenses do not |
 
 ## Found on the way
 
