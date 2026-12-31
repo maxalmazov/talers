@@ -60,6 +60,8 @@ jobs:
         run: python3 tests/rights_test.py
       - name: "a deletion taken back"
         run: python3 tests/undo_test.py
+      - name: "data of 1.0.64"
+        run: python3 tests/upgrade_test.py
       - name: "a currency without a rate"
         run: python3 tests/norate_test.py
       - name: "records counted one to one, deleting a currency"

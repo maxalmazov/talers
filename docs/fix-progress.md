@@ -43,6 +43,15 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 37. PIN guessing and recent apps (58, 59) | Merged, not released | #37 | 1.0.72 | Five wrong PINs, set the clock forward, restart the phone: the pause stays. Open recent apps with the PIN on |
 | 38. Fewer rights for the page and the computer (60, 61) | Merged, not released | #38 | 1.0.72 | Import a Money Manager file and export one; ask the assistant on the phone and from the computer |
 | 39. Plain words and undo (70, 72, 73) | Merged, not released | #39 | 1.0.72 | Delete a record and press «Вернуть», also with the computer connected; reset settings with another style |
+| 40. Android requirements and the final check (67, 68) | Merged, not released | #40 | 1.0.72 | Register the developer for direct installation (docs/android-requirements.md) |
+
+## The final check
+
+- All 76 problems of the plan belong to a step, and every step is merged. Left open in part: 67 and 68 are described,
+  not acted on (developer registration and `targetSdkVersion` are the owner's decisions).
+- Data of 1.0.64 (`tests/upgrade_test.py`, invented records): balances, record sums and the ruble totals are the same,
+  as records on the phone and as a JSON copy. Dollars now show their cents where 1.0.64 rounded them on the screen.
+  Checked in a browser with the stand-in for the Java side, not on a phone.
 
 ## Found on the way
 
@@ -103,3 +112,5 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 39: the one word is «Капитал» («Баланс месяца» and the balances of single accounts are other things and
   keep their names). «Вернуть» stays 8 seconds and goes with the next message. A reset of settings also drops the
   looks remembered for each style.
+- Step 40: the last release the plan asks for is not made (the owner's "no releases"); 1.0.65 to 1.0.71 are
+  released, the rest waits on `main` as 1.0.72.

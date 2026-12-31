@@ -1,0 +1,78 @@
+{
+ "state": "{\"db\":{\"meta\":{\"v\":\"2\",\"budgets\":\"{\\\"total\\\":100000,\\\"food\\\":30000}\",\"rates\":\"{\\\"BYN\\\":1,\\\"USD\\\":3,\\\"EUR\\\":3.5}\",\"favs\":\"[\\\"donut\\\",\\\"flow\\\",\\\"balance\\\"]\",\"custom\":\"[]\",\"cur\":\"{\\\"BYN\\\":{\\\"sym\\\":\\\"Br\\\",\\\"name\\\":\\\"Белорусский рубль\\\",\\\"dec\\\":2},\\\"USD\\\":{\\\"sym\\\":\\\"$\\\",\\\"name\\\":\\\"Доллар США\\\",\\\"dec\\\":0},\\\"RUB\\\":{\\\"sym\\\":\\\"₽\\\",\\\"name\\\":\\\"Российский рубль\\\",\\\"dec\\\":0},\\\"EUR\\\":{\\\"sym\\\":\\\"€\\\",\\\"name\\\":\\\"Евро\\\",\\\"dec\\\":2}}\",\"rc\":\"{\\\"v\\\":3,\\\"tried\\\":1798710360653}\",\"owes\":\"[]\",\"recurring\":\"[]\",\"goals\":\"[]\",\"tags\":\"[]\"},\"accounts\":[{\"id\":\"cash\",\"name\":\"Cash\",\"group\":\"Cash\",\"cur\":\"BYN\"},{\"id\":\"usd\",\"name\":\"Dollars\",\"group\":\"Savings\",\"cur\":\"USD\"},{\"id\":\"card\",\"name\":\"Card\",\"group\":\"Card\",\"cur\":\"BYN\",\"limit\":100000},{\"id\":\"inv\",\"name\":\"Shares\",\"group\":\"Investments\",\"cur\":\"USD\",\"hold\":[{\"id\":\"h\",\"name\":\"ETF\",\"qty\":3.333333,\"cost\":101.01,\"price\":123.45,\"date\":\"2026-12-30\"}]},{\"id\":\"debt\",\"name\":\"Debt\",\"group\":\"Loan\",\"cur\":\"BYN\",\"excluded\":false},{\"id\":\"off\",\"name\":\"Off totals\",\"group\":\"Cash\",\"cur\":\"EUR\",\"excluded\":true}],\"cats\":[{\"id\":\"food\",\"name\":\"Food\",\"type\":1,\"parent\":\"\"},{\"id\":\"pay\",\"name\":\"Salary\",\"type\":0,\"parent\":\"\"}],\"tx\":{\"open\":{\"id\":\"open\",\"date\":\"2026-10-02\",\"t\":910,\"type\":3,\"acc\":\"cash\",\"cat\":\"\",\"amt\":500000,\"byn\":500000,\"note\":\"open\"},\"salary\":{\"id\":\"salary\",\"date\":\"2026-12-01\",\"t\":970,\"type\":0,\"acc\":\"cash\",\"cat\":\"pay\",\"amt\":250000,\"byn\":250000,\"note\":\"salary\"},\"food\":{\"id\":\"food\",\"date\":\"2026-12-11\",\"t\":980,\"type\":1,\"acc\":\"cash\",\"cat\":\"food\",\"amt\":1234,\"byn\":1234,\"note\":\"food\",\"desc\":\"long\",\"photo\":\"p.jpg\",\"mark\":true},\"buy\":{\"id\":\"buy\",\"date\":\"2026-12-16\",\"t\":985,\"type\":2,\"acc\":\"cash\",\"cat\":\"\",\"amt\":30000,\"byn\":30000,\"note\":\"buy\",\"to\":\"usd\",\"toAmt\":10000},\"dollar\":{\"id\":\"dollar\",\"date\":\"2026-12-21\",\"t\":990,\"type\":1,\"acc\":\"usd\",\"cat\":\"food\",\"amt\":1999,\"byn\":5997,\"note\":\"dollar\"},\"credit\":{\"id\":\"credit\",\"date\":\"2026-12-26\",\"t\":995,\"type\":1,\"acc\":\"card\",\"cat\":\"food\",\"amt\":4321,\"byn\":4321,\"note\":\"credit\"},\"lend\":{\"id\":\"lend\",\"date\":\"2026-12-27\",\"t\":996,\"type\":2,\"acc\":\"cash\",\"cat\":\"\",\"amt\":7000,\"byn\":7000,\"note\":\"lend\",\"to\":\"debt\",\"toAmt\":7000},\"fix\":{\"id\":\"fix\",\"date\":\"2026-12-28\",\"t\":997,\"type\":3,\"acc\":\"usd\",\"cat\":\"\",\"amt\":-333,\"byn\":-999,\"note\":\"fix\"},\"euro\":{\"id\":\"euro\",\"date\":\"2026-12-29\",\"t\":998,\"type\":3,\"acc\":\"off\",\"cat\":\"\",\"amt\":5000,\"byn\":17500,\"note\":\"euro\"}}},\"old\":\"\",\"base\":false,\"oldDone\":false,\"sql\":\"{\\\"tx\\\":\\\"select uid,DO_TYPE,WDATE,ZDATE,ZMONEY,AMOUNT_ACCOUNT,assetUid,toAssetUid,ctgUid,ZCONTENT,ZDATA,txUidTrans from INOUTCOME where ifnull(IS_DEL,0)=0\\\",\\\"accounts\\\":\\\"select uid,NIC_NAME,groupUid,ZDATA,currencyUid,ORDERSEQ from ASSETS\\\",\\\"groups\\\":\\\"select uid,ACC_GROUP_NAME from ASSETGROUP\\\",\\\"cats\\\":\\\"select uid,NAME,TYPE,pUid,STATUS,C_IS_DEL from ZCATEGORY\\\",\\\"cur\\\":\\\"select uid,ISO,RATE,SYMBOL,NAME,DECIMAL_POINT from CURRENCY\\\",\\\"tags\\\":\\\"select uid,name,isDel from TAG\\\",\\\"txtags\\\":\\\"select txUid,tagUid from TX_TAG where ifnull(isDel,0)=0 order by tagUid\\\",\\\"budgetRows\\\":\\\"select uid,targetUid,IS_TOTAL,IS_DEL from BUDGET where DO_TYPE=1\\\",\\\"deleted\\\":\\\"select uid from INOUTCOME where IS_DEL=1\\\",\\\"budgets\\\":\\\"select b.targetUid,b.IS_TOTAL,a.BUDGET_PERIOD,a.AMOUNT from BUDGET b join BUDGET_AMOUNT a on a.budgetUid=b.uid where ifnull(b.IS_DEL,0)=0 and ifnull(a.IS_DEL,0)=0 and b.DO_TYPE=1\\\"}\",\"rev\":5}",
+ "copy": "{\"v\":2,\"tx\":[{\"id\":\"open\",\"date\":\"2026-10-02\",\"t\":910,\"type\":3,\"acc\":\"cash\",\"cat\":\"\",\"amt\":500000,\"byn\":500000,\"note\":\"open\"},{\"id\":\"salary\",\"date\":\"2026-12-01\",\"t\":970,\"type\":0,\"acc\":\"cash\",\"cat\":\"pay\",\"amt\":250000,\"byn\":250000,\"note\":\"salary\"},{\"id\":\"food\",\"date\":\"2026-12-11\",\"t\":980,\"type\":1,\"acc\":\"cash\",\"cat\":\"food\",\"amt\":1234,\"byn\":1234,\"note\":\"food\",\"desc\":\"long\",\"photo\":\"p.jpg\",\"mark\":true},{\"id\":\"buy\",\"date\":\"2026-12-16\",\"t\":985,\"type\":2,\"acc\":\"cash\",\"cat\":\"\",\"amt\":30000,\"byn\":30000,\"note\":\"buy\",\"to\":\"usd\",\"toAmt\":10000},{\"id\":\"dollar\",\"date\":\"2026-12-21\",\"t\":990,\"type\":1,\"acc\":\"usd\",\"cat\":\"food\",\"amt\":1999,\"byn\":5997,\"note\":\"dollar\"},{\"id\":\"credit\",\"date\":\"2026-12-26\",\"t\":995,\"type\":1,\"acc\":\"card\",\"cat\":\"food\",\"amt\":4321,\"byn\":4321,\"note\":\"credit\"},{\"id\":\"lend\",\"date\":\"2026-12-27\",\"t\":996,\"type\":2,\"acc\":\"cash\",\"cat\":\"\",\"amt\":7000,\"byn\":7000,\"note\":\"lend\",\"to\":\"debt\",\"toAmt\":7000},{\"id\":\"fix\",\"date\":\"2026-12-28\",\"t\":997,\"type\":3,\"acc\":\"usd\",\"cat\":\"\",\"amt\":-333,\"byn\":-999,\"note\":\"fix\"},{\"id\":\"euro\",\"date\":\"2026-12-29\",\"t\":998,\"type\":3,\"acc\":\"off\",\"cat\":\"\",\"amt\":5000,\"byn\":17500,\"note\":\"euro\"}],\"budgets\":{\"total\":100000,\"food\":30000},\"rates\":{\"BYN\":1,\"USD\":3,\"EUR\":3.5},\"accounts\":[{\"id\":\"cash\",\"name\":\"Cash\",\"group\":\"Cash\",\"cur\":\"BYN\"},{\"id\":\"usd\",\"name\":\"Dollars\",\"group\":\"Savings\",\"cur\":\"USD\"},{\"id\":\"card\",\"name\":\"Card\",\"group\":\"Card\",\"cur\":\"BYN\",\"limit\":100000},{\"id\":\"inv\",\"name\":\"Shares\",\"group\":\"Investments\",\"cur\":\"USD\",\"hold\":[{\"id\":\"h\",\"name\":\"ETF\",\"qty\":3.333333,\"cost\":101.01,\"price\":123.45,\"date\":\"2026-12-30\"}]},{\"id\":\"debt\",\"name\":\"Debt\",\"group\":\"Loan\",\"cur\":\"BYN\",\"excluded\":false},{\"id\":\"off\",\"name\":\"Off totals\",\"group\":\"Cash\",\"cur\":\"EUR\",\"excluded\":true}],\"cats\":[{\"id\":\"food\",\"name\":\"Food\",\"type\":1,\"parent\":\"\"},{\"id\":\"pay\",\"name\":\"Salary\",\"type\":0,\"parent\":\"\"}],\"favs\":[\"donut\",\"flow\",\"balance\"],\"custom\":[],\"cur\":{\"BYN\":{\"sym\":\"Br\",\"name\":\"Белорусский рубль\",\"dec\":2},\"USD\":{\"sym\":\"$\",\"name\":\"Доллар США\",\"dec\":0},\"RUB\":{\"sym\":\"₽\",\"name\":\"Российский рубль\",\"dec\":0},\"EUR\":{\"sym\":\"€\",\"name\":\"Евро\",\"dec\":2}},\"rc\":{\"v\":3,\"tried\":1798710360653},\"owes\":[],\"recurring\":[],\"goals\":[],\"tags\":[]}",
+ "show": {
+  "balances": {
+   "cash": 711766,
+   "usd": 7668,
+   "card": -4321,
+   "debt": 7000,
+   "off": 5000
+  },
+  "tx": [
+   [
+    "buy",
+    30000,
+    30000,
+    10000
+   ],
+   [
+    "credit",
+    4321,
+    4321,
+    null
+   ],
+   [
+    "dollar",
+    1999,
+    5997,
+    null
+   ],
+   [
+    "euro",
+    5000,
+    17500,
+    null
+   ],
+   [
+    "fix",
+    -333,
+    -999,
+    null
+   ],
+   [
+    "food",
+    1234,
+    1234,
+    null
+   ],
+   [
+    "lend",
+    7000,
+    7000,
+    7000
+   ],
+   [
+    "open",
+    500000,
+    500000,
+    null
+   ],
+   [
+    "salary",
+    250000,
+    250000,
+    null
+   ]
+  ],
+  "accounts": [
+   "cash",
+   "usd",
+   "card",
+   "inv",
+   "debt",
+   "off"
+  ]
+ },
+ "screen": "Капитал\n✎\n7 598,89 Br\nАктивы\n7 642,10\nДолги\n−43,21\n🎯 Цели\n🏦 Кредиты\n📅 Платежи\nНаличные\n7 117,66 Br\nДеньги на руках. Остаток прибавляется к капиталу.\nCash\n7 117,66 Br\nOff totals\n50,00 €\nСбережения\n230,04 Br\nНакопления и валюта. Прибавляются к капиталу, валюта пересчитывается в Br по курсу из настроек.\nDollars\n77 $\nСчета и карты\n−43,21 Br\nТекущие счета и карты для повседневных платежей. Остаток прибавляется к капиталу, минус уменьшает его.\nCard\n−43,21 Br\nИнвестиции\n224,40 Br\nАкции, фонды, криптовалюта. Добавьте количество и цену: прибыль или убыток войдут в остаток и капитал. Цены обновляете вы.\nShares\nвложено 337 $ · +75 $ (+22,2 %)\n75 $\nКредиты и долги\n70,00 Br\nМинус — сколько должны вы, плюс — сколько должны вам. Долг уменьшает капитал. Платёж по кредиту — это перевод, не расход.\nDebt\n70,00 Br\nНастроить счета"
+}
