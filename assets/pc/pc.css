@@ -1341,7 +1341,7 @@ body.pc[data-sums="no"] .records-table td {
   color: var(--mute);
   white-space: nowrap;
 }
-@media (min-width: 1440px) {
+@media (min-width: 1200px) {
   /* room for both: the page makes way, nothing is covered */
   body.pc.with-panel {
     padding-right: calc(var(--panel) + 24px);

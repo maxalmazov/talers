@@ -1529,6 +1529,17 @@ function rulesView(v: HTMLElement) {
 }
 
 let forecastChart: { destroy(): void } | null = null;
+/** A table wider than its card (long sums, a narrow phone) puts the values of a row under each other. */
+function fitTable(table: HTMLElement) {
+  setTimeout(() => {
+    const box = table.parentElement;
+    if (!box) return;
+    const room =
+      box.getBoundingClientRect().right - parseFloat(getComputedStyle(box).paddingRight || "0");
+    if (table.getBoundingClientRect().right > room + 1) table.classList.add("stacked");
+  });
+  return table;
+}
 function forecastView(v: HTMLElement) {
   const days = S.payDays || 30,
     to = S.payTo && S.payDays === -1 ? S.payTo : shiftDays(today, days === -1 ? 30 : days),
@@ -1606,37 +1617,45 @@ function forecastView(v: HTMLElement) {
         });
         return box;
       })(),
-      el(
-        "table",
-        { class: "plan-table pay-fc" },
+      fitTable(
         el(
-          "tr",
-          {},
-          el("th", {}, T("Счёт")),
-          el("th", {}, T("Сейчас")),
-          el("th", {}, ru(to)),
-          el("th", {}, T("Минимум"))
-        ),
-        ...accs.map(a => {
-          const l = (fc.balance[a.id] || [0]).map(v => shownBalance(a, v)),
-            now = shownBalance(a, fc.now[a.id]),
-            min = Math.min(...l),
-            at = fc.days[l.indexOf(min)];
-          return el(
+          "table",
+          { class: "plan-table pay-fc" },
+          el(
             "tr",
-            { class: fc.negative[a.id] ? "warn" : "" },
-            el("td", {}, (fc.negative[a.id] ? "⚠ " : "") + a.name),
-            el("td", {}, money(now, a.cur)),
-            el("td", {}, money(l[l.length - 1], a.cur)),
-            el(
-              "td",
-              { class: min < 0 ? "out" : "" },
-              money(min, a.cur),
-              el("br"),
-              el("small", {}, ru(at))
-            )
-          );
-        })
+            {},
+            el("th", {}, T("Счёт")),
+            el("th", {}, T("Сейчас")),
+            el("th", {}, ru(to)),
+            el("th", {}, T("Минимум"))
+          ),
+          ...accs.map(a => {
+            const l = (fc.balance[a.id] || [0]).map(v => shownBalance(a, v)),
+              now = shownBalance(a, fc.now[a.id]),
+              min = Math.min(...l),
+              at = fc.days[l.indexOf(min)];
+            /* the heading of its column, for the narrow form of the table */
+            const cell = (heading: string, cls: string, ...inside: any[]) => {
+              const td = el("td", { class: cls }, el("span", {}, ...inside));
+              td.dataset.head = heading;
+              return td;
+            };
+            return el(
+              "tr",
+              { class: fc.negative[a.id] ? "warn" : "" },
+              el("td", {}, (fc.negative[a.id] ? "⚠ " : "") + a.name),
+              cell(T("Сейчас"), "", money(now, a.cur)),
+              cell(ru(to), "", money(l[l.length - 1], a.cur)),
+              cell(
+                T("Минимум"),
+                min < 0 ? "out" : "",
+                money(min, a.cur),
+                el("br"),
+                el("small", {}, ru(at))
+              )
+            );
+          })
+        )
       ),
       pendingNote(accs) ? el("p", { class: "plan-note" }, pendingNote(accs)) : null,
       ...Object.entries(fc.negative).map(([a, d]) =>

@@ -68,7 +68,7 @@ export const totals = list => totalsCard(list),
     return card(
       el(
         "div",
-        { class: "row" },
+        { class: "row totals-row" },
         ...[
           [T("Доход"), num(i), "in"],
           [T("Расход"), num(e), "out"],

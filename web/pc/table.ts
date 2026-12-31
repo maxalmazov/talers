@@ -68,7 +68,7 @@ export const PC_COLS: [string, string, (x: Tx) => any][] = [
   ["sum", N("Сумма"), x => x.byn * (x.type === EXP ? -1 : 1)],
 ];
 /* share of the width each column asks for; the user's own widths in pixels come first */
-const WIDTHS = { date: 104, note: 0, cat: 0, acc: 150, type: 104, tags: 130, sum: 140 };
+const WIDTHS = { date: 104, note: 0, cat: 0, acc: 150, type: 104, tags: 130, sum: 176 };
 const offCols = (): string[] => pcs().colsOff;
 const shownCols = () => PC_COLS.filter(c => !offCols().includes(c[0]));
 

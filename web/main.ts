@@ -60,7 +60,7 @@ export function draw() {
     setChart(null);
   }
   late.dropLoanCharts();
-  track();
+  const back = track();
   if (!(S.tab === "records" && S.sub === "cal")) S.balTip = false;
   const view = [S.tab, S.sub, S.open, S.edited].join(),
     y = window.scrollY,
@@ -204,7 +204,7 @@ export function draw() {
     void v.offsetWidth;
     v.classList.add("enter");
   }
-  window.scrollTo(0, same ? y : 0);
+  window.scrollTo(0, same ? y : (back ?? 0));
   (draw as any).snap = snap();
   keepDraft();
 }
@@ -285,14 +285,20 @@ export const navKey = s =>
     s.tab === "goals" ? s.goal || "" : "",
     s.tab === "loans" ? s.loan || "" : "",
   ].join("|");
-export function track() {
+export function track(): number | undefined {
   const prev = (draw as any).snap,
     now = snap();
-  if (!prev || goingBack || navKey(prev) === navKey(now)) return;
+  if (!prev || goingBack || navKey(prev) === navKey(now)) return undefined;
   const i = HIST.findIndex(h => navKey(h) === navKey(now));
-  if (i >= 0) HIST.length = i;
-  else if (prev.tab !== "add" && !(prev.tab === "stats" && prev.open === "builder"))
+  if (i >= 0) {
+    const left = HIST[i];
+    HIST.length = i;
+    /* a form that was saved or deleted: the list it was opened from stays where it was */
+    if (prev.tab === "add" && ["tab", "sub", "open", "edited"].every(k => left[k] === now[k]))
+      return left.y as number;
+  } else if (prev.tab !== "add" && !(prev.tab === "stats" && prev.open === "builder"))
     HIST.push({ ...prev, y: window.scrollY });
+  return undefined;
 }
 export function goBack() {
   if (late.closeDrawer()) return true;
