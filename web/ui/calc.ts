@@ -62,6 +62,7 @@ export function calcSheet(title, start, decimals, done) {
   const finish = () => {
     const v = round(calcValue(expr));
     if (!isFinite(v) || v < 0) return toast(T("Сумма должна быть положительным числом"));
+    if (v >= 1e10) return toast(T("Слишком большая сумма"));
     closeSheet();
     done(v ? String(v).replace(".", ",") : "");
   };

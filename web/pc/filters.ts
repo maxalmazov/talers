@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { EXP, INC, TRF, WD, structuredCopy } from "../core/util";
+import { EXP, INC, TRF, WD, structuredCopy, readAmount } from "../core/util";
 import { A, aname, db, full, root } from "../core/model";
 import { el, toast } from "../ui/dom";
 import { tagNames } from "../ui/details";
@@ -61,8 +61,8 @@ export const pcBlank = () => ({
   mark: "",
 });
 export const pcActive = f => Object.values(f).some(v => (Array.isArray(v) ? v.length : v !== ""));
-export const pcCents = s =>
-  s === "" ? null : Math.round(Number(String(s).replace(",", ".")) * 100);
+/* a limit that is not a sum limits nothing */
+export const pcCents = s => (Number.isNaN(readAmount(s)) ? null : readAmount(s));
 export function pcMatcher(f) {
   const lo = pcCents(f.min),
     hi = pcCents(f.max),

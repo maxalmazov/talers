@@ -9,9 +9,6 @@ import { keepRate, typedRate } from "../ui/rate-line";
 import { exportFile } from "./moneymanager";
 
 provide({
-  get dec() {
-    return dec;
-  },
   get ratesCard() {
     return ratesCard;
   },
@@ -87,8 +84,8 @@ export function pairFromBsb(body, cur) {
   } catch (e) {
     return null;
   }
-  for (const r of list || []) {
-    const names = [r.buyCurrencyName, r.sellCurrencyName].map(x => String(x || "").toUpperCase());
+  for (const r of Array.isArray(list) ? list : []) {
+    const names = [r?.buyCurrencyName, r?.sellCurrencyName].map(x => String(x || "").toUpperCase());
     if (!names.includes(cur) || !names.includes("BYN")) continue;
     let v = [dec(r.scaledBuyAmount ?? r.buyAmount), dec(r.scaledSellAmount ?? r.sellAmount)];
     if (cur === "RUB" && v[0] < 0.2) v = v.map(x => x * 100);
@@ -148,7 +145,8 @@ window.onRates = (key, ok, body) => {
         cur = key.slice(5),
         scale = cur === "rub" ? 100 : 1,
         v = (d.Cur_OfficialRate / d.Cur_Scale) * scale;
-      if (!(v > 0)) throw 0;
+      /* a number far from any rate these currencies have had: not the answer expected */
+      if (!sane(cur.toUpperCase(), v)) throw 0;
       c.nbrb = { ...c.nbrb, [cur]: v, date: d.Date.slice(0, 10), at: Date.now() };
     } catch (e) {
       RATE.error[key] = T("Не удалось распознать ответ сайта");

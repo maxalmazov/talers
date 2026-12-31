@@ -1,7 +1,7 @@
 import { rateLine } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { ADJ, EXP, INC, TRF, uid } from "../core/util";
+import { ADJ, EXP, INC, TRF, uid, readAmount } from "../core/util";
 import { A, C, S, aname, db, money, today, followDay } from "../core/model";
 import { catName, emoji } from "../core/categories";
 import { digits, sym } from "../core/currency";
@@ -57,11 +57,14 @@ export function sumTyped(text: string): { cents: number; worked: boolean } | nul
     .replace(/[-–—]/g, "−")
     .replace(/^=/, "");
   if (!/^\d*\.?\d+\.?([+−×÷]\d*\.?\d+\.?)*$/.test(s) || s.length > 80) return null;
+  const worked = /[+−×÷]/.test(s);
+  /* a sum typed as it is: no more places than money has */
+  if (!worked && Number.isNaN(readAmount(s.replace(/^\./, "0.").replace(/\.$/, "")))) return null;
   const v = calcValue(s.replace(/(^|[+−×÷])\./g, "$10."));
-  if (!isFinite(v)) return null;
+  if (!(Math.abs(v) < 1e10)) return null;
   return {
     cents: Math.round((v + 1e-9) * 100),
-    worked: /[+−×÷]/.test(s),
+    worked,
   };
 }
 const asText = (cents: number) =>

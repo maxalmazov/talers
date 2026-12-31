@@ -63,7 +63,6 @@ export interface Late {
   chatCard: typeof import("./screens/chat").chatCard;
   counted: typeof import("./screens/accounts-edit").counted;
   db: typeof import("./core/model").db;
-  dec: typeof import("./data/rates").dec;
   digits: typeof import("./core/currency").digits;
   draw: typeof import("./main").draw;
   drill: typeof import("./screens/stats-history").drill;

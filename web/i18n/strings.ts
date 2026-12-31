@@ -71,6 +71,7 @@ export const DICT: Record<string, [string, string]> = {
   /* ui/calc */
   Сумма: ["Amount", "Сума"],
   "Сумма до": ["Amount to", "Сума да"],
+  "Слишком большая сумма": ["The amount is too large", "Занадта вялікая сума"],
   "Сумма должна быть положительным числом": [
     "The amount must be a positive number",
     "Сума павінна быць дадатным лікам",
@@ -1020,7 +1021,6 @@ export const DICT: Record<string, [string, string]> = {
   "Сохранить график": ["Save chart", "Захаваць графік"],
   /* screens/budget */
   " (0 — убрать)": [" (0 to remove)", " (0 — прыбраць)"],
-  "Введите число": ["Enter a number", "Увядзіце лік"],
   "Общий бюджет — ": ["Total budget — ", "Агульны бюджэт — "],
   "Не задан": ["Not set", "Не зададзены"],
   "По категориям": ["By category", "Па катэгорыях"],

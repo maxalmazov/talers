@@ -1,4 +1,5 @@
 import { T } from "../i18n";
+import { readAmount, readNumber } from "../core/util";
 import { bynRate, canExchange, db, offeredRate } from "../core/model";
 import { sym } from "../core/currency";
 import { save } from "../data/storage";
@@ -44,14 +45,11 @@ export function rateOf(a: number, b: number, from: string, to: string): number {
   return tidyRate((from === q.unit ? b / a : a / b) * q.nominal);
 }
 export const typedRate = (s: string): number => {
-  const v = String(s).replace(/\s/g, "").replace(",", ".");
-  return /^\d{1,9}(\.\d{1,8})?$/.test(v) && +v > 0 ? +v : 0;
+  const v = readNumber(s, 8);
+  return v > 0 && v < 1e9 ? v : 0;
 };
 const asTyped = (v: number) => String(v).replace(".", ",");
-const cents = (s: string): number => {
-  const v = String(s).replace(/\s/g, "").replace(",", ".");
-  return /^\d{1,10}(\.\d{1,2})?$/.test(v) ? Math.round(+v * 100) : 0;
-};
+const cents = (s: string): number => readAmount(s) || 0;
 export const sumText = (k: number) => (k ? asTyped(k / 100) : "");
 
 /** Remembers a rate for the whole app; `by` is a bank's name, "" for a rate typed by hand. */
@@ -221,8 +219,8 @@ export function rateNeed() {
     },
     keep(): boolean {
       if (bynRate(cur)) return true;
-      const v = Number(input.value.replace(/\s/g, "").replace(",", "."));
-      if (!(v > 0 && v < 1e9)) {
+      const v = typedRate(input.value);
+      if (!v) {
         toast(T("Введите курс валюты"));
         input.focus();
         return false;

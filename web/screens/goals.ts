@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { LOCALE, N, T } from "../i18n";
-import { ru } from "../core/util";
+import { ru, readAmount } from "../core/util";
 import { A, S, aname, balances, bynRate, canExchange, db, money, today } from "../core/model";
 import {
   type Goal,
@@ -53,10 +53,7 @@ const STATUS_NAME: Record<GoalStatus, string> = {
   archived: N("В архиве"),
 };
 /** Text typed as money, in minor units; NaN when it is not an amount. */
-export const parseAmount = (s: string): number => {
-  const n = Number(String(s).replace(/\s/g, "").replace(",", "."));
-  return isFinite(n) && s.trim() !== "" ? Math.round(n * 100) : NaN;
-};
+export const parseAmount = (s: string): number => readAmount(s);
 const bar = (percent: number) => {
   const i = el("i", { class: percent >= 100 ? "done" : "" });
   i.style.width = Math.max(0, Math.min(100, percent)) + "%";

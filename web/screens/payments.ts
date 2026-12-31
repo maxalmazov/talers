@@ -1,7 +1,7 @@
 import { linkedSums, noRateNote } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { EXP, INC, MONTHS, TRF, WD, isLocked, ru } from "../core/util";
+import { EXP, INC, MONTHS, TRF, WD, isLocked, ru, readNumber } from "../core/util";
 import {
   A,
   C,
@@ -767,19 +767,19 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
     body = el("div", {});
   const repeat = (): Repeat => {
     const start = f.start.value,
-      rp: Repeat = { unit, every: freq === "custom" ? Number(f.every.value) : every, start };
+      rp: Repeat = { unit, every: freq === "custom" ? readNumber(f.every.value, 0) : every, start };
     if (unit === "week") rp.weekday = wday;
     if (unit === "month" || unit === "year")
       rp.day =
         dayKind === "day"
-          ? { kind: "day", day: Number(f.day.value) }
+          ? { kind: "day", day: readNumber(f.day.value, 0) }
           : dayKind === "last"
             ? { kind: "last" }
             : dayKind === "weekday"
               ? { kind: "weekday", nth, weekday: wday }
               : { kind: "date" };
     if (f.end.value) rp.end = f.end.value;
-    if (f.count.value.trim()) rp.count = Number(f.count.value);
+    if (f.count.value.trim()) rp.count = readNumber(f.count.value, 0);
     return rp;
   };
   const input = (): RuleInput => ({
@@ -969,7 +969,7 @@ export function ruleForm(r?: Rule, from?: Occurrence) {
             type: "button",
             class: "sec",
             onclick: () => {
-              const d = Number(f.remindDays.value);
+              const d = readNumber(f.remindDays.value, 0);
               if (Number.isInteger(d) && d >= 0 && d <= 60 && !remind.includes(d))
                 remind = [...remind, d];
               f.remindDays.value = "";

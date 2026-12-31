@@ -12,6 +12,7 @@ import {
   iso,
   parseD,
   ru,
+  readAmount,
 } from "../core/util";
 import { A, S, aname, cname, db, full, money, root, today, typeOf } from "../core/model";
 import { pkey, range } from "../core/period";
@@ -170,7 +171,8 @@ export function customData(saved) {
     S.mode = mode;
     S.anchor = anchor;
   }
-  const num_ = s => (s === "" ? null : Math.round(Number(String(s).replace(",", ".")) * 100)),
+  /* a limit that is not a sum limits nothing */
+  const num_ = s => (Number.isNaN(readAmount(s)) ? null : readAmount(s)),
     lo = num_(g.min),
     hi = num_(g.max),
     q = g.note.toLowerCase();

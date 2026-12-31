@@ -39,6 +39,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 33. Speed on a large base (44) | Merged, not released | #33 | 1.0.72 | Open "Payments" on your own base: it should come up at once |
 | 34. Tests catch deliberate mistakes (45) | Merged, not released | #34 | 1.0.72 | Nothing: tests only |
 | 35. Corrections and investments (46, 47) | Merged, not released | #35 | 1.0.72 | Sell a part of a holding with a fractional quantity: the account's total must not change |
+| 36. One reading of numbers (52, 53, 57) | Merged, not released | #36 | 1.0.72 | Type "1,234" and "1e9" into an amount: an error. Refresh the rates |
 
 ## Found on the way
 
@@ -89,3 +90,5 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
   after an early repayment; `alike(mine, theirs)` for edited records), so their neighbours were tried instead.
 - Step 35: problem 46 (a note changing the BYN sum of a negative correction) was already fixed in step 4; only a
   test was added. Records of sales made before are left as they are: they can differ by a kopeck.
+- Step 36: the National Bank's rate is now taken only within the same bounds as the banks' rates (1 to 10 BYN per
+  USD, EUR or 100 RUB); outside them the answer is refused with a message and the old rate stays.
