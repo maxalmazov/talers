@@ -229,6 +229,14 @@ h2 {
 .accent {
   color: var(--accent);
 }
+/* the standard style: an account exactly at its limit is blue whatever accent is chosen, since a red
+   accent would read as a debt */
+body[data-style="classic"] .accent {
+  color: #1d63c9;
+}
+body.dark[data-style="classic"] .accent {
+  color: #7fb6ff;
+}
 .ico {
   width: 42px;
   height: 42px;

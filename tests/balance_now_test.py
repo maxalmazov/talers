@@ -56,6 +56,15 @@ with sync_playwright() as p:
               index(); S.tab = 'accounts'; draw() }""", [show, amt])
             cls = g.locator("#view .row.item", has_text="Limit").locator(".sum").get_attribute("class")
             assert cls.split() == ["sum", tone], (show, amt, cls)
+    # the standard style keeps "exactly the limit" blue even with a red accent
+    g.evaluate("db.accounts.find(x => x.id === 'lim').limitShow = 'left'; 1")
+    for dark, blue in ((False, "rgb(29, 99, 201)"), (True, "rgb(127, 182, 255)")):
+        g.evaluate("""dark => { db.style = 'classic'; db.dark = dark; db.ui = {accent: '#d0463f'}; applyTheme();
+          db.tx = db.tx.filter(x => x.id !== 'l');
+          db.tx.push({id:'l', date:'2027-02-01', t:3, type:3, acc:'lim', amt:0, byn:0}); index(); S.tab = 'accounts'; draw() }""", dark)
+        sum_ = g.locator("#view .row.item", has_text="Limit").locator(".sum")
+        assert sum_.evaluate("e => getComputedStyle(e).color") == blue, (dark, sum_.get_attribute("class"))
+    g.evaluate("db.dark = false; delete db.ui; applyTheme(); 1")
     g.evaluate("db.accounts.pop(); db.tx = db.tx.filter(x => x.id !== 'l'); index(); draw()")
     text = screen("payments", payView="forecast", payDays=30)
     row = next(l for l in text.split("\n") if l.startswith(g.evaluate("db.accounts[0].name") + "\t"))
