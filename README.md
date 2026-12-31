@@ -80,6 +80,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
 - `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
+- `tests/upgrade_test.py`: data made by 1.0.64 opens with the same balances.
 - `tests/undo_test.py`: a deleted record comes back with all its fields and what counted it; reset of the style.
 - `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
 - `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
@@ -206,6 +207,9 @@ bundle, and `db.pc` keeps the computer's settings apart from the phone's.
 
 Tests: `node tests/merge_test.mjs`, `python3 tests/sync_test.py` (two pages on the real server and database),
 `python3 tests/pc_ui_test.py` (the interface), `python3 tests/pc_test.py` (the connection, access rules).
+
+Android's and Google Play's requirements are in [docs/android-requirements.md](docs/android-requirements.md), the way
+back from a bad release in [docs/rollback.md](docs/rollback.md).
 
 ## Data protection
 
