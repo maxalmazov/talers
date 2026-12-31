@@ -8,6 +8,7 @@ a transfer, the three-way merge policy, the equality rules and the checks on imp
 import json, shutil, sqlite3, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+import mm_sql
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,11 +31,11 @@ def rows(path, sql):
 
 
 def apply(src, ops, dest):
-    """What MmBackup.build does: a copy of the base file with every statement in one transaction."""
+    """What MmBackup.build does: a copy of the base file with every change in one transaction."""
     shutil.copy(src, dest)
     c = sqlite3.connect(dest)
     with c:
-        for sql, args in ops:
+        for sql, args in mm_sql.statements(ops):
             c.execute(sql, args)
     c.close()
 
@@ -74,7 +75,7 @@ def main():
         g.on("pageerror", lambda e: errors.append(str(e)))
         g.add_init_script(STUB + ";Store.baseRows=()=>window.__base;")
         g.goto(URL); g.wait_for_timeout(500)
-        sql = g.evaluate("SQL")
+        sql = mm_sql.queries()
         trf, adj = g.evaluate(SETUP)
         assert (trf, adj) == (2, 3)
 
@@ -114,7 +115,7 @@ def main():
         base = f1
         g.evaluate("r => { window.__base = r }", json.dumps(rows(base, sql)))
         ops, f2 = export("two.mmbak")
-        assert not [o for o in ops if "INOUTCOME" in o[0]], [o[0][:40] for o in ops if "INOUTCOME" in o[0]]
+        assert not [o for o in ops if o[1] == "INOUTCOME"], [o for o in ops if o[1] == "INOUTCOME"]
         before = g.evaluate("JSON.stringify(db.tx)")
         st = g.evaluate("(() => { const b = readBase().data; return mergeData(b, b, []) })()")
         assert st == {"added": 0, "changed": 0, "removed": 0, "conflicts": 0}, st

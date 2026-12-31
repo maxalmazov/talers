@@ -10,7 +10,7 @@ import java.util.*;
  */
 public class BridgeTest {
     /* the lock itself, looks, and what tells nothing about the user's data */
-    static final List<String> OPEN = Arrays.asList("lang", "look", "dbRev", "setSql", "hasBase", "remindersAllowed",
+    static final List<String> OPEN = Arrays.asList("lang", "look", "dbRev", "hasBase", "remindersAllowed",
             "pcStop", "fetchRates", "openUrl", "driveStatus", "lockStatus", "lockSet", "lockNow", "lockCheck",
             "lockUnlock", "lockRemove", "lockBio", "lockPrompt", "lockRecover", "setBars", "setBack", "setZoom");
 

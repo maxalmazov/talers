@@ -451,7 +451,9 @@ final class WebServer {
         }
         if (name.equals("index.html")) {
             // the computer's bridge must exist before the first script, its layout after the last
+            // the page's own policy is for the phone, where it comes from a file; here the header above rules
             data = new String(data, "UTF-8")
+                    .replaceFirst("<meta\\s+http-equiv=\"Content-Security-Policy\"[^>]*>", "")
                     .replace("<script src=\"chart.js\">", "<script src=\"pc/bridge.js\"></script><script src=\"chart.js\">")
                     .replace("<script src=\"js/app.js\">", "<script src=\"js/pc.js\">")
                     .replace("</body>", "<link rel=\"stylesheet\" href=\"pc/pc.css\"></body>")

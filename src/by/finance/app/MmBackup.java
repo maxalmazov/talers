@@ -47,18 +47,17 @@ final class MmBackup {
         }
     }
 
-    /** Reads a Money Manager backup; the SQL lives in data/moneymanager.js so both sides stay in step. */
-    String read(byte[] bytes, JSONObject sql) throws Exception {
+    /** Reads a Money Manager backup: the rows of every query in MmSql.READ. */
+    String read(byte[] bytes) throws Exception {
         File f = new File(context.getCacheDir(), "import.db");
         Io.write(f, bytes);
         SQLiteDatabase db = SQLiteDatabase.openDatabase(f.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
         try {
             JSONObject res = new JSONObject();
-            JSONArray names = sql.names();
-            for (int i = 0; i < names.length(); i++) {
-                String name = names.getString(i);
+            for (String[] q : MmSql.READ) {
+                String name = q[0];
                 try {
-                    res.put(name, query(db, sql.getString(name)));
+                    res.put(name, query(db, q[1]));
                 } catch (android.database.sqlite.SQLiteException e) {
                     // files of older Money Manager versions have no tag tables
                     if (!name.startsWith("tags") && !name.startsWith("txtags")) throw e;
@@ -72,7 +71,7 @@ final class MmBackup {
     }
 
     /**
-     * A copy of the base file with ops applied in one transaction. Any failing statement throws,
+     * A copy of the base file with ops applied in one transaction. Any failing or unknown change throws,
      * nothing is returned, and the temporary file goes.
      */
     byte[] build(JSONArray ops) throws Exception {
@@ -93,12 +92,8 @@ final class MmBackup {
             db.disableWriteAheadLogging();
             db.beginTransaction();
             try {
-                for (int i = 0; i < ops.length(); i++) {
-                    JSONArray op = ops.getJSONArray(i), a = op.getJSONArray(1);
-                    Object[] args = new Object[a.length()];
-                    for (int k = 0; k < args.length; k++) args[k] = a.isNull(k) ? null : a.get(k);
-                    db.execSQL(op.getString(0), args);
-                }
+                for (int i = 0; i < ops.length(); i++)
+                    for (MmSql.Statement st : MmSql.write(ops.getJSONArray(i))) db.execSQL(st.sql, st.args);
                 db.setTransactionSuccessful();
             } finally {
                 db.endTransaction();

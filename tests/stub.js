@@ -149,9 +149,6 @@ window.Store = (() => {
       s.base = true;
       put();
     },
-    setSql(t) {
-      s.sql = t;
-    },
     setBars() {},
     setBack() {},
     setZoom() {},

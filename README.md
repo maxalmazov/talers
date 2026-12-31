@@ -75,6 +75,8 @@ Keep the keystore: an update must be signed with the same key as the installed a
   Android shell calls.
 - `tests/mm_test.py`: Money Manager files: export with SQLite, read back, convert; transfers, adjustments, repeated
   exports, the merge policy, the equality rules, checks on imported rows.
+- `tests/rights_test.py`: no SQL is taken from the page or the computer, the computer's requests to Claude stay within
+  the assistant's limits, the phone's page loads nothing but its own files.
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
 - `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
@@ -214,6 +216,10 @@ What protects what, honestly:
   storage encryption. Not encrypted by the app: that would need SQLCipher (a native library), a migration of the
   existing file with a recovery path, and a key in the Android keystore that is lost with the phone. Worth doing only
   if the threat is a rooted or forensically read phone; not done yet.
+- **The page and the computer** (`MmSql.java`, `ClaudeLimit.java`): every SQL statement for Money Manager files is
+  written in Java, the page only names what to add or change. The phone's page has a Content-Security-Policy: its own
+  files, no network. From the computer Claude may be asked on the phone's key only with the assistant's models, answer
+  length and tools, in a request of at most a million characters.
 - **API key** (`Secret.java`): AES-GCM with a non-exportable Android keystore key.
 - **Android backup** (`res/xml/backup_rules.xml`): Auto Backup to the user's Google account keeps the records,
   settings, PIN hash and Money Manager file; it leaves out receipt photos (they would use up the 25 MB quota and stop the

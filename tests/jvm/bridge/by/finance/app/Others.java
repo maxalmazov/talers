@@ -5,7 +5,7 @@ import org.json.JSONArray;
 
 final class MmBackup {
     MmBackup(MainActivity a) { }
-    String read(byte[] b, org.json.JSONObject sql) { Fakes.note("read"); return "{}"; }
+    String read(byte[] b) { Fakes.note("read"); return "{}"; }
     boolean hasBase() { return false; }
     byte[] base() { return new byte[0]; }
     void keepBase(byte[] b) { Fakes.note("keepBase"); }

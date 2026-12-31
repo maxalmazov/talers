@@ -225,13 +225,15 @@ window.onClaude = (id, status, body) => {
     const why =
       status === 401
         ? T("Ключ не принят. Проверьте его в настройках.")
-        : status === 429
-          ? T("Слишком много запросов, подождите немного.")
-          : status === 529
-            ? T("Сервис перегружен, попробуйте позже.")
-            : status
-              ? r.error?.message || "HTTP " + status
-              : T("Нет связи с сервером") + (body ? ": " + body : "");
+        : status === 413
+          ? T("Разговор стал слишком длинным. Начните новый.")
+          : status === 429
+            ? T("Слишком много запросов, подождите немного.")
+            : status === 529
+              ? T("Сервис перегружен, попробуйте позже.")
+              : status
+                ? r.error?.message || "HTTP " + status
+                : T("Нет связи с сервером") + (body ? ": " + body : "");
     chatFail(why);
   } else {
     const content = r.content || [],

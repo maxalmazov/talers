@@ -36,7 +36,7 @@ public class PcHarness {
                     case "dbSince": return JSONObject.quote(db.since(Long.parseLong(a.getString(0))));
                     case "dbRev": return "\"" + db.revision() + "\"";
                     case "hasBase": return "false";
-                    case "setSql": case "prunePhotos": case "compact": return "true";
+                    case "prunePhotos": case "compact": return "true";
                     case "pending": case "apiKeyHint": case "photo": return "\"\"";
                     case "exportBackup": return "\"aGk=\"";
                     case "fetchRates": return "[\"false\",\"\"]";
