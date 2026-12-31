@@ -4605,6 +4605,26 @@ label.check input {
 .credit .progress {
   margin: 4px 0;
 }
+/* at or above the limit: the colour of the sum (.accent), and green for what is above it */
+.credit .progress {
+  display: flex;
+}
+.credit .progress i.full,
+.credit .progress i.more {
+  border-radius: 0;
+}
+.credit .progress i.full {
+  background: var(--accent);
+}
+.credit .progress i.more {
+  background: var(--in);
+}
+body[data-style="classic"] .credit .progress i.full {
+  background: #1d63c9;
+}
+body.dark[data-style="classic"] .credit .progress i.full {
+  background: #7fb6ff;
+}
 .entry-loan input:not([type="checkbox"]) {
   background: var(--card);
 }

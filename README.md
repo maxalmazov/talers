@@ -257,7 +257,8 @@ zero means nothing owed) or `"left"`, the money still to be used (the whole limi
 money available (`shownBalance`; the debt with a minus when `limitShow` is `"debt"`) and counts `worthOf` in net worth: the debt with a minus, or with `limitCount: "left"` the money
 available. For days before the account's first record it is worth nothing (`worthThen`). Borrowed money cannot be set
 aside for goals; the forecast warns when the limit runs out, not at zero. The balance is coloured against the limit (`limitTone`): less is
-red, equal is the theme's colour (blue in the standard style, whatever accent is chosen), more is green. Without a limit, and for other types, nothing
+red, equal is the theme's colour (blue in the standard style, whatever accent is chosen), more is green. The bar (`creditBar`) shows the debt below the limit; from the limit up it is full in the
+sum's colour, the part above the limit green. Without a limit, and for other types, nothing
 changes. Money Manager has no such fields: its files carry the records, not the limit.
 
 ## What an account is for (1.0.60)

@@ -69,6 +69,15 @@ with sync_playwright() as p:
     add("s2", 1, 1050000, cat="food"); assert c("part")["left"] == -50000; assert "сверх лимита 500,00" in text() and g.locator(".credit .over").count() == 1
     g.evaluate("db.tx = db.tx.filter(x => !['s1','r1','s2'].includes(x.id)); index(); save(); draw()")
 
+    # the bar: the debt as ever; exactly the limit is full in the sum's colour; more adds green in proportion
+    bar = lambda: g.locator("#view .row.item", has_text="Halva").locator(".progress i").evaluate_all("l => l.map(i => [i.className, i.style.width, getComputedStyle(i).backgroundColor])")
+    assert [x[:2] for x in bar()] == [["", "50%"]], bar()
+    sum_ = lambda: g.locator("#view .row.item", has_text="Halva").locator(".sum").evaluate("e => getComputedStyle(e).color")
+    add("r2", 2, 500000, acc="card", to="part", toAmt=500000); assert [x[:2] for x in bar()] == [["full", "100%"]] and bar()[0][2] == sum_(), bar()
+    add("r3", 2, 250000, acc="card", to="part", toAmt=250000); assert [x[:2] for x in bar()] == [["full", "80%"], ["more", "20%"]] and bar()[0][2] != bar()[1][2] == sum_(), bar()
+    g.screenshot(path="/tmp/bar.png")
+    g.evaluate("db.tx = db.tx.filter(x => !['r2','r3'].includes(x.id)); index(); save(); draw()")
+
     # the same everywhere: home, capital, its history, the forecast, goals
     g.evaluate("S.tab='home';draw()"); assert "−2 600,00" in text(), text()[:600]
     net = g.evaluate("netByMonth(db.accounts.filter(counted), 24)"); assert net[-1][1] == worth()
