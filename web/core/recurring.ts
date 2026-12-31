@@ -452,20 +452,26 @@ export function slack(r: Rule): number {
  * expenses, the same category from another account), the amount within 15 %, the date within the
  * rule's slack. Records linked to some payment, or rejected for this one, are left out. Best first.
  */
-export function lookAlikes(o: Occurrence, used: Set<string> = linkedRecords()): Tx[] {
+export function lookAlikes(
+  o: Occurrence,
+  used: Set<string> = linkedRecords(),
+  pool: Tx[] = db.tx
+): Tx[] {
   if (!["upcoming", "due", "overdue"].includes(o.status)) return [];
   const p = o.pay,
     no = new Set(o.rule.occ[o.date]?.notTx || []),
     span = slack(o.rule),
+    /* dates compare as text: counting the days of every record for every payment took seconds */
+    lo = shiftDays(o.when, -span),
+    hi = shiftDays(o.when, span),
     sameCat = (x: Tx) =>
       !!p.cat &&
       !!x.cat &&
       (x.cat === p.cat || root(x.cat) === p.cat || root(x.cat) === root(p.cat));
   const scored: [Tx, number][] = [];
-  for (const x of db.tx) {
-    if (x.type !== o.type || used.has(x.id) || no.has(x.id)) continue;
+  for (const x of pool) {
+    if (x.date < lo || x.date > hi || x.type !== o.type || used.has(x.id) || no.has(x.id)) continue;
     const d = Math.abs(days(x.date, o.when));
-    if (d > span) continue;
     if (Math.abs(x.amt - p.amount) > Math.max(100, Math.round(p.amount * 0.15))) continue;
     let score = d + (Math.abs(x.amt - p.amount) / Math.max(p.amount, 1)) * 10;
     if (o.type === TRF) {
@@ -485,9 +491,15 @@ export function lookAlikes(o: Occurrence, used: Set<string> = linkedRecords()): 
  */
 export function matchSuggestions(): { o: Occurrence; x: Tx }[] {
   const used = linkedRecords(),
-    pairs: { o: Occurrence; x: Tx; k: number }[] = [];
-  for (const o of occurrences(shiftDays(today, -120), shiftDays(today, 7))) {
-    lookAlikes(o, used).forEach((x, k) => pairs.push({ o, x, k }));
+    pairs: { o: Occurrence; x: Tx; k: number }[] = [],
+    from = shiftDays(today, -120),
+    to = shiftDays(today, 7),
+    /* the records that can be near enough to any of these payments, picked once (slack ≤ 7) */
+    lo = shiftDays(from, -7),
+    hi = shiftDays(to, 7),
+    pool = db.tx.filter(x => x.date >= lo && x.date <= hi);
+  for (const o of occurrences(from, to)) {
+    lookAlikes(o, used, pool).forEach((x, k) => pairs.push({ o, x, k }));
   }
   pairs.sort(
     (a, b) => a.k - b.k || Math.abs(days(a.x.date, a.o.when)) - Math.abs(days(b.x.date, b.o.when))
