@@ -108,8 +108,8 @@ with sync_playwright() as p:
     # ---- paying from the screen with another amount, date and account
     g.evaluate("S.payView='agenda';S.payRange=30;S.payFilter=null;draw()")
     g.locator("main .pay-row.st-overdue").first.click()
-    assert "Ожидаемый платёж не меняет балансы" in g.inner_text("#sheet")
-    g.click("#sheet >> text=Оплатить")
+    assert "Ожидаемый доход не меняет балансы" in g.inner_text("#sheet")
+    g.click("#sheet >> text=Получить")
     g.fill("#sheet input[aria-label='Сумма']", "1950,50")
     g.locator("#sheet button.pick").nth(0).click(); g.locator("#pop .acc-pick button", has_text="Cash").click()
     g.click("#sheet .main"); g.wait_for_timeout(200)

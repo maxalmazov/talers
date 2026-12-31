@@ -42,6 +42,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 36. One reading of numbers (52, 53, 57) | Merged, not released | #36 | 1.0.72 | Type "1,234" and "1e9" into an amount: an error. Refresh the rates |
 | 37. PIN guessing and recent apps (58, 59) | Merged, not released | #37 | 1.0.72 | Five wrong PINs, set the clock forward, restart the phone: the pause stays. Open recent apps with the PIN on |
 | 38. Fewer rights for the page and the computer (60, 61) | Merged, not released | #38 | 1.0.72 | Import a Money Manager file and export one; ask the assistant on the phone and from the computer |
+| 39. Plain words and undo (70, 72, 73) | Merged, not released | #39 | 1.0.72 | Delete a record and press «Вернуть», also with the computer connected; reset settings with another style |
 
 ## Found on the way
 
@@ -99,3 +100,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 38: the limits on requests to Claude apply to the computer only (the plan names it): three models, 8000
   tokens of answer, no service tools, a million characters. The phone's page has `connect-src` closed by the default;
   the computer gets the server's own policy instead.
+- Step 39: the one word is «Капитал» («Баланс месяца» and the balances of single accounts are other things and
+  keep their names). «Вернуть» stays 8 seconds and goes with the next message. A reset of settings also drops the
+  looks remembered for each style.

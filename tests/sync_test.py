@@ -181,6 +181,14 @@ try:
         until("on the phone's screen", lambda: "from the pc" in phone.inner_text("#view"))
         same(phone, pc)
 
+        # ---- a deletion taken back reaches the computer too, from either side
+        for here, there in ((phone, pc), (pc, phone)):
+            here.evaluate("askDelete(db.tx.find(x => x.id === 'd'), () => draw())"); here.click("#pop .main")
+            until("the deletion reaches the other", lambda: not there.evaluate("db.tx.some(x => x.id === 'd')"))
+            here.click("#toast button")
+            until("and so does the way back", lambda: there.evaluate("db.tx.some(x => x.id === 'd' && x.note === 'd')"))
+            same(phone, pc)
+
         # ---- different records at once; different fields of one record
         put(phone, "a", note="A phone"); put(pc, "b", note="B pc")
         same(phone, pc)

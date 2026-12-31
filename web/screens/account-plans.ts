@@ -1,6 +1,6 @@
 import { late, provide } from "../late";
 import { N, T } from "../i18n";
-import { ADJ, EXP, INC, TRF, ru, uid, readNumber } from "../core/util";
+import { $, ADJ, EXP, INC, TRF, ru, uid, readNumber } from "../core/util";
 import {
   A,
   aname,
@@ -359,13 +359,21 @@ function partSheet(a: Account, p: Instalment) {
           r.paid && !(r.k in p.paid)
             ? null
             : r.paid
-              ? button("link", T("Отменить"), () => {
+              ? button("link", T("Отменить оплату"), () => {
                   const x = db.tx.find(t => t.id === p.paid[r.k]),
                     undo = () => {
+                      const mark = p.paid[r.k],
+                        sum = p.sums?.[r.k];
                       delete p.paid[r.k];
                       delete p.sums?.[r.k];
                       stored();
                       again();
+                      return () => {
+                        p.paid[r.k] = mark;
+                        if (sum !== undefined) (p.sums ||= {})[r.k] = sum;
+                        stored();
+                        if (!$("shade").hidden) again();
+                      };
                     };
                   x ? askDelete(x, undo) : undo();
                 })
@@ -1199,12 +1207,17 @@ export function oweSheet(o: Owe) {
                 )
               ),
               el("span", { class: "sum" }, "−" + money(b.sum, o.cur)),
-              button("link", T("Отменить"), () => {
+              button("link", T("Отменить возврат"), () => {
                 const x = b.tx && db.tx.find(t => t.id === b.tx),
                   undo = () => {
                     o.back = o.back.filter(q => q.id !== b.id);
                     stored();
                     again();
+                    return () => {
+                      if (!o.back.some(q => q.id === b.id)) o.back.push(b);
+                      stored();
+                      if (!$("shade").hidden) again();
+                    };
                   };
                 x ? askDelete(x, undo) : undo();
               })

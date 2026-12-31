@@ -236,7 +236,7 @@ export function accountPanel(id: string) {
         [T("Записей"), String(list.length)],
         [
           T("Состояние"),
-          [a.hidden ? T("скрытый") : "", a.excluded ? T("вне итогов") : T("входит в общий баланс")]
+          [a.hidden ? T("скрытый") : "", a.excluded ? T("вне итогов") : T("входит в капитал")]
             .filter(Boolean)
             .join(", "),
         ],

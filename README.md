@@ -80,6 +80,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/credit_test.py`: overdraft and instalment accounts with a limit.
 - `tests/instalment_test.py`: what is left of an instalment purchase follows the money paid.
 - `tests/rule_edit_test.py`: editing a recurring rule keeps its schedule and adds no debts in paid months.
+- `tests/undo_test.py`: a deleted record comes back with all its fields and what counted it; reset of the style.
 - `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
 - `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
 - `tests/loan_due_test.py`: Payments shows which loan payments were made, made in part, or missed.
@@ -449,7 +450,7 @@ are presets of this); for months/years the day is the start's day, a given day, 
 any window gives the same dates (no stored generation, nothing to duplicate, nothing lost if the app was not opened:
 past unpaid dates show as overdue).
 
-**Expected payment**: key `rule|date`, status upcoming, due (today), overdue, paid, skipped, cancelled, paused. Paying
+**Expected payment**: key `rule|date`, status upcoming, due (today), overdue, paid (income: received), skipped, cancelled ("Не будет"), paused. Paying
 asks for amount, date, account, category and note, creates one record and marks the date paid in one save: paying a
 date already paid is refused, and if saving fails both the record and the mark are rolled back. The values that were
 expected are kept with the mark. If the record is deleted later the date shows overdue again ("record deleted") and can

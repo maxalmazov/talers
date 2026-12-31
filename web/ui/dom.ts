@@ -200,9 +200,32 @@ export function toast(s) {
   const t = $("toast");
   /* shown first: a screen reader tells what changes in what it can see */
   t.hidden = false;
+  t.classList.remove("undo");
   t.textContent = s;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), 1800);
+}
+/* a message with a way back, for longer than a plain one */
+export function offerUndo(text: string, undo: () => void) {
+  if (refused) return;
+  toast(text);
+  const t = $("toast");
+  t.classList.add("undo");
+  t.append(
+    el(
+      "button",
+      {
+        type: "button",
+        onclick: () => {
+          t.hidden = true;
+          undo();
+        },
+      },
+      T("Вернуть")
+    )
+  );
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 8000);
 }
 /* ===== Own dialogs, lists and calendar instead of the system ones ===== */
 export function popup(...nodes) {

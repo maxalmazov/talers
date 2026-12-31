@@ -51,7 +51,7 @@ export function generalSettings(v) {
         T("Первым на главной"),
         db.homeFirst || "total",
         [
-          ["total", T("Общий баланс")],
+          ["total", T("Капитал")],
           ["month", T("Баланс месяца")],
         ],
         x => {

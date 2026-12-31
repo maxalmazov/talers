@@ -220,7 +220,7 @@ export const PC_READY = {
     },
   ],
   worth: [
-    N("Общий баланс по месяцам"),
+    N("Капитал по месяцам"),
     2,
     d => {
       const ids = new Set(d.live.map(a => a.id)),
@@ -239,7 +239,7 @@ export const PC_READY = {
           labels: d.keys.map(d.label),
           datasets: [
             {
-              label: T("Общий баланс"),
+              label: T("Капитал"),
               data: trend,
               borderColor: pcCss("--accent"),
               backgroundColor: pcArea("#8b8bf0"),
@@ -871,7 +871,7 @@ export function pcBoard(v) {
       "div",
       { class: "pc-tiles" },
       tile(
-        T("Общий баланс"),
+        T("Капитал"),
         money(worth),
         worth < 0 ? "out" : "",
         pendingNote(d.live) || T("все счета, в рублях")

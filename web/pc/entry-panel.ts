@@ -8,7 +8,7 @@ import { digits, sym } from "../core/currency";
 import { payPartners } from "../core/loans";
 import { save } from "../data/storage";
 import { closeSheet, confirmBox, el, toast } from "../ui/dom";
-import { askDelete } from "../ui/widgets";
+import { askDelete, removeRecords } from "../ui/widgets";
 import { calcValue } from "../ui/calc";
 import { noteSuggestions } from "../ui/notes";
 import { tagList, takePhoto } from "../ui/details";
@@ -638,11 +638,14 @@ export function askDeleteRecords(ids: string[], after?: () => void) {
     ids.length === 1 ? T("Удалить эту запись?") : T("Удалить записей: {n}?", { n: ids.length }),
     () => {
       const gone = new Set(ids);
-      db.tx = db.tx.filter(x => !gone.has(x.id));
-      save();
-      after?.();
-      draw();
-      toast(T("Удалено: {n}", { n: ids.length }));
+      removeRecords(
+        db.tx.filter(x => gone.has(x.id)),
+        T("Удалено: {n}", { n: ids.length }),
+        () => {
+          after?.();
+          draw();
+        }
+      );
     }
   );
 }
