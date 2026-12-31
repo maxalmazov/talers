@@ -102,6 +102,8 @@ jobs:
         run: python3 tests/contrast_test.py
       - name: Keyboard, finger and large text
         run: python3 tests/a11y_test.py
+      - name: A large base
+        run: python3 tests/speed_test.py
       - name: Deposit days, first purchase, no accounts
         run: python3 tests/deposit_empty_test.py
       - name: Typed data is kept
