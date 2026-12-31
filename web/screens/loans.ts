@@ -14,7 +14,7 @@ import {
   type Scenario,
   type ScenarioInput,
   actualIn,
-  checkLoan,
+  loanProblems,
   checkScenario,
   deleteScenario,
   closeLoan,
@@ -44,7 +44,7 @@ import {
   saveLoan,
   saveScenario,
 } from "../core/loans";
-import { card, closeSheet, confirmBox, el, section, select, sheet } from "../ui/dom";
+import { card, closeSheet, confirmBox, el, markBad, section, select, sheet } from "../ui/dom";
 import { catSelect } from "../ui/widgets";
 import { save } from "../data/storage";
 import { parseAmount } from "./goals";
@@ -1802,13 +1802,23 @@ export function loanForm(l?: Loan) {
     const n = +f.term.value,
       first = f.first.value;
     end.textContent =
-      n > 0 && first
+      n > 0 && n <= 600 && first
         ? T("Последний платёж: ") +
           ru(maturity({ first, term: n, day: +f.day.value || +first.slice(8) }))
         : "";
   };
   f.term.oninput = f.first.oninput = f.day.oninput = showEnd;
   showEnd();
+  const accountPick = select(
+    acc,
+    [
+      ["", T("Не привязан")],
+      ...db.accounts
+        .filter(a => !a.gone || a.id === acc)
+        .map(a => [a.id, aname(a.id) + " · " + a.cur]),
+    ],
+    x => (acc = x)
+  );
   const error = el("p", { class: "out", hidden: true, role: "alert" });
   sheet(
     l ? T("Изменить кредит") : T("Новый кредит"),
@@ -1877,16 +1887,7 @@ export function loanForm(l?: Loan) {
       T("＋ Изменение ставки")
     ),
     el("small", {}, T("Счёт долга (для фактических платежей)")),
-    select(
-      acc,
-      [
-        ["", T("Не привязан")],
-        ...db.accounts
-          .filter(a => !a.gone || a.id === acc)
-          .map(a => [a.id, aname(a.id) + " · " + a.cur]),
-      ],
-      x => (acc = x)
-    ),
+    accountPick,
     el("small", {}, T("Категория процентов")),
     catSelect(cat, catsOf(EXP), T("Категория процентов"), x => (cat = x)),
     el(
@@ -1950,12 +1951,22 @@ export function loanForm(l?: Loan) {
               due,
               remind,
             },
-            problems = f.rate.value.trim()
-              ? checkLoan(input)
-              : [N("Введите ставку"), ...checkLoan(input)];
+            problems = loanProblems(input);
+          if (!f.rate.value.trim()) problems.unshift(["rate", N("Введите ставку")]);
           if (problems.length) {
-            error.textContent = [...new Set(problems)].map(x => T(x)).join(". ");
+            error.textContent = [...new Set(problems.map(p => T(p[1])))].join(". ");
             error.hidden = false;
+            const rows = changes.box.querySelectorAll(".rate-line");
+            markBad(
+              problems.map(([k, text]) => [
+                k.startsWith("rates")
+                  ? rows[+k.slice(5)]
+                  : k === "acc"
+                    ? accountPick
+                    : f[k as keyof typeof f].closest(".field"),
+                T(text),
+              ])
+            );
             return;
           }
           const made = saveLoan(input, l?.id);

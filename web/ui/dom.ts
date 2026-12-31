@@ -132,6 +132,30 @@ export function unlessChanged(changed: boolean, go: () => void) {
   if (!changed) return go();
   confirmBox(T("Закрыть без сохранения? Введённое пропадёт."), go);
 }
+/**
+ * Says what is wrong right at the fields of the window, and shows the first of them. A mark goes
+ * away as soon as its field is typed in.
+ */
+export function markBad(list: [Element | null | undefined, string][]) {
+  const box = $("sheet");
+  box.querySelectorAll(".field-error").forEach(x => x.remove());
+  box.querySelectorAll(".bad").forEach(x => x.classList.remove("bad"));
+  for (const [node, text] of list) {
+    if (!node) continue;
+    node.classList.add("bad");
+    const note = el("small", { class: "out field-error", role: "alert" }, text);
+    node.matches("label") ? node.append(note) : node.after(note);
+    node.addEventListener(
+      "input",
+      () => {
+        node.classList.remove("bad");
+        note.remove();
+      },
+      { once: true }
+    );
+  }
+  list.find(x => x[0])?.[0]!.scrollIntoView({ block: "center" });
+}
 /** Closing by the user, as against closing after a save. */
 export const dismissSheet = () => unlessChanged(unsaved(), closeSheet);
 /* a window's own way back to where it was opened from is a way of closing it too */
