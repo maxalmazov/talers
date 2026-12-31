@@ -145,4 +145,27 @@ eq(
   "rounding"
 );
 
+/* 10 000 sales of ordinary sums, against exact arithmetic: the profit is what the holding had gained
+   less what the rest of it has, each value rounded half up to a kopeck */
+let seed = 1;
+const rnd = n => (seed = (seed * 48271) % 2147483647) % n;
+const exact = (qty, price, per) => {
+  const all = BigInt(qty) * BigInt(price) * 100n,
+    by = BigInt(per);
+  return Number((all * 2n + by) / (by * 2n));
+};
+let wrong = 0;
+for (let i = 0; i < 10000; i++) {
+  const per = [1, 10, 100, 1000][i % 4],
+    have = 1 + rnd(100000),
+    sold = 1 + rnd(have),
+    cost = 1 + rnd(100000),
+    price = 1 + rnd(100000);
+  const gain = q => exact(q, price, per * 100) - exact(q, cost, per * 100);
+  const h = { id: "h", name: "x", qty: have / per, cost: cost / 100, price: price / 100 };
+  if (C.sellPart(h, sold / per, price / 100) !== gain(have) - gain(have - sold)) wrong++;
+}
+eq(wrong, 0, "sales to a kopeck");
+eq(C.valueOf({ qty: 0.5, price: 2.01 }), 101, "a half is rounded up");
+
 console.log("accounts ok, " + checks + " checks");

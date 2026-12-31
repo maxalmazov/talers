@@ -81,6 +81,13 @@ with sync_playwright() as p:
         gains:[['2026-11-01', 100], ['2026-12-01', 500]]};
         return [gainThen(a, '2026-11-30'), gainThen(a, '2026-12-01')]; })()""")
     assert got == [100, 500], got
+    # a correction of −100 $ worth −250.00 stays −250.00 when only its note changes, at another rate
+    got = g.evaluate("""(() => { db.accounts = [{id:'u', name:'Dollars', group:'Card', cur:'USD'}]; db.rates.USD = 3.2;
+        db.tx = [{id:'c', date:'2026-11-01', t:1, type:3, acc:'u', amt:-10000, byn:-25000, note:''}]; index();
+        const f = entryDefaults({type:3}, db.tx[0]); f.note = 'checked';
+        const done = saveEntry(f, 'c');
+        return [done.error || '', db.tx[0].amt, db.tx[0].byn, db.tx[0].note]; })()""")
+    assert got == ["", -10000, -25000, "checked"], got
     assert not errors, errors
     b.close()
 print("sums by hand: ok")
