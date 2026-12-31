@@ -21,7 +21,7 @@ import {
 import { accIds, sum } from "../core/period";
 import { byName, catName, emoji, ordered } from "../core/categories";
 import { partName, payPartners } from "../core/loans";
-import { card, closePop, confirmBox, el, picker, popup, toast } from "./dom";
+import { card, closePop, confirmBox, el, offerUndo, picker, popup, toast } from "./dom";
 
 /* Budgets (monthly, all accounts) */
 export function progress(spent, limit) {
@@ -346,14 +346,34 @@ export const creditNote = (a: Account, raw?: number) => {
   const t = creditSide(a, raw);
   return t ? el("small", {}, " · " + t) : null;
 };
+/**
+ * Removes records and offers them back as they were: the same fields, photo and place. A payment that
+ * counted one as its record counts it again. `after` may return how to take back what it changed itself.
+ */
+export function removeRecords(list: Tx[], text: string, after?: () => void | (() => void)) {
+  const gone = db.tx.map((t, i) => [i, t] as const).filter(([, t]) => list.includes(t));
+  for (const [, t] of gone) db.tx.splice(db.tx.indexOf(t), 1);
+  index();
+  late.save();
+  const more = after?.();
+  offerUndo(text, () => {
+    /* unless it has come back by itself meanwhile, as from the other device */
+    for (const [i, t] of gone)
+      if (!db.tx.some(q => q.id === t.id)) db.tx.splice(Math.min(i, db.tx.length), 0, t);
+    index();
+    if (more) more();
+    late.save();
+    late.draw();
+  });
+}
 /** Deletes a record after asking; of a loan payment made of two, one or both. */
-export function askDelete(x: Tx, after: () => void) {
-  const drop = (l: Tx[]) => {
-      for (const t of l) if (db.tx.includes(t)) db.tx.splice(db.tx.indexOf(t), 1);
-      index();
-      late.save();
-      after();
-    },
+export function askDelete(x: Tx, after: () => void | (() => void)) {
+  const drop = (l: Tx[]) =>
+      removeRecords(
+        l,
+        l.length > 1 ? T("Удалено: {n}", { n: l.length }) : T("Запись удалена"),
+        after
+      ),
     twins = payPartners(x);
   if (!twins.length) return confirmBox(T("Удалить эту запись?"), () => drop([x]));
   const act = (cls: string, name: string, l: Tx[] | null) =>

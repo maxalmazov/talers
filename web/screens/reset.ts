@@ -21,6 +21,8 @@ export const SETTING_KEYS = [
   "dark",
   "black",
   "hue",
+  "style",
+  "styles",
   "ui",
   "startDay",
   "homeFirst",

@@ -93,9 +93,13 @@ const STATUS: Record<string, [string, string]> = {
   overdue: ["!", N("Просрочен")],
   completed: ["✓", N("Оплачен")],
   skipped: ["–", N("Пропущен")],
-  cancelled: ["×", N("Отменён")],
+  cancelled: ["×", N("Не будет")],
   paused: ["⏸", N("На паузе")],
 };
+/* income is received, not paid */
+const statusOf = (o: Occurrence): [string, string] =>
+  o.type === INC && o.status === "completed" ? ["✓", N("Получен")] : STATUS[o.status];
+const payWord = (o: Occurrence) => (o.type === INC ? T("Получить") : T("Оплатить"));
 const typeClass = (t: number) => (t === INC ? "in" : t === EXP ? "out" : "");
 const signed = (o: Occurrence) =>
   (o.type === INC ? "+" : o.type === EXP ? "−" : "") + money(o.pay.amount, o.cur);
@@ -202,7 +206,7 @@ function filterSheet() {
 
 /* ---------- one occurrence ---------- */
 function occRow(o: Occurrence, pick?: Set<string>) {
-  const [sig, stName] = STATUS[o.status],
+  const [sig, stName] = statusOf(o),
     acc = A[o.pay.acc];
   return el(
     "div",
@@ -277,7 +281,7 @@ export function occSheet(o: Occurrence) {
       );
   sheet(
     TYPE[o.type][0] + " " + r.name,
-    el("span", { class: "plan-tag" }, STATUS[o.status][0] + " " + T(STATUS[o.status][1])),
+    el("span", { class: "plan-tag" }, statusOf(o)[0] + " " + T(statusOf(o)[1])),
     el(
       "table",
       { class: "kv" },
@@ -316,20 +320,24 @@ export function occSheet(o: Occurrence) {
       ? el(
           "p",
           { class: "out" },
-          T("Платёж отмечен оплаченным, но его запись удалена. Оплатите заново или пропустите.")
+          o.type === INC
+            ? T("Доход отмечен полученным, но его запись удалена. Получите заново или пропустите.")
+            : T("Платёж отмечен оплаченным, но его запись удалена. Оплатите заново или пропустите.")
         )
       : null,
     el(
       "small",
       { class: "plan-note" },
-      T("Ожидаемый платёж не меняет балансы, пока вы его не оплатите.")
+      o.type === INC
+        ? T("Ожидаемый доход не меняет балансы, пока вы его не получите.")
+        : T("Ожидаемый платёж не меняет балансы, пока вы его не оплатите.")
     ),
     el(
       "div",
       { class: "goal-actions" },
-      open ? el("button", { class: "main", onclick: () => confirmForm(o) }, T("Оплатить")) : null,
+      open ? el("button", { class: "main", onclick: () => confirmForm(o) }, payWord(o)) : null,
       open ? act(T("Пропустить"), () => decide(o, "skipped")) : null,
-      open ? act(T("Отменить"), () => decide(o, "cancelled")) : null,
+      open ? act(T("Не будет"), () => decide(o, "cancelled")) : null,
       open && !o.rule.occ[o.date]?.status
         ? el("button", { class: "sec", onclick: () => changeForm(o) }, T("Изменить только этот"))
         : null,
@@ -496,7 +504,7 @@ function confirmForm(o: Occurrence) {
       curs: () => [A[acc]?.cur || "BYN", (o.type === TRF && A[to]?.cur) || A[acc]?.cur || "BYN"],
     });
   sheet(
-    T("Оплатить") + " · " + o.rule.name,
+    payWord(o) + " · " + o.rule.name,
     el("small", {}, T("Сумма")),
     amount,
     date,
@@ -1343,12 +1351,20 @@ function agendaView(v: HTMLElement) {
     pick = new Set<string>(),
     list = [...overdue(), ...occurrences(today, shiftDays(today, range))].filter(o => passes(o));
   const keyed = new Map(list.map(o => [o.key, o]));
+  const incomes = list.filter(o => o.type === INC).length,
+    payAll = !incomes
+      ? T("Оплатить отмеченные")
+      : incomes === list.length
+        ? T("Получить отмеченные")
+        : T("Оплатить и получить отмеченные");
   const bulk = (how: "pay" | "skip") => () => {
     const chosen = [...pick].map(k => keyed.get(k)).filter(Boolean);
     if (!chosen.length) return toast(T("Отметьте платежи"));
     confirmBox(
       how === "pay"
-        ? T("Оплатить отмеченные ({n}) по ожидаемым суммам и датам?", { n: chosen.length })
+        ? chosen.every(o => o.type === INC)
+          ? T("Получить отмеченные ({n}) по ожидаемым суммам и датам?", { n: chosen.length })
+          : T("Оплатить отмеченные ({n}) по ожидаемым суммам и датам?", { n: chosen.length })
         : T("Пропустить отмеченные ({n})?", { n: chosen.length }),
       () => {
         let done = 0,
@@ -1390,7 +1406,7 @@ function agendaView(v: HTMLElement) {
       el(
         "div",
         { class: "goal-actions" },
-        el("button", { class: "sec", onclick: bulk("pay") }, T("Оплатить отмеченные")),
+        el("button", { class: "sec", onclick: bulk("pay") }, payAll),
         el("button", { class: "sec", onclick: bulk("skip") }, T("Пропустить отмеченные"))
       )
     )

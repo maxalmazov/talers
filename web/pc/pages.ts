@@ -347,7 +347,7 @@ export function pcAccounts(v) {
         { class: "pc-col" },
         capitalCard(live, b),
         card(
-          el("h2", {}, T("Общий баланс по месяцам")),
+          el("h2", {}, T("Капитал по месяцам")),
           el("div", { class: "box", style: "height:240px" }, c1)
         ),
         parts.length
@@ -368,7 +368,7 @@ export function pcAccounts(v) {
           labels: hist.map(x => MS[+x[0].slice(5) - 1] + " " + x[0].slice(2, 4)),
           datasets: [
             {
-              label: T("Общий баланс"),
+              label: T("Капитал"),
               data: hist.map(x => x[1] / 100),
               borderColor: pcCss("--accent"),
               backgroundColor: pcArea("#8b8bf0"),

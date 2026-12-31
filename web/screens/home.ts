@@ -148,12 +148,7 @@ export function balanceCard(total) {
   const box = el(
     "div",
     { class: "card hero" },
-    el(
-      "div",
-      { class: "row" },
-      el("small", {}, first ? T("Баланс месяца") : T("Общий баланс")),
-      picker
-    ),
+    el("div", { class: "row" }, el("small", {}, first ? T("Баланс месяца") : T("Капитал")), picker),
     el("div", { class: "big" }, money(first ? inc - exp : total)),
     noRateNote(
       db.accounts.filter(a => !a.gone && late.counted(a) && balances()[a.id]).map(a => a.cur)
@@ -164,7 +159,7 @@ export function balanceCard(total) {
       w.inc ? cell(T("Доход за месяц"), inc) : null,
       w.exp ? cell(T("Расход за месяц"), exp) : null,
       w.mbal && !first ? cell(T("Баланс месяца"), inc - exp) : null,
-      w.tot && first ? cell(T("Общий баланс"), total) : null
+      w.tot && first ? cell(T("Капитал"), total) : null
     ),
     note ? el("small", { class: "pending-note" }, note) : null
   );
@@ -532,7 +527,7 @@ export function widgetSheet(id) {
         T("Крупная сумма"),
         db.homeFirst || "total",
         [
-          ["total", T("Общий баланс")],
+          ["total", T("Капитал")],
           ["month", T("Баланс месяца")],
         ],
         x => {
@@ -551,7 +546,7 @@ export function widgetSheet(id) {
       sw(N("Доход"), "inc"),
       sw(N("Расход"), "exp"),
       sw(N("Баланс месяца"), "mbal"),
-      sw(N("Общий баланс"), "tot"),
+      sw(N("Капитал"), "tot"),
     ];
   if (id === "rates")
     body = [
