@@ -2,6 +2,8 @@ import { late, provide } from "../late";
 import { T } from "../i18n";
 import { ADJ, EXP, INC, TRF, ru } from "../core/util";
 import {
+  ALL_TIME,
+  limitTone,
   A,
   C,
   aname,
@@ -197,7 +199,7 @@ export const duplicate = (x: Tx) =>
 export function accountPanel(id: string) {
   const a = A[id];
   if (!a || a.gone) return void closePanel();
-  const b = balances(),
+  const b = balances(ALL_TIME),
     cur = a.cur || "BYN",
     shown = shownBalance(a, b[id]),
     list = db.tx.filter(x => x.acc === id || x.to === id),
@@ -214,7 +216,11 @@ export function accountPanel(id: string) {
     title: aname(id),
     redraw: () => accountPanel(id),
     body: [
-      el("div", { class: "big " + (shown < 0 ? "out" : "") }, money(shown, cur)),
+      el(
+        "div",
+        { class: "big " + (limitTone(a, b[id]) || (shown < 0 ? "out" : "")) },
+        money(shown, cur)
+      ),
       creditBar(a, b[id]),
       late.accountNotes()(a),
       late.hasPlan(a)

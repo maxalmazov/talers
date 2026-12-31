@@ -2,6 +2,8 @@ import { late, provide } from "../late";
 import { T } from "../i18n";
 import { colorAt, EXP, INC, MONTHS, MS, TRF, ru } from "../core/util";
 import {
+  ALL_TIME,
+  limitTone,
   C,
   S,
   aname,
@@ -89,7 +91,7 @@ export function pcHome(v) {
               [[aname(a.id), creditNote(a, b[a.id])], ""],
               [
                 money(shownBalance(a, b[a.id]), a.cur),
-                "r " + (shownBalance(a, b[a.id]) < 0 ? "out" : ""),
+                "r " + (limitTone(a, b[a.id]) || (shownBalance(a, b[a.id]) < 0 ? "out" : "")),
               ],
             ],
             () => pcOpenAccount(a.id)
@@ -215,7 +217,7 @@ export function pcBudget(v) {
 }
 /* accounts: a table by type, the capital and its history beside it */
 export function pcAccounts(v) {
-  const b = balances(),
+  const b = balances(ALL_TIME),
     live = db.accounts.filter(a => !a.gone),
     month = pkey(today),
     now = db.tx.filter(x => pkey(x.date) === month),
@@ -280,7 +282,7 @@ export function pcAccounts(v) {
             [String(counts[a.id] || 0), "r"],
             [
               money(shownBalance(a, b[a.id]), a.cur),
-              "r " + (shownBalance(a, b[a.id]) < 0 ? "out" : ""),
+              "r " + (limitTone(a, b[a.id]) || (shownBalance(a, b[a.id]) < 0 ? "out" : "")),
             ],
             [
               cur === "BYN"

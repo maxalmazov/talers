@@ -83,7 +83,7 @@ Keep the keystore: an update must be signed with the same key as the installed a
 - `tests/upgrade_test.py`: data made by 1.0.64 opens with the same balances.
 - `tests/undo_test.py`: a deleted record comes back with all its fields and what counted it; reset of the style.
 - `tests/pause_reset_test.py`: a rule back from the archive works, and deleting the records adds no debts.
-- `tests/balance_now_test.py`: every screen shows the same balance now; later and overdue sums have their own line.
+- `tests/balance_now_test.py`: the balance now on the screens, all records on Accounts, limit colours.
 - `tests/loan_due_test.py`: Payments shows which loan payments were made, made in part, or missed.
 - `tests/loan_forecast_test.py`: unpaid loan payments are in the forecast, the planned total and the reminders, once.
 - `tests/delete_refs_test.py`: deleting a category moves every link to it; deleting an account tells the net worth change.
@@ -256,7 +256,8 @@ its records into what is owed and what is left; `limitAs` says what that balance
 zero means nothing owed) or `"left"`, the money still to be used (the whole limit means nothing owed). The app shows the
 money available (`shownBalance`; the debt with a minus when `limitShow` is `"debt"`) and counts `worthOf` in net worth: the debt with a minus, or with `limitCount: "left"` the money
 available. For days before the account's first record it is worth nothing (`worthThen`). Borrowed money cannot be set
-aside for goals; the forecast warns when the limit runs out, not at zero. Without a limit, and for other types, nothing
+aside for goals; the forecast warns when the limit runs out, not at zero. The balance is coloured against the limit (`limitTone`): less is
+red, equal is the theme's colour, more is green. Without a limit, and for other types, nothing
 changes. Money Manager has no such fields: its files carry the records, not the limit.
 
 ## What an account is for (1.0.60)
@@ -484,7 +485,8 @@ paid shown or hidden), rules (sorting, active/paused/archived), forecast. Loan s
 
 **Balance now**: `balances()` in `core/model.ts` counts records up to today, and every screen, the computer and the
 assistant take "now" from it. Records dated later and overdue payments are told in a line under the balance
-(`pendingNote`).
+(`pendingNote`). "Accounts" (both screens), the account card and the account settings are the exception: they use
+`balances(ALL_TIME)`, so records dated ahead are already in their sums and the line under the capital says so.
 
 **Loans** (`loanDues` in `core/recurring.ts`): payments not made yet are in the forecast (taken from the account of the
 last payment), the planned total and the reminders (`remind` of the loan, a day before by default). A recurring payment

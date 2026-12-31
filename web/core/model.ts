@@ -70,6 +70,8 @@ export function balances(day = today) {
   for (const x of db.tx) if (x.date <= day) for (const [a, v] of moves(x)) b[a] = (b[a] || 0) + v;
   return b;
 }
+/** A day after every record: balances(ALL_TIME) counts those dated ahead too, as "Accounts" does. */
+export const ALL_TIME = "9999-12-31";
 /** Types that work the same are one type; the name of the old one stays for Money Manager files. */
 const SAME_TYPE: Record<string, string> = { Card: "Accounts", "Debit Card": "Accounts" };
 export const typeOf = (group: string): string => SAME_TYPE[group] || group;
@@ -134,6 +136,12 @@ export function creditSide(a: Account, raw?: number): string {
   if (!c || a.limitShow === "debt") return creditText(a, raw);
   const limit = T("лимит {sum}", { sum: money(c.limit, a.cur) });
   return c.debt > 0 ? T("погасить {sum}", { sum: money(c.debt, a.cur) }) + " · " + limit : limit;
+}
+/** The colour of an account with a limit, told against the limit: less than it is red, exactly it the
+ *  theme's colour, more is green. "" for an account without a limit. */
+export function limitTone(a: Account, raw?: number): string {
+  const c = credit(a, raw);
+  return !c ? "" : c.left < c.limit ? "out" : c.left > c.limit ? "in" : "accent";
 }
 /** Rubles for one unit of a currency; 0 while no rate is known: that is never taken for one. */
 export const bynRate = (cur: string): number =>

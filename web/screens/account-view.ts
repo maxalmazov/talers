@@ -2,6 +2,8 @@ import { late, provide } from "../late";
 import { T, N } from "../i18n";
 import { ADJ, TRF, ru } from "../core/util";
 import {
+  ALL_TIME,
+  limitTone,
   S,
   aname,
   balances,
@@ -226,7 +228,7 @@ function openRecords(a: Account) {
   late.draw();
 }
 function accountView(a: Account, full: boolean) {
-  const raw = balances()[a.id],
+  const raw = balances(ALL_TIME)[a.id],
     shown = shownBalance(a, raw),
     last = full
       ? db.tx
@@ -239,7 +241,11 @@ function accountView(a: Account, full: boolean) {
   sheet(
     aname(a.id),
     el("small", { class: "plan-note" }, late.typeName(typeOf(a.group))),
-    el("div", { class: "big " + (shown < 0 ? "out" : "") }, money(shown, a.cur)),
+    el(
+      "div",
+      { class: "big " + (limitTone(a, raw) || (shown < 0 ? "out" : "")) },
+      money(shown, a.cur)
+    ),
     creditBar(a, raw),
     late.accountNotes()(a),
     el("h3", {}, T("Баланс за год")),

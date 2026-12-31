@@ -1,5 +1,5 @@
-"""One balance "now" on every screen: records dated later and overdue payments are not in it, they are
-told in a line of their own. Run: python3 tests/balance_now_test.py"""
+"""One balance "now" on the screens, records dated later and overdue payments told in a line of their own.
+"Accounts" alone counts every record, those dated ahead too, and says so. Run: python3 tests/balance_now_test.py"""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
@@ -38,10 +38,25 @@ with sync_playwright() as p:
         g.wait_for_timeout(100)
         return g.inner_text("#view").replace("\xa0", " ")
 
-    for tab in ("home", "accounts"):
-        text = screen(tab)
-        assert "1 000,00" in text and "900,00" not in text and "850,00" not in text, (tab, text)
-        assert "Записи на будущие даты: −100,00" in text and "Просроченные платежи: −50,00" in text, (tab, text)
+    text = screen("home")
+    assert "1 000,00" in text and "900,00" not in text and "850,00" not in text, text
+    assert "Записи на будущие даты: −100,00" in text and "Просроченные платежи: −50,00" in text, text
+    text = screen("accounts")
+    assert "900,00" in text and "1 000,00" not in text and "850,00" not in text, text
+    assert "С учётом записей на будущие даты: −100,00" in text and "Просроченные платежи: −50,00" in text, text
+
+    # an account with a limit: the balance is coloured against the limit, in both ways of showing it
+    g.evaluate("db.accounts.push({id:'lim', name:'Limit', group:'Overdrafts', cur:'BYN', limit:100000}); 1")
+    for show in ("left", "debt"):
+        for amt, tone in ((-100, "out"), (0, "accent"), (100, "in")):
+            g.evaluate("""([show, amt]) => {
+              const a = db.accounts.find(x => x.id === 'lim'); a.limitShow = show;
+              db.tx = db.tx.filter(x => x.id !== 'l');
+              db.tx.push({id:'l', date:'2027-02-01', t:3, type:3, acc:'lim', amt, byn:amt});
+              index(); S.tab = 'accounts'; draw() }""", [show, amt])
+            cls = g.locator("#view .row.item", has_text="Limit").locator(".sum").get_attribute("class")
+            assert cls.split() == ["sum", tone], (show, amt, cls)
+    g.evaluate("db.accounts.pop(); db.tx = db.tx.filter(x => x.id !== 'l'); index(); draw()")
     text = screen("payments", payView="forecast", payDays=30)
     row = next(l for l in text.split("\n") if l.startswith(g.evaluate("db.accounts[0].name") + "\t"))
     assert row.split("\t")[1].startswith("1 000,00"), text
@@ -49,4 +64,4 @@ with sync_playwright() as p:
     assert errors == [], errors
     g.close()
     b.close()
-print("one balance now: ok")
+print("one balance now, all of them on Accounts: ok")
