@@ -64,6 +64,7 @@ public class PcHarness {
                 else if (l.equals("code")) out.println(PcAccess.code());
                 else if (l.equals("events")) out.println(logins + " " + done);
                 else if (l.startsWith("idle ")) { PcAccess.idleLimit(Long.parseLong(l.substring(5))); out.println("ok"); }
+                else if (l.startsWith("slow ")) { PcAccess.slow(Long.parseLong(l.substring(5))); out.println("ok"); }
                 else if (l.equals("lose")) { lose = true; out.println("ok"); }
                 else if (l.equals("stop")) { PcAccess.stop(); out.println("ok"); }
                 else if (l.startsWith("start ")) out.println(PcAccess.start(api, here, Integer.parseInt(l.substring(6))));

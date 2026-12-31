@@ -136,10 +136,14 @@ own, so "Lock now" on the phone does not stop it.
 
 Settings → Connect a computer starts `WebServer.java` on the phone's Wi-Fi address. It lives in a foreground service
 (`PcService`), not in a screen: switching apps, leaving Talers or turning the display off does not end it; the button in
-the app, in the notification, "Log out" on the computer, five wrong codes, half an hour with nothing done on the computer
+the app, in the notification, "Log out" on the computer, five wrong codes before anybody logged in, half an hour with nothing done on the computer
 or a full reset do. A code lets in once: the phone shows a new one after every login and says that somebody came in. The
 page asks for changes all the time, so it sends how long ago its user last did something (`X-Idle`), and only that
 prolongs the session. A full reset also destroys the certificate authority's key (`PcKeys.forget`). The browser gets the
+Strangers on the network cannot hold the server up or end a session: a request line with headers has 5 seconds as a
+whole, one address has 10 connections, and while somebody is logged in wrong codes end nothing but make further logins
+wait (30 seconds, doubled with every further one, up to 15 minutes). A login whose origin the browser does not name is
+taken only with a one-time value from our login page. Ending the connection closes what is open. The browser gets the
 same `assets/` with `js/pc.js` and `assets/pc/` (bridge, styles) after the 6-digit code shown on the phone; `PcApi.java`
 lists what it may call. Over HTTPS with the
 phone's own certificate, or plain HTTP when that is turned off (see "Data protection").

@@ -1,5 +1,5 @@
 # The computer connection end to end: the real WebServer and FinanceDb, a real browser.
-import time, json, subprocess, tempfile, http.client, os, sys
+import time, json, subprocess, tempfile, http.client, os, sys, socket, threading
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import webtest  # noqa: F401  builds the bundles, exposes the app to evaluate()
@@ -146,11 +146,89 @@ try:
         with g.expect_download() as dl:
             g.evaluate("exportFile('a.json','{}')")
         assert dl.value.suggested_filename == "a.json" and not errors
-    # five wrong codes end the server
+    # ---- while somebody is logged in, strangers cannot take the connection away
+    ask = '{"m":"dbRev","a":[]}'
+    mine = {"Cookie": cookie, "X-Talers": "1"}
+    assert java("slow 1500") == "ok"
+    # a form of another site: the browser names no origin, and it has no value from our page
+    for i in range(7):
+        assert req("POST", "/login", "code=x", {"Origin": "null"})[0] == 403
+        assert req("POST", "/login", "code=x&once=" + "0" * 32, {"Origin": "null"})[0] == 403
+    for i in range(4):      # the fifth: the same code tried again above
+        assert req("POST", "/login", "code=x")[2]["Location"] == "/?wrong"
+    assert req("POST", "/api", ask, mine)[0] == 200, "wrong codes ended the session"
+    # further logins wait, the right code too; the session goes on
+    now = java("code")
+    assert req("POST", "/login", "code=" + now)[2]["Location"] == "/?wait"
+    time.sleep(1.7)
+    assert req("POST", "/login", "code=" + now)[2]["Location"] == "/"
+    assert java("events") == "2 false"
+
+    # ---- nobody logged in: five wrong codes end the server, as before
+    host, code = java("start 0").split()
     for i in range(5):
         req("POST", "/login", "code=x")
     assert server.stdout.readline().strip() == "STOPPED"
     assert req("POST", "/login", "code=" + code)[2]["Location"] == "/?wrong"
+    assert java("stop") == "ok"
+
+    # ---- slow senders, endless headers, open connections after the end
+    host, code = java("start 0").split()
+    address = (host.split(":")[0], int(host.split(":")[1]))
+
+    def slow(source, n):
+        all = [socket.create_connection(address, timeout=10, source_address=(source, 0)) for _ in range(n)]
+        for c in all:
+            c.sendall(b"GET / HTTP/1.1\r\n")
+        return all
+
+    def trickle(all):
+        for c in all:
+            try: c.sendall(b"a: b\r\n")
+            except OSError: pass
+
+    def dropped(c):
+        c.settimeout(.05)
+        try: return c.recv(1) == b""
+        except socket.timeout: return False
+        except OSError: return True
+
+    def answers(limit):
+        start = time.time()
+        while time.time() - start < limit:
+            try:
+                c = http.client.HTTPConnection(host, timeout=1); c.request("GET", "/")
+                if c.getresponse().status == 200: return True
+            except (OSError, http.client.HTTPException):
+                time.sleep(.3)
+        return False
+
+    for source in ("127.0.0.2", address[0]):
+        held = slow(source, 16)
+        stop_at = time.time() + 8
+        def keep():
+            while time.time() < stop_at:
+                trickle(held); time.sleep(.5)
+        t = threading.Thread(target=keep, daemon=True); t.start()
+        # from another address at once, from the same one as soon as the deadline has passed
+        assert answers(2 if source != address[0] else 8), source + ": slow connections hold up the page"
+        t.join()
+        assert all(dropped(c) for c in held), "a request may take for ever"
+
+    # every header line counts, a repeated one too
+    c = socket.create_connection(address, timeout=3)
+    try:
+        c.sendall(b"GET / HTTP/1.1\r\nHost: " + host.encode() + b"\r\n" + b"a: b\r\n" * 100 + b"\r\n")
+        reply = c.recv(100)
+    except OSError:
+        reply = b""
+    assert reply == b"", reply
+
+    held = slow(address[0], 3)
+    time.sleep(.3)
+    assert java("stop") == "ok"
+    time.sleep(.5)
+    assert all(dropped(c) for c in held), "connections stay open after the end"
 
     # ---- a session ends: by logging out, and by itself when nothing is done on the computer
     def connect(g):
@@ -165,7 +243,6 @@ try:
             return False
         except OSError:
             return True
-    ask = '{"m":"dbRev","a":[]}'
     with sync_playwright() as p:
         g = p.chromium.launch().new_page(viewport={"width": 1440, "height": 900})
         errors = []; g.on("pageerror", lambda e: errors.append(str(e)))

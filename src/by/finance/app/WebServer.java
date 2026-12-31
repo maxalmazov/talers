@@ -5,8 +5,12 @@ import java.net.*;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 import org.json.JSONArray;
@@ -17,6 +21,10 @@ import org.json.JSONObject;
  * Nothing but the login page is served before the code shown on the phone has been typed, and
  * one browser session at a time is let in. Several of its pages may write: FinanceDb refuses a
  * change made on data that is not current any more.
+ * Others on the network must not be able to hold it up or end a session: a request has a deadline as a
+ * whole, one address has a few connections, and while somebody is logged in wrong codes only slow down
+ * further logins.
+ *
  * A code lets in once: the phone shows a new one after every login. The connection ends by itself when
  * nobody has done anything on the computer for half an hour, and when the computer logs out.
  *
@@ -50,6 +58,14 @@ final class WebServer {
     }
 
     private static final int MAX_BODY = 40 * 1024 * 1024, TRIES = 5;
+    /** Connections one address may have at a time: a browser opens six. */
+    private static final int PER_ADDRESS = 10;
+    /** The longest a whole request line with headers, or an unknown sender's body, may take to arrive. */
+    private static final long ARRIVE = 5000;
+    /** The same for a logged-in computer's body (a large file), and for taking the answer. */
+    private static final long TRANSFER = 120000;
+    /** The first and the longest wait after too many wrong codes during a session. */
+    static final long SLOW = 30000, SLOWEST = 15 * 60 * 1000L;
     /** A login lasts 12 hours, then the code is asked again. */
     static final long TOKEN_LIFE = 12 * 3600 * 1000L;
     /** So long without anything done on the computer ends the connection. */
@@ -61,6 +77,13 @@ final class WebServer {
     private final Api api;
     private final ServerSocket socket, plain;
     private final ExecutorService pool = Executors.newFixedThreadPool(16);
+    private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
+    /** Open connections and their number by address; guarded by itself. */
+    private final HashMap<Socket, String> open = new HashMap<>();
+    private final HashMap<String, Integer> perAddress = new HashMap<>();
+    private boolean stopped;
+    /** One-time values of the login pages served, oldest first. */
+    private final LinkedHashSet<String> forms = new LinkedHashSet<>();
     private final SecureRandom random = new SecureRandom();
     /** null without encryption */
     final Tls tls;
@@ -73,6 +96,9 @@ final class WebServer {
     /** When somebody last did something on the computer (or the connection was turned on). */
     private volatile long seen = now();
     private int fails;
+    volatile long slow = SLOW;
+    /** No code is looked at before this moment. */
+    private long waitUntil;
 
     WebServer(Api api, InetAddress address, int port) throws IOException {
         this(api, address, port, 0, null);
@@ -148,21 +174,64 @@ final class WebServer {
         token = null;
         try { socket.close(); } catch (IOException ignored) { }
         if (plain != null) try { plain.close(); } catch (IOException ignored) { }
+        synchronized (open) {
+            stopped = true;
+            for (Socket c : open.keySet()) close(c);
+        }
         pool.shutdown();
+        deadlines.shutdownNow();
+    }
+
+    private static void close(Socket c) {
+        try { c.close(); } catch (IOException ignored) { }
+    }
+
+    /** False when this address has enough connections already, or the server is stopping. */
+    private boolean admit(Socket c) {
+        String from = c.getInetAddress().getHostAddress();
+        synchronized (open) {
+            Integer n = perAddress.get(from);
+            if (stopped || n != null && n >= PER_ADDRESS) return false;
+            perAddress.put(from, n == null ? 1 : n + 1);
+            open.put(c, from);
+            return true;
+        }
+    }
+
+    private void leave(Socket c) {
+        close(c);
+        synchronized (open) {
+            String from = open.remove(c);
+            if (from == null) return;
+            int n = perAddress.get(from) - 1;
+            if (n == 0) perAddress.remove(from);
+            else perAddress.put(from, n);
+        }
+    }
+
+    /** Closes the connection unless cancelled in time, however slowly the other side keeps sending. */
+    private ScheduledFuture<?> deadline(final Socket c, long ms) {
+        return deadlines.schedule(new Runnable() { public void run() { WebServer.close(c); } }, ms, TimeUnit.MILLISECONDS);
     }
 
     private void accept(final ServerSocket socket) {
         while (!socket.isClosed()) {
             try {
                 final Socket c = socket.accept();
+                if (!admit(c)) {
+                    close(c);
+                    continue;
+                }
+                // counted from now: waiting for a free thread is part of it
+                final ScheduledFuture<?> arrival = deadline(c, ARRIVE);
                 pool.execute(new Runnable() {
                     public void run() {
                         try {
                             c.setSoTimeout(15000);
-                            serve(c.getInputStream(), c.getOutputStream(), socket == plain);
+                            serve(c, arrival, socket == plain);
                         } catch (Exception ignored) {
                         } finally {
-                            try { c.close(); } catch (IOException ignored) { }
+                            leave(c);
                         }
                     }
                 });
@@ -181,15 +250,30 @@ final class WebServer {
         return b.toString();
     }
 
-    private void serve(InputStream raw, OutputStream out, boolean welcome) throws Exception {
-        InputStream in = new BufferedInputStream(raw);
+    /** The answer's deadline starts with its first byte, not while the phone is still working on it. */
+    private OutputStream answer(final Socket c) throws IOException {
+        return new FilterOutputStream(c.getOutputStream()) {
+            private boolean timed;
+            @Override public void write(byte[] b) throws IOException {
+                if (!timed) deadline(c, TRANSFER);
+                timed = true;
+                out.write(b);
+            }
+        };
+    }
+
+    private void serve(Socket c, ScheduledFuture<?> arrival, boolean welcome) throws Exception {
+        InputStream in = new BufferedInputStream(c.getInputStream());
+        OutputStream out = answer(c);
         String[] first = line(in).split(" ");
         HashMap<String, String> head = new HashMap<>();
+        int lines = 0;
         for (String l; !(l = line(in)).isEmpty(); ) {
+            if (++lines > 64) return;
             int i = l.indexOf(':');
             if (i > 0) head.put(l.substring(0, i).toLowerCase(java.util.Locale.ROOT), l.substring(i + 1).trim());
-            if (head.size() > 64) return;
         }
+        arrival.cancel(false);
         String method = first[0], url = first[1];
         String path = url.split("\\?", 2)[0];
         if (welcome) {
@@ -210,12 +294,16 @@ final class WebServer {
             return;
         }
         byte[] body = new byte[length];
-        new DataInputStream(in).readFully(body);
+        if (length > 0) {
+            ScheduledFuture<?> arriving = deadline(c, in_ ? TRANSFER : ARRIVE);
+            new DataInputStream(in).readFully(body);
+            arriving.cancel(false);
+        }
 
         if (method.equals("POST") && path.equals("/login")) {
-            login(new String(body, "UTF-8"), out);
+            login(new String(body, "UTF-8"), "null".equals(origin), out);
         } else if (!in_) {
-            if (method.equals("GET") && path.equals("/")) file(out, "pc/login.html");
+            if (method.equals("GET") && path.equals("/")) loginPage(out);
             else if (method.equals("GET") && path.equals("/pc/login.js")) file(out, "pc/login.js");
             else if (method.equals("GET") && path.equals("/ok.svg")) ok(out);
             else send(out, "401 Unauthorized", "text/plain", new byte[0], "");
@@ -230,8 +318,8 @@ final class WebServer {
         } else if (method.equals("POST") && "1".equals(head.get("x-talers"))) {
             active(head.get("x-idle"));
             if (path.equals("/logout")) {
-                stop();
                 send(out, "200 OK", "application/json", "{\"r\":true}".getBytes("UTF-8"), "");
+                stop();
                 api.done();
                 return;
             }
@@ -291,23 +379,64 @@ final class WebServer {
         return MessageDigest.isEqual(a.getBytes("UTF-8"), b.getBytes("UTF-8"));
     }
 
-    private synchronized void login(String form, OutputStream out) throws IOException {
-        if (fails < TRIES && same(form.trim(), "code=" + code)) {
-            byte[] b = new byte[24];
-            random.nextBytes(b);
-            StringBuilder t = new StringBuilder();
-            for (byte x : b) t.append(String.format("%02x", x & 255));
-            token = t.toString();
+    private String hex(int bytes) {
+        byte[] b = new byte[bytes];
+        random.nextBytes(b);
+        StringBuilder t = new StringBuilder();
+        for (byte x : b) t.append(String.format("%02x", x & 255));
+        return t.toString();
+    }
+
+    private void loginPage(OutputStream out) throws IOException {
+        String once = hex(16);
+        synchronized (forms) {
+            forms.add(once);
+            if (forms.size() > 32) forms.remove(forms.iterator().next());
+        }
+        String page = new String(api.asset("pc/login.html"), "UTF-8")
+                .replace("<input name=\"code\"", "<input type=\"hidden\" name=\"once\" value=\"" + once + "\" /><input name=\"code\"");
+        send(out, "200 OK", "text/html; charset=utf-8", page.getBytes("UTF-8"), "");
+    }
+
+    /**
+     * @param unnamed the browser does not say which page sent the form (Origin: null). Our own login page
+     *                does so too, and so may anybody's: only a value served with our page tells them apart.
+     */
+    private synchronized void login(String form, boolean unnamed, OutputStream out) throws IOException {
+        String typed = "", once = "";
+        for (String field : form.trim().split("&")) {
+            if (field.startsWith("code=")) typed = field.substring(5);
+            if (field.startsWith("once=")) once = field.substring(5);
+        }
+        if (unnamed) {
+            boolean ours;
+            synchronized (forms) { ours = forms.remove(once); }
+            if (!ours) {
+                send(out, "403 Forbidden", "text/plain", new byte[0], "");
+                return;
+            }
+        }
+        // somebody is at work: wrong codes from anywhere must not take the connection away from them
+        boolean busy = token != null && now() - since < TOKEN_LIFE;
+        if (busy && now() < waitUntil) {
+            send(out, "303 See Other", "text/plain", new byte[0], "Location: /?wait\r\n");
+            return;
+        }
+        if ((busy || fails < TRIES) && same(typed, code)) {
+            token = hex(24);
             since = seen = now();
             fails = 0;
+            waitUntil = 0;
             code = newCode();
             send(out, "303 See Other", "text/plain", new byte[0],
                     "Location: /\r\nSet-Cookie: talers=" + token + "; HttpOnly; SameSite=Strict; Path=/" + (tls != null ? "; Secure" : "") + "; Max-Age=" + TOKEN_LIFE / 1000 + "\r\n");
             api.loggedIn();
         } else {
             fails++;
+            // after the fifth wrong code every further one doubles the wait
+            if (busy && fails >= TRIES) waitUntil = now() + Math.min(SLOWEST, slow << Math.min(fails - TRIES, 10));
             send(out, "303 See Other", "text/plain", new byte[0], "Location: /?wrong\r\n");
-            if (fails >= TRIES) api.tooManyTries();
+            if (!busy && fails >= TRIES) api.tooManyTries();
         }
     }
 

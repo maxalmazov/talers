@@ -51,7 +51,8 @@
         padding: 16px;
         cursor: pointer;
       }
-      #bad {
+      #bad,
+      #wait {
         color: #ff847d;
       }
     </style>
@@ -62,6 +63,7 @@
       <p>Введите код с экрана телефона. После каждого входа код меняется.</p>
       <input name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" required autofocus />
       <p id="bad" hidden>Неверный код</p>
+      <p id="wait" hidden>Слишком много неверных кодов. Подождите и введите код ещё раз.</p>
       <button>Войти</button>
     </form>
     <script src="pc/login.js"></script>
