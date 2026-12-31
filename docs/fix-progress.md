@@ -34,6 +34,7 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 | 28. Errors of the loan forms (36, 49, 50, 51) | Merged, not released | #28 | 1.0.72 | Save an empty loan form: each field is marked and the first one is on the screen, also with the keyboard open. In the payment window type a penalty as text and save |
 | 29. Lists and narrow screens (37, 38, 69, 75) | Merged, not released | #29 | 1.0.72 | With sums in billions look at the home card, the records calendar and months, the forecast. Open a record far down the list, save: the list stays. On the computer at 1280 px open a record: the sums stay visible |
 | 30. Reminders (39, 76) | Merged, not released | #30 | 1.0.72 | Set a payment for tomorrow with a reminder on the day, set the time a few minutes ahead, lock the phone: it arrives around that time without the sum on the lock screen. Refuse the notification permission: only then the app asks to allow it |
+| 31. Contrast (40) | Merged, not released | #31 | 1.0.72 | Look through the styles in Appearance, light and dark: captions, incomes and expenses read well |
 
 ## Found on the way
 
@@ -69,3 +70,6 @@ Plan: [fix-plan.md](fix-plan.md). The baseline `npm run check` and `npm test` on
 - Step 30: the lock screen gets Android's public version of the notification, without the sum. A phone set to show
   all notification content on the lock screen shows the full text: that is the user's own choice in Android. The
   repeat the day after is for payments only, not for money expected to come in.
+- Step 31: colours keep their hue and are darkened (lightened in dark themes) to 4.5:1 on the page, its gradient,
+  cards, fields, the tint of every accent and the calendar's chips. The teal page of the Windows 95 style cannot carry
+  dark text: no muted, income or expense text is put on it, which the test checks as drawn.
