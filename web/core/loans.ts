@@ -979,35 +979,42 @@ export interface LoanInput {
 }
 
 /** What is wrong with a loan as typed, as texts to translate. */
-export function checkLoan(x: LoanInput): string[] {
-  const out: string[] = [],
-    date = (d: string) => /^\d{4}-\d\d-\d\d$/.test(d);
-  if (!x.name.trim()) out.push(N("Введите название"));
+/** What is wrong with a loan's terms, each with the field it is about. */
+export function loanProblems(x: LoanInput): [field: string, text: string][] {
+  const out: [string, string][] = [],
+    date = (d: string) => /^\d{4}-\d\d-\d\d$/.test(d),
+    sum = (k: number) => Number.isSafeInteger(k) && k >= 0,
+    rate = (bp: number) => Number.isSafeInteger(bp) && bp >= 0 && bp <= 100000;
+  if (!x.name.trim()) out.push(["name", N("Введите название")]);
   if (!(Number.isSafeInteger(x.principal) && x.principal > 0))
-    out.push(N("Сумма кредита должна быть больше нуля"));
-  if (!(Number.isSafeInteger(x.rateBp) && x.rateBp >= 0 && x.rateBp <= 100000))
-    out.push(N("Ставка от 0 до 1000 %"));
+    out.push(["principal", N("Сумма кредита должна быть больше нуля")]);
+  if (!rate(x.rateBp)) out.push(["rate", N("Ставка от 0 до 1000 %")]);
   if (!(Number.isSafeInteger(x.term) && x.term >= 1 && x.term <= 600))
-    out.push(N("Срок от 1 до 600 месяцев"));
-  if (!date(x.start) || !date(x.first)) out.push(N("Неверная дата"));
-  else if (x.first < x.start) out.push(N("Первый платёж не может быть раньше выдачи"));
-  if (!(x.day >= 1 && x.day <= 31)) out.push(N("День платежа от 1 до 31"));
-  if (!(x.fee >= 0 && x.initialFee >= 0)) out.push(N("Комиссии не могут быть отрицательными"));
-  for (const c of x.rates)
-    if (!date(c.from) || !(Number.isSafeInteger(c.rateBp) && c.rateBp >= 0 && c.rateBp <= 100000))
-      out.push(N("Проверьте изменения ставки"));
+    out.push(["term", N("Срок от 1 до 600 месяцев")]);
+  if (!date(x.start)) out.push(["start", N("Укажите дату выдачи")]);
+  if (!date(x.first)) out.push(["first", N("Укажите дату первого платежа")]);
+  else if (date(x.start) && x.first < x.start)
+    out.push(["first", N("Первый платёж не может быть раньше выдачи")]);
+  if (!(x.day >= 1 && x.day <= 31)) out.push(["day", N("День платежа от 1 до 31")]);
+  if (!sum(x.fee)) out.push(["fee", N("Комиссия с платежа: введите сумму, например 12,50")]);
+  if (!sum(x.initialFee))
+    out.push(["initialFee", N("Комиссия при выдаче: введите сумму, например 12,50")]);
+  x.rates.forEach((c, i) => {
+    if (!date(c.from) || !rate(c.rateBp)) out.push(["rates" + i, N("Проверьте изменения ставки")]);
+  });
   if (x.acc && A[x.acc] && A[x.acc].cur !== x.cur)
-    out.push(N("Валюта кредита и счёта должна совпадать"));
+    out.push(["acc", N("Валюта кредита и счёта должна совпадать")]);
   if (!out.length) {
     try {
       schedule({ ...x, payments: x.term, rateChanges: x.rates });
     } catch (e) {
       if (e instanceof LoanError)
-        out.push(N("С такими условиями кредит не гасится: платёж меньше процентов"));
+        out.push(["rate", N("С такими условиями кредит не гасится: платёж меньше процентов")]);
     }
   }
   return out;
 }
+export const checkLoan = (x: LoanInput): string[] => loanProblems(x).map(p => p[1]);
 
 export function saveLoan(x: LoanInput, id?: string): Loan {
   const fields = { ...x, name: x.name.trim() };

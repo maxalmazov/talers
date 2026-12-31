@@ -1,8 +1,21 @@
 import { atRate, rateLine, rateOf } from "../ui/rate-line";
 import { late, provide } from "../late";
 import { T } from "../i18n";
-import { EXP, TRF, ru, uid } from "../core/util";
-import { A, C, aname, balances, db, full, hasKids, index, money, today } from "../core/model";
+import { $, EXP, TRF, ru, uid } from "../core/util";
+import {
+  A,
+  C,
+  aname,
+  balances,
+  bynRate,
+  db,
+  full,
+  hasKids,
+  index,
+  money,
+  today,
+} from "../core/model";
+import { NO_RATE } from "../core/record";
 import { catsOf } from "../core/categories";
 import { sym } from "../core/currency";
 import { exchange } from "../core/goals";
@@ -21,7 +34,7 @@ import {
   txLoan,
 } from "../core/loans";
 import { save } from "../data/storage";
-import { closeSheet, dateField, el, select, sheet, toast } from "../ui/dom";
+import { closeSheet, dateField, el, markBad, select, sheet, toast } from "../ui/dom";
 import { accSelect, catSelect } from "../ui/widgets";
 import { entryDefaults, saveEntry } from "./entry";
 import { loanForm } from "./loans";
@@ -58,21 +71,31 @@ export interface LoanPayInput {
   old?: { body?: Tx; interest?: Tx; fine?: Tx };
 }
 
-/** What is wrong with a payment, as a translated text, or "". */
-function wrong(p: LoanPayInput): string {
+/** What is wrong with a payment: the field it is about and a translated text; null when nothing is. */
+function wrong(p: LoanPayInput): [field: string, text: string] | null {
+  const bad = (k: number) => !(Number.isSafeInteger(k) && k >= 0);
   if (!p.loan.acc || !A[p.loan.acc] || A[p.loan.acc].gone)
-    return T("Сначала укажите счёт долга в условиях кредита");
-  const parts = [p.body, p.interest, p.fine || 0];
-  if (!parts.every(k => Number.isSafeInteger(k) && k >= 0) || !parts.some(k => k > 0))
-    return T("Введите сумму, например 12,50");
+    return ["debt", T("Сначала укажите счёт долга в условиях кредита")];
+  if (bad(p.body)) return ["body", T("Тело: введите сумму, например 12,50")];
+  if (bad(p.interest)) return ["interest", T("Проценты: введите сумму, например 12,50")];
+  if (bad(p.fine ?? 0)) return ["fine", T("Штраф или пеня: введите сумму, например 12,50")];
+  if (!(p.body + p.interest + (p.fine || 0) > 0))
+    return ["total", T("Всего: введите сумму больше нуля")];
   if (p.charged !== undefined && !(Number.isSafeInteger(p.charged) && p.charged > 0))
-    return T("Введите сумму, например 12,50");
-  if (!(p.early >= 0 && p.early <= p.body)) return T("Досрочная часть больше тела платежа");
-  if (!A[p.acc]) return T("Выберите счёт");
-  if (p.acc === p.loan.acc) return T("Выберите два разных счёта");
-  if (p.interest && (!C[p.cat] || hasKids(p.cat))) return T("Выберите категорию процентов");
-  if (p.fine && (!C[p.fineCat!] || hasKids(p.fineCat))) return T("Выберите категорию штрафа");
-  return "";
+    return ["charged", T("Списано со счёта: введите сумму, например 12,50")];
+  if (bad(p.early)) return ["early", T("Из тела досрочно: введите сумму, например 12,50")];
+  if (p.early > p.body) return ["early", T("Досрочная часть больше тела платежа")];
+  if (!A[p.acc]) return ["acc", T("Со счёта: выберите счёт")];
+  if (p.acc === p.loan.acc)
+    return ["acc", T("Со счёта: выберите другой счёт, не счёт долга этого кредита")];
+  /* both records are checked before either is written */
+  if (!bynRate(A[p.acc].cur) && (p.interest || p.fine || !bynRate(A[p.loan.acc].cur)))
+    return ["acc", T("Со счёта") + ": " + T(NO_RATE)];
+  if (p.interest && (!C[p.cat] || hasKids(p.cat)))
+    return ["cat", T("Категория процентов: выберите категорию")];
+  if (p.fine && (!C[p.fineCat!] || hasKids(p.fineCat)))
+    return ["fineCat", T("Категория штрафа: выберите категорию")];
+  return null;
 }
 /** More principal than the schedule wants, by more than rounding. */
 const beyond = (body: number, planned: number) => body - planned > Math.max(100, planned / 100);
@@ -81,7 +104,7 @@ const text = (cents: number) => (cents / 100).toFixed(2);
 /** Writes the payment: makes or changes its records, both or neither. Returns what is wrong, or "". */
 export function saveLoanPay(p: LoanPayInput): string {
   const why = wrong(p);
-  if (why) return why;
+  if (why) return why[1];
   const l = p.loan,
     to = l.acc!,
     fine = p.fine || 0,
@@ -109,8 +132,12 @@ export function saveLoanPay(p: LoanPayInput): string {
       },
       old
     );
-    return saveEntry(f, old?.id, true);
+    const done = saveEntry(f, old?.id, true);
+    if (done.error) failed ||= done.error;
+    return done;
   };
+  const before = db.tx.slice();
+  let failed = "";
   const body = write(p.old?.body, share, {
     type: TRF,
     to,
@@ -118,10 +145,15 @@ export function saveLoanPay(p: LoanPayInput): string {
     loan: l.id,
     loanEarly: false,
   });
-  if (body?.record && !body.clash && p.early > 0)
-    markPayment(l, body.record.id, "early", Math.min(p.early, p.body));
   write(p.old?.interest, all - share - shareFine, { type: EXP, cat: p.cat, int: l.id });
   const penalty = write(p.old?.fine, shareFine, { type: EXP, cat: p.fineCat, int: l.id });
+  if (failed) {
+    db.tx.splice(0, db.tx.length, ...before);
+    index();
+    return failed;
+  }
+  if (body?.record && !body.clash && p.early > 0)
+    markPayment(l, body.record.id, "early", Math.min(p.early, p.body));
   if (penalty?.record && !penalty.clash) markPayment(l, penalty.record.id, "fine");
   if (p.interest && !l.cat) l.cat = p.cat;
   index();
@@ -272,6 +304,18 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
 
   let chargedTyped = charged !== undefined,
     rate: number | undefined;
+  /* the principal still owed, the payment being changed not counted; null when nothing says */
+  const owedNow = (): number | null => {
+    const bal = balances(),
+      st = loanState(l, bal);
+    /* a debt account nothing was ever written on does not say what is owed */
+    if (st.owedFrom === "account" && bal[l.acc!] === undefined) return null;
+    const back =
+      old?.body && of?.loan === l
+        ? exchange(old.body.toAmt ?? old.body.amt, A[old.body.to!].cur, l.cur)
+        : 0;
+    return st.owed + back;
+  };
   const paint = () => {
     const boxes = {} as Record<Part, HTMLInputElement>;
     const shown = (k: number) => (Number.isNaN(k) ? "" : String(k / 100).replace(".", ","));
@@ -326,6 +370,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       earlyText = el("small", { class: "plan-note" }),
       earlyBox = el("div", {}, field(T("Из тела досрочно") + ", " + sym(l.cur), early), earlyText),
       aheadNote = el("small", { class: "plan-note" }),
+      over_ = el("small", { class: "plan-note out", role: "alert" }),
       result = el("small", { class: "plan-note", role: "status" });
     early.dataset.part = "early";
     early.oninput = () => {
@@ -350,6 +395,14 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         !plan.date ||
         (sums.body === plan.body && sums.interest === plan.interest && !st.early);
       earlyBox.hidden = ahead;
+      const owed = owedNow();
+      over_.hidden = !(owed !== null && sums.body > owed);
+      over_.textContent = over_.hidden
+        ? ""
+        : T("Тело больше остатка долга {debt} на {over}: долг уйдёт в минус.", {
+            debt: money(owed!, l.cur),
+            over: money(sums.body - owed!, l.cur),
+          });
       if (st.early === null) early.value = isOver() ? shown(over()) : "";
       else if (document.activeElement !== early) early.value = st.early ? shown(st.early) : "";
       aheadNote.hidden = !ahead || !isOver();
@@ -441,6 +494,36 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       paint();
     };
     const hasDebt = !!l.acc && !!A[l.acc] && !A[l.acc].gone;
+    const accPick = accSelect(st.acc, a => {
+        st.acc = a;
+        charged = rate = undefined;
+        chargedTyped = false;
+        paint();
+      }),
+      catPick = catSelect(st.cat, catsOf(EXP), T("Категория процентов"), c => {
+        st.cat = c;
+        tell();
+      }),
+      fineCatPick = catSelect(st.fineCat, catsOf(EXP), T("Категория штрафа"), c => {
+        st.fineCat = c;
+        tell();
+      });
+    /* where each complaint of wrong() is shown */
+    const place = (k: string): Element | null =>
+      (
+        ({
+          debt: $("sheet").querySelector(".entry-loan"),
+          body: boxes.body.closest(".field"),
+          interest: boxes.interest.closest(".field"),
+          total: boxes.total.closest(".field"),
+          fine: fine.closest(".field"),
+          charged: debit.closest(".field"),
+          early: early.closest(".field"),
+          acc: accPick,
+          cat: catPick,
+          fineCat: fineCatPick,
+        }) as Record<string, Element | null>
+      )[k];
     sheet(
       old ? T("Платёж по кредиту") : T("Внести платёж"),
       list.length > 1 && !old
@@ -484,12 +567,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         fresh();
       }),
       el("small", {}, T("Со счёта")),
-      accSelect(st.acc, a => {
-        st.acc = a;
-        charged = rate = undefined;
-        chargedTyped = false;
-        paint();
-      }),
+      accPick,
       el(
         "div",
         { class: "pay-split" },
@@ -498,16 +576,11 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
         part("interest", l.fee ? T("Проценты и комиссия") : T("Проценты"))
       ),
       el("div", { class: "pay-hint" }, hint, reset),
+      over_,
       earlyBox,
       aheadNote,
       ...(st.fineOpen
-        ? [
-            field(T("Штраф или пеня") + ", " + sym(l.cur), fine),
-            catSelect(st.fineCat, catsOf(EXP), T("Категория штрафа"), c => {
-              st.fineCat = c;
-              tell();
-            }),
-          ]
+        ? [field(T("Штраф или пеня") + ", " + sym(l.cur), fine), fineCatPick]
         : [
             el(
               "div",
@@ -530,10 +603,7 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
       foreign ? field(T("Списано со счёта") + ", " + sym(A[st.acc].cur), debit) : null,
       rates,
       el("small", {}, T("Категория процентов")),
-      catSelect(st.cat, catsOf(EXP), T("Категория процентов"), c => {
-        st.cat = c;
-        tell();
-      }),
+      catPick,
       field(T("Комментарий"), note),
       result,
       el(
@@ -542,20 +612,26 @@ export function loanPaySheet(o: LoanPayPreset = {}) {
           type: "button",
           class: "main",
           onclick: () => {
-            const why = saveLoanPay({
-              loan: l,
-              date: st.date,
-              acc: st.acc,
-              body: sums.body,
-              interest: sums.interest,
-              fine: st.fine,
-              fineCat: st.fineCat,
-              early: ahead ? 0 : earlyOf(),
-              cat: st.cat,
-              note: st.note.trim(),
-              charged,
-              old,
-            });
+            const input = {
+                loan: l,
+                date: st.date,
+                acc: st.acc,
+                body: sums.body,
+                interest: sums.interest,
+                fine: st.fine,
+                fineCat: st.fineCat,
+                early: ahead ? 0 : earlyOf(),
+                cat: st.cat,
+                note: st.note.trim(),
+                charged,
+                old,
+              },
+              problem = wrong(input);
+            if (problem) {
+              markBad([[place(problem[0]), problem[1]]]);
+              return toast(problem[1]);
+            }
+            const why = saveLoanPay(input);
             if (why) return toast(why);
             toast(T("Платёж записан: ") + money(sums.body + sums.interest + st.fine, l.cur));
             closeSheet();

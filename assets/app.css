@@ -4642,3 +4642,23 @@ body.damaged > :not(#damaged, #pop, #toast, #lock) {
   margin: 0 auto;
   padding: 32px 16px;
 }
+
+/* a field a window complains about */
+.field.bad input,
+input.bad,
+.bad .pick,
+.pick.bad,
+.rate-line.bad input {
+  border: 1.5px solid var(--out);
+}
+.field-error {
+  display: block;
+  margin: 4px 4px 8px;
+}
+.rate-line .field-error,
+.rate-line + .field-error {
+  width: 100%;
+}
+.form-two:has(.bad) {
+  align-items: start;
+}
